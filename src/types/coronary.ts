@@ -1,0 +1,469 @@
+// ============================================================================
+// CoroVIST — Shared Domain Types for 4D Cardiac Cath Lab & PCI Simulation
+// DICOM LPS Coordinate System (mm) centered at Aortic Root Annulus (0, 0, 0):
+//   +X = Patient Left, +Y = Patient Posterior, +Z = Patient Superior
+// ============================================================================
+
+export interface Vec3 {
+  x: number;
+  y: number;
+  z: number;
+}
+
+export type CoronaryTerritory = 'AORTA' | 'LMCA' | 'LAD' | 'LCx' | 'RCA';
+
+export type CoronaryZone =
+  | 'aorta_root'
+  | 'ostium'
+  | 'lmca'
+  | 'lad_prox'
+  | 'lad_mid'
+  | 'lad_dist'
+  | 'diagonal'
+  | 'septal'
+  | 'lcx'
+  | 'om'
+  | 'rca_prox'
+  | 'rca_mid'
+  | 'rca_dist'
+  | 'pda_plv';
+
+export interface CoronaryNode {
+  id: string;
+  position: Vec3;
+  radius: number; // rest luminal radius in mm
+  parentId: string | null;
+  childrenIds: string[];
+  territory: CoronaryTerritory;
+  zone: CoronaryZone;
+  segmentName: string;
+  arcLengthFromRoot: number;
+  curvature: number;
+  isTargetTerritory: boolean;
+  /** Regional myocardial contractility factor 0..1 (reduced in STEMI akinetic zone) */
+  contractility: number;
+  /** Epicardial fractional depth along LV/RV base-to-apex axis (0 = annulus, 1 = apex) */
+  apexFrac: number;
+}
+
+export interface CoronaryGraph {
+  rootNodeId: string;
+  /** Node ID right at the coronary ostium (LMCA or RCA takeoff) */
+  targetOstiumNodeId: string;
+  /** Node ID in ascending aorta / sinus of Valsalva where guide catheter begins */
+  aorticRootNodeId: string;
+  /** Dominant coronary tree engaged for this case */
+  targetSystem: 'LCA' | 'RCA';
+  nodes: Record<string, CoronaryNode>;
+  orderedNodeIds: string[];
+  targetTerritory: CoronaryTerritory;
+}
+
+export type PlaqueMorphology =
+  | 'thrombotic_soft'
+  | 'fibro_lipid'
+  | 'calcific_nodule'
+  | 'borderline_fibrous';
+
+export interface CoronaryLesionState {
+  anchorNodeId: string;
+  coveredNodeIds: string[];
+  centerArcMm: number;
+  lengthMm: number;
+  referenceDiameterMm: number;
+  /** Current diameter stenosis 0..100% (100% = TIMI 0 total occlusion) */
+  percentDiameterStenosis: number;
+  initialStenosisPct: number;
+  /** Circumferential calcium arc in degrees (0..360; >=180° = severe Fujino calcium) */
+  calcificationArcDeg: number;
+  calcificationThicknessMm: number;
+  calciumFractured: boolean;
+  /** Acute luminal thrombus burden 0..1 (high in STEMI; risk for no-reflow on >15 ATM post-dil) */
+  thrombusBurden: number;
+  morphology: PlaqueMorphology;
+  preDilated: boolean;
+  stented: boolean;
+  stentExpansionPct: number; // 0..105% of reference lumen
+  stentMalappositionMm: number;
+  postDilated: boolean;
+  sideBranchNodeId?: string;
+  sideBranchJailed?: boolean;
+}
+
+export interface CardiacCArmAngles {
+  /** Positive = LAO, Negative = RAO (-60..+60 deg) */
+  laoRaoDeg: number;
+  /** Positive = CRAN, Negative = CAUD (-40..+45 deg) */
+  cranCaudDeg: number;
+  /** Detector Field of View in cm (12..25 cm) */
+  fovCm: number;
+  panX: number;
+  panY: number;
+  /** Lead collimation shutter closure 0..0.38 */
+  collimationX: number;
+  collimationY: number;
+  viewName?: string;
+}
+
+export interface WorkingViewPreset {
+  id: string;
+  label: string;
+  shortLabel: string;
+  laoRaoDeg: number;
+  cranCaudDeg: number;
+  targetNote: string;
+  /** Relative patient skin dose multiplier (e.g. Spider = 3.2x) */
+  doseMultiplier: number;
+}
+
+export type CardiacFluoroMode = 'fluoro' | 'cine' | 'roadmap';
+export type AuxPanelMode = 'heart3d' | 'ivus' | 'oct' | 'stentboost';
+
+export type PciDeviceId = 'guide' | 'wire' | 'balloon' | 'stent' | 'nc_balloon';
+
+export interface PciDeviceCurvePoint {
+  position: Vec3;
+  nodeId: string;
+  radiusMm: number;
+  wallContact: number;
+}
+
+export interface PciDeviceState {
+  id: PciDeviceId;
+  name: string;
+  shortName: string;
+  modelName: string;
+  outerDiameterMm: number;
+  color: string;
+  insertionMm: number;
+  pathNodeIds: string[];
+  tipPosition: Vec3;
+  tipNodeId: string;
+  tipSubT: number;
+  curvePoints: PciDeviceCurvePoint[];
+  torqueDeg: number;
+  distalTorqueDeg: number;
+  /** Single-source-of-truth 4D comoving lumen-clamped J-tip points (wire only) */
+  jTipPoints?: Vec3[];
+  jTipWallContact?: number;
+  jTipDeflection?: number;
+  inserted: boolean;
+  tipForceN: number;
+  buckling: boolean;
+  /** Balloon / Stent sizing specs */
+  nominalDiameterMm?: number;
+  nominalAtm?: number;
+  rbpAtm?: number;
+  lengthMm?: number;
+  /** Radiopaque proximal & distal marker band 3D positions (for StentBoost & fluoro) */
+  markerProxPos?: Vec3;
+  markerDistPos?: Vec3;
+}
+
+export interface IndeflatorState {
+  connectedDevice: 'balloon' | 'stent' | 'nc_balloon' | null;
+  pressureAtm: number; // 0..22 ATM
+  targetAtm: number; // 0..22 ATM
+  inflatedDiameterMm: number;
+  /** Visible calcific hourglass dog-boning intensity 0..1 */
+  dogBoning: number;
+  inflationDurationSec: number;
+  ruptured: boolean;
+}
+
+export type GuideSeatingStatus =
+  | 'unengaged'
+  | 'coaxial'
+  | 'deep_seated'
+  | 'damped'
+  | 'ventricularized'
+  | 'kicked_out';
+
+export interface GuideSeatingState {
+  status: GuideSeatingStatus;
+  /** Active backup support in Newtons (EBU 3.5 ~1.05 N, JL4 ~0.62 N, JR4 ~0.42 N) */
+  backupSupportN: number;
+  /** Insertion depth past ostium in mm (0..14 mm; >7 mm triggers damping/ventricularization) */
+  ostialDepthMm: number;
+}
+
+export interface DeployedStentState {
+  present: boolean;
+  modelName: string;
+  centerArcMm: number;
+  nodeIds: string[];
+  nominalDiameterMm: number;
+  lengthMm: number;
+  currentDiameterMm: number;
+  /** Minimum Stent Area / Reference expansion percentage (0..105%) */
+  expansionPct: number;
+  malappositionMm: number;
+  calciumFractured: boolean;
+  curvePoints: Vec3[];
+}
+
+export interface PciCoaxialState {
+  activeDevice: PciDeviceId;
+  devices: Record<PciDeviceId, PciDeviceState>;
+  guideSeating: GuideSeatingState;
+  indeflator: IndeflatorState;
+  deployedStent: DeployedStentState | null;
+  hapticForceN: number;
+  maxWallStress: number;
+  upcomingBifurcation: {
+    parentName: string;
+    selectedBranchName: string;
+    alternativeBranchName: string;
+    alignmentScore: number;
+  } | null;
+}
+
+export interface WallBulgeContact {
+  position: Vec3;
+  normal: Vec3;
+  bulgeMm: number;
+  radiusOfInfluenceMm: number;
+  strain: number;
+  nodeId: string;
+  deviceId: PciDeviceId;
+}
+
+export interface CardiacKinematicsState {
+  /** Normalized cardiac cycle phase 0..1 (0..0.34 systole, 0.34..1.0 diastole) */
+  cardiacPhase: number;
+  /** Normalized respiratory phase 0..1 (~0.25 Hz diaphragm sweep) */
+  respPhase: number;
+  breathHoldActive: boolean;
+  heartRateBpm: number;
+  /** Instantaneous diastolic coronary flow factor (peaks ~1.85 in diastole for LCA) */
+  coronaryFlowFactor: number;
+  /** Live 4D beating + deformed LPS positions aligned with graph.orderedNodeIds (N * 3) */
+  livePositions: Float32Array;
+  /** Live luminal radii in mm (accounting for stenosis, stent expansion, vasospasm) (N) */
+  liveRadii: Float32Array;
+  /** Normalized endothelial wall strain 0..1 (N) */
+  wallStrain: Float32Array;
+  wallContacts: WallBulgeContact[];
+  maxExcursionMm: number;
+  maxWallBulgeMm: number;
+}
+
+export type TimiGrade = 0 | 1 | 2 | 3;
+
+export interface MacLabHemodynamics {
+  heartRateBpm: number;
+  systolicAo: number;
+  diastolicAo: number;
+  meanAo: number;
+  systolicPd: number;
+  diastolicPd: number;
+  meanPd: number;
+  spo2: number;
+  /** Lead II / precordial ST-segment elevation in mm (0 normal, +2..+5 mm acute STEMI) */
+  stElevationMm: number;
+  rhythm: 'sinus' | 'stemi_sinus' | 'pvcs' | 'bradycardia' | 'av_pause';
+  pressureStatus: 'normal' | 'damped' | 'ventricularized';
+  /** Live resting Pd/Pa across the pressure wire */
+  pdPaResting: number;
+  /** Instantaneous Wave-Free Ratio (iFR, <= 0.89 ischemic) */
+  ifrValue: number;
+  /** Fractional Flow Reserve under hyperemia (FFR, <= 0.80 ischemic) */
+  ffrValue: number;
+  /** True when wire pressure sensor is distal to lesion & equalized */
+  pressureWireDistal: boolean;
+  wireEqualized: boolean;
+  /** Remaining IC/IV Adenosine hyperemia seconds (0 = resting) */
+  hyperemiaActiveSec: number;
+  /** True during diastolic wave-free period (tau in [0.505, 0.994]) for Mac-Lab shading */
+  wfpActive: boolean;
+  timiGrade: TimiGrade;
+  mbgGrade: TimiGrade;
+  ctfcFrames: number;
+  /** Rolling 200-sample strip chart buffers (~4 seconds @ 50 Hz) for live Mac-Lab rendering */
+  stripSamples: number;
+  ecgStrip: Float32Array;
+  aoStrip: Float32Array;
+  pdStrip: Float32Array;
+  wfpStrip: Uint8Array;
+  stripHead: number;
+  stripTimeSec: number;
+}
+
+export interface CoronaryContrastState {
+  injecting: boolean;
+  rateMlPerSec: number; // 2..6 mL/s
+  nodeConcentration: Record<string, number>;
+  nodeFlowFactor: Record<string, number>;
+  myocardialBlush: number; // 0..1
+  /** ECG-gated Dynamic Coronary Roadmap arterial mask (nodeId -> 0..1) */
+  roadmapConcentrations: Record<string, number>;
+  roadmapCaptured: boolean;
+  cineElapsedSec: number;
+  cineActive: boolean;
+  /** Brief contrast blood-clearance flush window for crystal-clear OCT imaging */
+  octFlushActiveSec: number;
+  /** Aortic cusp contrast reflux intensity 0..1 */
+  aorticReflux: number;
+}
+
+export interface CoronaryComplicationsState {
+  vasospasm: {
+    active: boolean;
+    severity: number; // 0..0.62
+    segmentName: string;
+    affectedNodeIds: string[];
+    ntgActiveSec: number;
+    ntgDosesMcg: number;
+  };
+  noReflow: {
+    active: boolean;
+    severity: number; // 0..0.85
+    adenosineActiveSec: number;
+  };
+  perforation: {
+    active: boolean;
+    sealed: boolean;
+    ellisGrade: 0 | 2 | 3;
+    position: Vec3 | null;
+    nodeId: string | null;
+    segmentName: string;
+    extravasationMl: number;
+    plumeIntensity: number;
+    tamponadeProgress: number; // 0..1
+    hypotensionDeltaMmHg: number;
+  };
+  ischemia: {
+    active: boolean;
+    balloonIschemiaSec: number;
+    stSurgeMm: number;
+  };
+  ostialDissection: boolean;
+}
+
+export interface ThoracicSkinDoseState {
+  cols: number;
+  rows: number;
+  gridMgy: Float32Array;
+  peakSkinDoseMgy: number;
+  hotspotLaoRaoDeg: number;
+  hotspotCranCaudDeg: number;
+  alaraAdvice: string | null;
+}
+
+export interface CardiacWarning {
+  id: string;
+  timestampSec: number;
+  severity: 'info' | 'warning' | 'critical';
+  code: string;
+  message: string;
+}
+
+export interface CardiacProctorStep {
+  id: string;
+  title: string;
+  detail: string;
+  completed: boolean;
+  active: boolean;
+}
+
+export interface CardiacProcedureMetrics {
+  procedureElapsedSec: number;
+  fluoroTimeSec: number;
+  cineTimeSec: number;
+  cineRunsCount: number;
+  dapMgyCm2: number;
+  contrastUsedMl: number;
+  peakForceN: number;
+  complicationEvents: number;
+  timiGrade: TimiGrade;
+  mbgGrade: TimiGrade;
+  finalStenosisPct: number;
+  finalStentExpansionPct: number;
+  finalFfr: number;
+  finalIfr: number;
+  physiologyAssessed: boolean;
+  intravascularImagingUsed: boolean;
+  stentBoostUsed: boolean;
+  /** For physiology-deferral borderline case: operator chose optimal medical therapy */
+  deferredPciAppropriately: boolean;
+  finalCinePerformed: boolean;
+  warnings: CardiacWarning[];
+  proctorSteps: CardiacProctorStep[];
+  overallScore: number; // 0..100
+}
+
+export interface CardiacCase {
+  id: string;
+  title: string;
+  shortTitle: string;
+  clinicalSyndrome: 'STEMI' | 'NSTE-ACS' | 'Stable Angina' | 'Bifurcation PCI' | 'Physiology Deferral';
+  urgencyTag: 'EMERGENT' | 'ELECTIVE' | 'COMPLEX' | 'PHYSIOLOGY';
+  patientAge: number;
+  patientSex: 'M' | 'F';
+  presentation: string;
+  ecgSummary: string;
+  baselineStElevationMm: number;
+  troponinLabel: string;
+  lvefPct: number;
+  accessRoute: 'Right Radial (6F)' | 'Right Femoral (6F)';
+  recommendedGuide: '6F EBU 3.5' | '6F JL4' | '6F JR4';
+  recommendedStentLabel: string;
+  targetVesselLabel: string;
+  /** True when physiology (FFR > 0.80 / iFR > 0.89) favors medical therapy deferral over stenting */
+  shouldDeferPci?: boolean;
+  defaultView: CardiacCArmAngles;
+  graph: CoronaryGraph;
+  initialLesion: CoronaryLesionState;
+  preOpHighlights: string[];
+}
+
+export interface CardiacSimulationState {
+  caseId: string;
+  running: boolean;
+  fluoroPedalDown: boolean;
+  fluoroMode: CardiacFluoroMode;
+  auxPanelMode: AuxPanelMode;
+  proctorEnabled: boolean;
+  examMode: boolean;
+  autopilotActive: boolean;
+  autopilotPhase: string;
+  cArm: CardiacCArmAngles;
+  coaxial: PciCoaxialState;
+  lesion: CoronaryLesionState;
+  kinematics: CardiacKinematicsState;
+  hemo: MacLabHemodynamics;
+  contrast: CoronaryContrastState;
+  complications: CoronaryComplicationsState;
+  skinDose: ThoracicSkinDoseState;
+  metrics: CardiacProcedureMetrics;
+  /** Selected pullback position 0..1 along lesion window for IVUS / OCT cross-section */
+  imagingPullbackFrac: number;
+}
+
+export interface CardiacInputs {
+  advanceSpeedMmPerSec: number; // -25..+25
+  torqueDeltaDeg: number;
+  fluoroPedalDown: boolean;
+  injectingContrast: boolean;
+  cineRequested: boolean;
+  targetPressureAtm: number | null;
+}
+
+export interface CardiacTimelineSample {
+  tSec: number;
+  tipForceN: number;
+  pressureAtm: number;
+  meanAo: number;
+  pdPa: number;
+  stElevationMm: number;
+  eventCode?: string;
+}
+
+export interface CardiacProcedureReport {
+  timeline: CardiacTimelineSample[];
+  baselineCineDataUrl?: string;
+  finalCineDataUrl?: string;
+  stentBoostDataUrl?: string;
+  examModeUsed: boolean;
+  startedAtIso: string;
+}

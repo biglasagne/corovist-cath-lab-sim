@@ -1,0 +1,147 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@layer base {
+  html,
+  body,
+  #root {
+    height: 100%;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    background-color: #080c12;
+    color: #e6ebf1;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+  }
+}
+
+@layer components {
+  .hosp-panel {
+    background-color: #11161f;
+    border: 1px solid #263142;
+    border-radius: 6px;
+  }
+
+  .hosp-zone {
+    background-color: #0e131b;
+    border: 1px solid #243041;
+    border-radius: 6px;
+  }
+
+  .hosp-zone-label {
+    font-size: 9.5px;
+    font-weight: 600;
+    letter-spacing: 0.08em;
+    text-transform: uppercase;
+    color: #6b7d96;
+    line-height: 1.1;
+  }
+
+  .hosp-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    border-radius: 5px;
+    border: 1px solid #2c384b;
+    background-color: #171f2c;
+    color: #d7e0ec;
+    font-weight: 500;
+    transition: background-color 120ms ease, border-color 120ms ease, color 120ms ease;
+    user-select: none;
+  }
+
+  .hosp-btn:hover:not(:disabled) {
+    background-color: #1f2a3c;
+    border-color: #3c4d66;
+    color: #f3f7fc;
+  }
+
+  .hosp-btn:disabled {
+    opacity: 0.42;
+    cursor: not-allowed;
+  }
+
+  .hosp-btn-primary {
+    background-color: #2166b8;
+    border-color: #3882d6;
+    color: #ffffff;
+  }
+  .hosp-btn-primary:hover:not(:disabled) {
+    background-color: #2875d0;
+    border-color: #5499e6;
+    color: #ffffff;
+  }
+
+  .hosp-btn-active {
+    background-color: #163352;
+    border-color: #468ad4;
+    color: #e6f2ff;
+  }
+
+  .hosp-btn-ok {
+    background-color: #113429;
+    border-color: #2d936c;
+    color: #8ee5be;
+  }
+
+  .hosp-btn-xray {
+    background-color: #2b210e;
+    border-color: #d99b26;
+    color: #f5ce7a;
+  }
+
+  .hosp-btn-danger {
+    background-color: #331418;
+    border-color: #cf4a4a;
+    color: #f5a0a0;
+  }
+
+  .hosp-kbd {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 16px;
+    padding: 0 4px;
+    border-radius: 3px;
+    border: 1px solid #35445a;
+    background-color: #0b1017;
+    color: #9bb0ca;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 9.5px;
+    font-weight: 600;
+    line-height: 1;
+  }
+}
+
+@keyframes alert-blink {
+  0%,
+  100% {
+    opacity: 1;
+  }
+  50% {
+    opacity: 0.58;
+  }
+}
+
+.animate-alert-blink {
+  animation: alert-blink 1.15s ease-in-out infinite;
+}
+
+/* Custom sleek dark scrollbar for worklist & tables */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+::-webkit-scrollbar-track {
+  background: #0b1017;
+}
+::-webkit-scrollbar-thumb {
+  background: #283447;
+  border-radius: 3px;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: #3a4a63;
+}

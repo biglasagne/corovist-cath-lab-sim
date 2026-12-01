@@ -1,0 +1,871 @@
+<!doctype html>
+<html lang="en" data-theme="light">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>CoroVIST — Cardiac Cath Lab User Manual &amp; PCI Workflow Guide</title>
+    <meta
+      name="description"
+      content="Complete illustrated user manual for CoroVIST: 4D beating coronary angiography, 15 fps WebGL2 thoracic cine, GE Mac-Lab ECG/Ao/Pd hemodynamics, iFR/FFR physiology, HD-IVUS & FD-OCT, StentBoost Live, Indeflator PCI mechanics, complications rescue, and ALARA dose stewardship."
+    />
+    <link
+      rel="icon"
+      type="image/svg+xml"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0f17'/%3E%3Cpath d='M16 26C10 21 6 16.5 6 12a5.5 5.5 0 0 1 10-3.2A5.5 5.5 0 0 1 26 12c0 4.5-4 9-10 14Z' fill='none' stroke='%23ef4444' stroke-width='2.1'/%3E%3Cpath d='M9 15h4l2-4 2.5 7 2-3H23' fill='none' stroke='%2322c55e' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
+    />
+    <style>
+      :root {
+        --bg: #f7f9fc;
+        --bg-elev: #ffffff;
+        --bg-soft: #eef3f9;
+        --bg-code: #e8eff7;
+        --border: #d7e1ec;
+        --border-strong: #bccadd;
+        --text: #0f172a;
+        --text-muted: #475569;
+        --text-soft: #64748b;
+        --accent: #0f62fe;
+        --accent-soft: #e6f0ff;
+        --accent-text: #0b49c4;
+        --ok: #0d7a53;
+        --ok-soft: #e6f7f0;
+        --warn: #a15c07;
+        --warn-soft: #fef6e4;
+        --danger: #b42318;
+        --danger-soft: #feeceb;
+        --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px rgba(15, 23, 42, 0.04);
+        --sidebar-w: 280px;
+        --header-h: 60px;
+        --radius: 10px;
+      }
+
+      html[data-theme='dark'] {
+        --bg: #080c12;
+        --bg-elev: #11161f;
+        --bg-soft: #161e2c;
+        --bg-code: #1b2536;
+        --border: #243043;
+        --border-strong: #32425a;
+        --text: #e6edf6;
+        --text-muted: #a6b5c9;
+        --text-soft: #7b8da6;
+        --accent: #4c9aff;
+        --accent-soft: rgba(76, 154, 255, 0.14);
+        --accent-text: #84bbff;
+        --ok: #38c996;
+        --ok-soft: rgba(56, 201, 150, 0.13);
+        --warn: #f0b44c;
+        --warn-soft: rgba(240, 180, 76, 0.14);
+        --danger: #f57c7c;
+        --danger-soft: rgba(245, 124, 124, 0.14);
+        --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+      }
+
+      * { box-sizing: border-box; }
+      html { scroll-behavior: smooth; scroll-padding-top: calc(var(--header-h) + 24px); }
+      body {
+        margin: 0;
+        background: var(--bg);
+        color: var(--text);
+        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-size: 15.5px;
+        line-height: 1.65;
+        -webkit-font-smoothing: antialiased;
+      }
+      a { color: var(--accent-text); text-decoration: none; }
+      a:hover { text-decoration: underline; }
+
+      .topbar {
+        position: sticky;
+        top: 0;
+        z-index: 40;
+        height: var(--header-h);
+        background: var(--bg-elev);
+        border-bottom: 1px solid var(--border);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        padding: 0 20px;
+        gap: 14px;
+      }
+      .brand {
+        display: flex;
+        align-items: center;
+        gap: 10px;
+        font-weight: 700;
+        font-size: 16px;
+        color: var(--text);
+        text-decoration: none !important;
+      }
+      .brand-mark {
+        width: 30px;
+        height: 30px;
+        border-radius: 8px;
+        background: #0a0f17;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        border: 1px solid #26354d;
+        flex-shrink: 0;
+      }
+      .brand-pill {
+        font-size: 11px;
+        font-weight: 600;
+        padding: 2px 8px;
+        border-radius: 999px;
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        letter-spacing: 0.02em;
+      }
+      .topbar-actions { display: flex; align-items: center; gap: 8px; }
+      .btn {
+        display: inline-flex;
+        align-items: center;
+        gap: 6px;
+        height: 34px;
+        padding: 0 13px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-elev);
+        color: var(--text);
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+        text-decoration: none !important;
+        white-space: nowrap;
+        transition: background 0.14s, border-color 0.14s;
+      }
+      .btn:hover { background: var(--bg-soft); border-color: var(--border-strong); }
+      .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff !important; }
+      .btn-primary:hover { filter: brightness(1.07); background: var(--accent); border-color: var(--accent); }
+      .menu-toggle { display: none; }
+
+      .layout {
+        display: grid;
+        grid-template-columns: var(--sidebar-w) minmax(0, 1fr);
+        max-width: 1400px;
+        margin: 0 auto;
+        min-height: calc(100vh - var(--header-h));
+      }
+
+      .sidebar {
+        position: sticky;
+        top: var(--header-h);
+        height: calc(100vh - var(--header-h));
+        overflow-y: auto;
+        padding: 20px 16px 32px;
+        border-right: 1px solid var(--border);
+        background: var(--bg);
+      }
+      .search-box { position: relative; margin-bottom: 16px; }
+      .search-input {
+        width: 100%;
+        height: 36px;
+        padding: 0 32px 0 11px;
+        border-radius: 8px;
+        border: 1px solid var(--border);
+        background: var(--bg-elev);
+        color: var(--text);
+        font-size: 13px;
+        outline: none;
+      }
+      .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+      .search-clear {
+        position: absolute;
+        right: 6px;
+        top: 50%;
+        transform: translateY(-50%);
+        border: none;
+        background: transparent;
+        color: var(--text-soft);
+        font-size: 16px;
+        cursor: pointer;
+        display: none;
+        padding: 2px 6px;
+      }
+      .search-clear.visible { display: block; }
+      .nav-group { margin-bottom: 18px; }
+      .nav-group-label {
+        font-size: 11px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--text-soft);
+        padding: 0 10px 6px;
+      }
+      .nav-link {
+        display: block;
+        padding: 6px 10px;
+        border-radius: 7px;
+        font-size: 13.5px;
+        font-weight: 500;
+        color: var(--text-muted);
+        text-decoration: none !important;
+        margin-bottom: 2px;
+        transition: background 0.12s, color 0.12s;
+      }
+      .nav-link:hover { background: var(--bg-soft); color: var(--text); }
+      .nav-link.active { background: var(--accent-soft); color: var(--accent-text); font-weight: 600; }
+      .nav-link.hidden { display: none; }
+
+      .content { padding: 36px 48px 96px; max-width: 980px; width: 100%; }
+      .hero {
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        padding: 28px 30px;
+        box-shadow: var(--shadow);
+        margin-bottom: 36px;
+      }
+      .hero-eyebrow {
+        display: inline-flex;
+        align-items: center;
+        gap: 8px;
+        font-size: 12px;
+        font-weight: 700;
+        text-transform: uppercase;
+        letter-spacing: 0.08em;
+        color: var(--accent-text);
+        margin-bottom: 10px;
+      }
+      .hero h1 { margin: 0 0 12px; font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; }
+      .hero p { margin: 0 0 18px; color: var(--text-muted); font-size: 16px; }
+      .hero-cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+      .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
+      .chip {
+        font-size: 12px;
+        font-weight: 600;
+        padding: 4px 10px;
+        border-radius: 999px;
+        background: var(--bg-soft);
+        border: 1px solid var(--border);
+        color: var(--text-muted);
+      }
+
+      section.doc-section {
+        margin-bottom: 52px;
+        padding-bottom: 36px;
+        border-bottom: 1px solid var(--border);
+      }
+      section.doc-section:last-of-type { border-bottom: none; }
+      h2 {
+        margin: 0 0 12px;
+        font-size: 24px;
+        line-height: 1.28;
+        letter-spacing: -0.015em;
+        display: flex;
+        align-items: center;
+        gap: 10px;
+      }
+      .sec-num {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        width: 28px;
+        height: 28px;
+        border-radius: 8px;
+        background: var(--accent-soft);
+        color: var(--accent-text);
+        font-size: 13px;
+        font-weight: 700;
+        flex-shrink: 0;
+      }
+      h3 { margin: 24px 0 8px; font-size: 17.5px; line-height: 1.35; }
+      p { margin: 0 0 14px; }
+      ul, ol { margin: 0 0 16px; padding-left: 22px; }
+      li { margin-bottom: 7px; }
+
+      kbd {
+        display: inline-block;
+        padding: 1px 6px;
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 12px;
+        font-weight: 700;
+        line-height: 1.5;
+        color: var(--text);
+        background: var(--bg-code);
+        border: 1px solid var(--border-strong);
+        border-bottom-width: 2px;
+        border-radius: 5px;
+      }
+      code {
+        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-size: 0.88em;
+        padding: 2px 5px;
+        border-radius: 5px;
+        background: var(--bg-code);
+        color: var(--text);
+      }
+
+      .callout {
+        border-radius: var(--radius);
+        padding: 14px 16px;
+        margin: 18px 0;
+        border: 1px solid var(--border);
+        border-left: 4px solid var(--accent);
+        background: var(--bg-elev);
+      }
+      .callout-title { font-weight: 700; font-size: 13.5px; margin-bottom: 4px; color: var(--accent-text); }
+      .callout.ok { border-left-color: var(--ok); background: var(--ok-soft); }
+      .callout.ok .callout-title { color: var(--ok); }
+      .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
+      .callout.warn .callout-title { color: var(--warn); }
+      .callout p:last-child { margin-bottom: 0; }
+
+      .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 18px 0; }
+      .card {
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 16px;
+        box-shadow: var(--shadow);
+      }
+      .card-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-text); margin-bottom: 4px; }
+      .card h4 { margin: 0 0 6px; font-size: 15px; }
+      .card p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
+
+      .steps { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 10px; }
+      .step-item {
+        display: grid;
+        grid-template-columns: 32px minmax(0, 1fr);
+        gap: 12px;
+        align-items: start;
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: var(--radius);
+        padding: 13px 15px;
+      }
+      .step-badge {
+        width: 28px;
+        height: 28px;
+        border-radius: 50%;
+        background: var(--accent);
+        color: #ffffff;
+        font-size: 13px;
+        font-weight: 700;
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        margin-top: 1px;
+      }
+      .step-item > div > strong { display: block; margin-bottom: 2px; }
+      .step-item p { margin: 0; font-size: 14px; color: var(--text-muted); }
+
+      figure.shot {
+        margin: 22px 0;
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 12px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+      figure.shot img {
+        display: block;
+        width: 100%;
+        height: auto;
+        cursor: zoom-in;
+        background: #080c12;
+        transition: opacity 0.15s;
+      }
+      figure.shot img:hover { opacity: 0.96; }
+      figure.shot figcaption {
+        padding: 11px 16px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--text-muted);
+        display: flex;
+        align-items: baseline;
+        justify-content: space-between;
+        gap: 12px;
+      }
+      figure.shot figcaption strong { color: var(--text); }
+      .zoom-hint { font-size: 11.5px; color: var(--text-soft); white-space: nowrap; flex-shrink: 0; }
+
+      .table-wrap { overflow-x: auto; margin: 18px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
+      table { width: 100%; border-collapse: collapse; font-size: 14px; }
+      th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
+      th { background: var(--bg-soft); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+      tr:last-child td { border-bottom: none; }
+
+      .lightbox {
+        position: fixed;
+        inset: 0;
+        z-index: 100;
+        background: rgba(5, 8, 14, 0.92);
+        display: none;
+        flex-direction: column;
+        align-items: center;
+        justify-content: center;
+        padding: 24px;
+      }
+      .lightbox.open { display: flex; }
+      .lightbox img { max-width: 96vw; max-height: 84vh; border-radius: 10px; border: 1px solid #334155; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); }
+      .lightbox-caption { margin-top: 12px; color: #e2e8f0; font-size: 14px; text-align: center; max-width: 900px; }
+      .lightbox-close {
+        position: fixed;
+        top: 18px;
+        right: 22px;
+        background: rgba(255, 255, 255, 0.12);
+        color: #ffffff;
+        border: 1px solid rgba(255, 255, 255, 0.25);
+        border-radius: 8px;
+        padding: 6px 12px;
+        font-size: 13px;
+        font-weight: 600;
+        cursor: pointer;
+      }
+
+      footer.doc-footer {
+        margin-top: 48px;
+        padding-top: 22px;
+        border-top: 1px solid var(--border);
+        font-size: 13px;
+        color: var(--text-soft);
+        display: flex;
+        flex-wrap: wrap;
+        justify-content: space-between;
+        gap: 10px;
+      }
+
+      @media (max-width: 960px) {
+        .menu-toggle { display: inline-flex; }
+        .layout { grid-template-columns: 1fr; }
+        .sidebar {
+          position: fixed;
+          left: 0;
+          top: var(--header-h);
+          width: 280px;
+          max-width: 85vw;
+          z-index: 35;
+          transform: translateX(-100%);
+          transition: transform 0.2s ease;
+          box-shadow: 12px 0 32px rgba(0, 0, 0, 0.25);
+        }
+        .sidebar.open { transform: translateX(0); }
+        .content { padding: 24px 18px 72px; }
+        .hero h1 { font-size: 24px; }
+      }
+      @media print {
+        .topbar, .sidebar, .zoom-hint, .hero-cta-row { display: none !important; }
+        .layout { display: block; }
+        .content { max-width: 100%; padding: 0; }
+        figure.shot { break-inside: avoid; }
+      }
+    </style>
+  </head>
+  <body>
+    <header class="topbar">
+      <div style="display: flex; align-items: center; gap: 10px;">
+        <button type="button" class="btn menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰ Menu</button>
+        <a href="#overview" class="brand">
+          <span class="brand-mark" aria-hidden="true">
+            <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
+              <path d="M16 26C10 21 6 16.5 6 12a5.5 5.5 0 0 1 10-3.2A5.5 5.5 0 0 1 26 12c0 4.5-4 9-10 14Z" stroke="#ef4444" stroke-width="2.2" />
+              <path d="M9 15h4l2-4 2.5 7 2-3H23" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
+            </svg>
+          </span>
+          <span>CoroVIST</span>
+          <span class="brand-pill">User Manual · v1.0</span>
+        </a>
+      </div>
+      <div class="topbar-actions">
+        <a href="https://github.com/biglasagne/corovist-cath-lab-sim" target="_blank" rel="noopener noreferrer" class="btn">GitHub ↗</a>
+        <button type="button" class="btn" id="themeToggle" title="Switch light / dark reading mode">◐ Theme</button>
+        <button type="button" class="btn" onclick="window.print()" title="Print or save manual as PDF">Print / PDF</button>
+        <a href="../" class="btn btn-primary">Launch Cath Lab →</a>
+      </div>
+    </header>
+
+    <div class="layout">
+      <aside class="sidebar" id="sidebar" aria-label="Documentation Navigation">
+        <div class="search-box">
+          <input type="search" id="navSearch" class="search-input" placeholder="Filter topics (e.g. FFR, OCT, Spider)..." aria-label="Filter manual sections" />
+          <button type="button" id="navSearchClear" class="search-clear" aria-label="Clear filter">×</button>
+        </div>
+        <nav id="tocNav">
+          <div class="nav-group">
+            <div class="nav-group-label">Getting Started</div>
+            <a class="nav-link active" href="#overview">Overview &amp; Quick Start</a>
+            <a class="nav-link" href="#case-prep">1. Case &amp; Pre-Op Studio</a>
+            <a class="nav-link" href="#cath-lab">2. Cath Lab, 15f Cine &amp; Mac-Lab</a>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">Angiography &amp; Views</div>
+            <a class="nav-link" href="#carm-dcr">3. Working Views &amp; Dynamic Roadmap</a>
+            <a class="nav-link" href="#heart-3d">4. Smooth 4D Beating Heart &amp; Wire Physics</a>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">Physiology &amp; PCI</div>
+            <a class="nav-link" href="#ffr-ivus">5. iFR / FFR Physiology &amp; HD-IVUS</a>
+            <a class="nav-link" href="#oct-stent">6. FD-OCT, Indeflator &amp; StentBoost Live</a>
+          </div>
+          <div class="nav-group">
+            <div class="nav-group-label">Safety &amp; Assessment</div>
+            <a class="nav-link" href="#complications">7. Cath-Lab Complications &amp; Rescue</a>
+            <a class="nav-link" href="#debrief-exam">8. Debrief, ALARA PSD &amp; Blind Exam</a>
+            <a class="nav-link" href="#shortcuts">9. Complete Keyboard &amp; Mouse Map</a>
+          </div>
+        </nav>
+      </aside>
+
+      <main class="content">
+        <div class="hero" id="overview">
+          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology</div>
+          <h1>CoroVIST Cardiac Cath Lab User Manual</h1>
+          <p>
+            <strong>CoroVIST</strong> is a medical-grade browser simulator for <strong>coronary angiography, coronary physiology,
+            intravascular imaging, and percutaneous coronary intervention (PCI)</strong> — modeled on modern hospital cath labs
+            (Philips <em>Azurion</em>, Siemens <em>ARTIS icono</em>, GE <em>Mac-Lab</em>, and Abbott <em>OPTIS</em>). Train across 5 real-world
+            clinical cases with 4D beating-heart WebGL2 cineangiography, live <code>ECG / Ao / Pd</code> waveforms, <code>iFR</code> &amp;
+            hyperemic <code>FFR</code>, <code>40 MHz HD-IVUS</code>, <code>1310 nm FD-OCT</code>, <em>StentBoost Live</em>, and a tactile
+            <code>0–22 ATM</code> Indeflator.
+          </p>
+          <div class="hero-cta-row">
+            <a href="../" class="btn btn-primary">Open CoroVIST Cath Lab →</a>
+            <a href="#quick-start" class="btn">60-Second Quick Start</a>
+            <a href="#shortcuts" class="btn">Keyboard Shortcuts</a>
+          </div>
+          <div class="pill-row">
+            <span class="chip">WebGL2 4D Beating Thoracic Cine</span>
+            <span class="chip">GE Mac-Lab ECG / Ao / Pd</span>
+            <span class="chip">Resting iFR &amp; Hyperemic FFR</span>
+            <span class="chip">40 MHz IVUS &amp; 1310 nm OCT</span>
+            <span class="chip">StentBoost Live 3×</span>
+            <span class="chip">0–22 ATM Calcific Dog-Boning</span>
+            <span class="chip">ALARA Skin-Dose Heatmap</span>
+          </div>
+        </div>
+
+        <section class="doc-section" id="quick-start">
+          <h2><span class="sec-num">★</span> 60-Second Quick Start</h2>
+          <p>Perform a complete end-to-end primary PCI or watch the built-in clinical Auto Demo right in your browser.</p>
+          <ol class="steps">
+            <li class="step-item">
+              <span class="step-badge">1</span>
+              <div>
+                <strong>Choose a Clinical Case in Case &amp; Pre-Op</strong>
+                <p>Select from <strong>5 ACC/SCAI scenarios</strong> (Anterior STEMI, Calcific 270° Mid-LAD, Inferior STEMI RCA, Medina 1,1,1 LAD/D1 Bifurcation, or Borderline LCx FFR Deferral), review the Lead II ECG and 3D beating anatomy, and click <strong>Open in Cath Lab →</strong>.</p>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-badge">2</span>
+              <div>
+                <strong>Follow the Live Guidance Strip — or Click Auto Demo</strong>
+                <p>The single-line top strip guides you through <code>Step 1/5 → Step 5/5</code> with 1-click contextual actions. Press <kbd>P</kbd> (<strong>Auto Demo</strong>) anytime to watch a textbook <code>TIMI 3</code> PCI (or physiology-guided deferral) live — press any key to take manual control instantly.</p>
+              </div>
+            </li>
+            <li class="step-item">
+              <span class="step-badge">3</span>
+              <div>
+                <strong>Master the Core Cath-Lab Keys</strong>
+                <p>Select devices <kbd>1</kbd>–<kbd>5</kbd>, advance/retract with <kbd>W</kbd>/<kbd>S</kbd>, steer wire J-tip torque with <kbd>A</kbd>/<kbd>D</kbd>, shoot <code>15 f/s</code> Cine with <kbd>X</kbd>, toggle Dynamic Roadmap with <kbd>R</kbd>, and run the Indeflator with <kbd>[</kbd>/<kbd>]</kbd> or <kbd>0</kbd>.</p>
+              </div>
+            </li>
+          </ol>
+          <div class="callout ok">
+            <div class="callout-title">Tip: Click Any Screenshot to Zoom</div>
+            <p>Every screenshot below opens in a full-resolution lightbox when clicked so you can examine waveforms, IVUS/OCT cross-sections, stent struts, and button labels clearly. Press <kbd>Esc</kbd> to close.</p>
+          </div>
+        </section>
+
+        <section class="doc-section" id="case-prep">
+          <h2><span class="sec-num">1</span> Case &amp; Pre-Op Planning Studio</h2>
+          <p>
+            Stage 1 gives you a clean pre-procedural briefing: patient worklist, live Lead II ECG strip (depicting acute STEMI ST-elevation
+            vs normal sinus rhythm), a compact 1-line Pre-Op Sizing &amp; Strategy bar (access route, recommended guide catheter, target reference
+            vessel diameter, optimal C-arm projection, and stent size), an interactive smooth Fresnel glass <strong>3D Beating Heart</strong>,
+            and the <strong>Practice | Exam</strong> Fellowship Blind Mode toggle.
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/01-case-prep-preop.png" alt="CoroVIST Case and Pre-Op Studio showing 5 ACC/SCAI cardiac cases, Lead II ST-elevation ECG preview, Pre-Op strategy strip, and 3D beating coronary tree" loading="lazy" />
+            <figcaption>
+              <span><strong>Case &amp; Pre-Op Studio:</strong> 5-case cath lab worklist (left), live Lead II ECG preview (+3.5 mm ST↑), Pre-Op Plan strip, and interactive 3D Beating Heart preview.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="cath-lab">
+          <h2><span class="sec-num">2</span> Cath Lab Suite: 15 f/s Thoracic Cine &amp; GE Mac-Lab Strip</h2>
+          <p>
+            Unlike neurointerventional DSA, cardiac cath labs acquire <strong>native unsubtracted <code>15 f/s</code> cineangiography</strong>
+            (and low-dose <code>7.5 f/s</code> fluoroscopy with authentic <strong>Last Image Hold — LIH</strong>) over a moving beating heart
+            silhouette, curved ribs, thoracic spine, and breathing diaphragm. Directly beneath the monitor sits the docked
+            <strong>GE Mac-Lab hemodynamic strip</strong> sweeping live <code>Lead II ECG</code> (green), <code>Ao</code> aortic root pressure
+            (red), and <code>Pd</code> distal wire pressure (amber) at <code>25 mm/s</code>.
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/02-cath-lab-cine-maclab.png" alt="CoroVIST Cath Lab showing native 15 fps WebGL2 beating thoracic cineangiogram with TIMI 0 proximal LAD cutoff, docked GE Mac-Lab ECG and Ao waveform strip, smooth 3D Beating Heart, and 4-zone tableside console" loading="lazy" />
+            <figcaption>
+              <span><strong>Cath Lab Workspace:</strong> Native <code>15 f/s</code> beating thoracic cineangiography (TIMI 0 prox-LAD cutoff), docked GE Mac-Lab strip (<code>ST +3.5 mm</code>), switchable right pane (<code>3D Heart | IVUS | OCT | StentBoost</code>), and calm 4-zone console.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="carm-dcr">
+          <h2><span class="sec-num">3</span> Standard Coronary Working Views &amp; Dynamic Coronary Roadmap</h2>
+          <p>
+            Click <strong>C-Arm &amp; Views</strong> in Zone 3 to switch effortlessly across all <strong>6 standard coronary projections</strong>
+            (each displaying its real ALARA skin-dose multiplier — note how steep <code>Spider LAO 45° CAUD 30°</code> carries a <code>3.2×</code>
+            dose penalty!), tighten collimation, engage <strong>Breath-Hold (<kbd>H</kbd>)</strong> to freeze diaphragmatic drift during precise
+            stent placement, or run on-demand crisis drills. Press <kbd>R</kbd> after a cine run to lock an ECG-gated
+            <strong>Dynamic Coronary Roadmap (DCR)</strong> that beats in sync with the heart during low-dose <code>7.5 f/s</code> fluoro.
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/03-carm-views-dcr-roadmap.png" alt="Spider view LAO 45 CAUD 30 opening LMCA bifurcation with ECG-gated Dynamic Coronary Roadmap and open C-Arm Working Views and ALARA popover" loading="lazy" />
+            <figcaption>
+              <span><strong>Spider View &amp; Dynamic Coronary Roadmap:</strong> <code>LAO 45° CAUD 30°</code> opens the LMCA/LAD/LCx bifurcation while shifting the thoracic spine right, paired with ECG-gated <code>DCR ROADMAP</code> and the 6-view C-Arm popover.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr><th>View Preset</th><th>Angles</th><th>Dose</th><th>Best Anatomical Visualization</th></tr>
+              </thead>
+              <tbody>
+                <tr><td><strong>Spider</strong></td><td><code>LAO 45° CAUD 30°</code></td><td><code>3.2×</code></td><td>LMCA bifurcation, ostial LAD &amp; proximal LCx</td></tr>
+                <tr><td><strong>RAO Cran</strong></td><td><code>RAO 30° CRAN 25°</code></td><td><code>1.5×</code></td><td>Mid/distal LAD &amp; diagonal (D1/D2) separation</td></tr>
+                <tr><td><strong>LAO Cran</strong></td><td><code>LAO 40° CRAN 25°</code></td><td><code>2.1×</code></td><td>LAD septals vs diagonals; distal RCA crux / PDA</td></tr>
+                <tr><td><strong>RAO Caud</strong></td><td><code>RAO 30° CAUD 20°</code></td><td><code>1.4×</code></td><td>Proximal/mid LCx &amp; obtuse marginals (OM1/OM2)</td></tr>
+                <tr><td><strong>LAO RCA</strong></td><td><code>LAO 45° 0°</code></td><td><code>1.6×</code></td><td>Proximal &amp; mid RCA sweeping C-loop</td></tr>
+                <tr><td><strong>AP Cran</strong></td><td><code>AP 0° CRAN 35°</code></td><td><code>1.7×</code></td><td>Mid-LAD, D1 takeoff, and PDA bifurcation</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </section>
+
+        <section class="doc-section" id="heart-3d">
+          <h2><span class="sec-num">4</span> Smooth 4D Beating Heart &amp; Endoluminal Wire Biomechanics</h2>
+          <p>
+            The right-hand <strong>3D Heart</strong> view renders the contracting myocardium, three-lobed Sinuses of Valsalva, and seamless
+            16-sided <strong>Fresnel glass coronary tubes</strong> (zero hexagonal facets, zero overlapping cross-section rings). The
+            <code>0.014″</code> coronary guidewire and C1-smooth curved J-tip are solved in the <strong>instantaneous 4D comoving frame</strong>
+            of the beating coronary artery — staying 100% inside the lumen even during a <code>12.5 mm</code> RCA C-loop swing while elastically
+            deflecting and subtly tenting the arterial wall on contact.
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/10-3d-heart-macro-wire.png" alt="10x macro close-up of CoroVIST smooth Fresnel glass 3D Beating Heart showing seamless translucent LAD artery, rounded thrombus dome, and endoluminal yellow 0.014 inch guidewire" loading="lazy" />
+            <figcaption>
+              <span><strong>10× Macro 3D Beating Heart:</strong> Seamless blown-glass Fresnel coronary walls, rounded organic thrombus meniscus, and endoluminal <code>0.014″</code> wire strictly contained inside the moving LAD lumen.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="ffr-ivus">
+          <h2><span class="sec-num">5</span> Coronary Physiology (iFR / FFR) &amp; 40 MHz HD-IVUS</h2>
+          <p>
+            After advancing the <code>0.014″</code> wire (<kbd>2</kbd>) across a lesion, click <strong>Equalize / iFR</strong> (<kbd>E</kbd>)
+            to display live distal pressure (<code>Pd</code>, amber) overlaid on aortic pressure (<code>Ao</code>, red) with the shaded green
+            diastolic <strong>Wave-Free Period (WFP)</strong> curtain and instant resting <strong><code>iFR</code></strong> (<code>≤ 0.89</code>
+            indicates significant ischemia). Click <strong>IC Adenosine</strong> (<kbd>F</kbd>) to induce maximal microvascular hyperemia
+            (4× flow surge) and measure true <strong><code>FFR</code></strong> (<code>≤ 0.80</code> treat; <code>&gt; 0.80</code> defer with
+            optimal medical therapy on Case 5!).
+          </p>
+          <p>
+            Switch the right pane to <strong>IVUS</strong> to inspect a live <code>40 MHz</code> grayscale ultrasound pullback — clearly
+            revealing concentric/eccentric plaque, bright white <code>270°</code> calcific arcs with complete black dorsal acoustic shadows,
+            and exact Minimal Lumen Area (<code>MLA mm²</code>) and Reference Vessel Diameter (<code>RVD mm</code>).
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/04-calcific-ffr-ivus.png" alt="Calcific mid-LAD stenosis showing hyperemic FFR 0.63 and iFR 0.75 with green Wave-Free Period on Mac-Lab and 40 MHz HD-IVUS 270 degree calcific acoustic shadow" loading="lazy" />
+            <figcaption>
+              <span><strong>Hyperemic FFR &amp; HD-IVUS:</strong> Mid-LAD 86% calcific lesion yields <code>iFR 0.75</code> and hyperemic <code>FFR 0.63</code> on Mac-Lab alongside a <code>270°</code> calcific arc &amp; acoustic shadow on <code>40 MHz IVUS</code>.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="oct-stent">
+          <h2><span class="sec-num">6</span> 1310 nm FD-OCT, 0–22 ATM Indeflator &amp; <em>StentBoost Live</em></h2>
+          <p>
+            Switch the right pane to <strong>OCT</strong> and click <strong>Flush Contrast (OCT)</strong> to transiently clear red blood cells
+            for crystal-clear sepia-gold <code>1310 nm</code> imaging — exposing sharp calcium borders and bright metallic stent struts casting
+            radial dorsal shadows. Select <strong>Pre-Dil (<kbd>3</kbd>)</strong>, <strong>DES Stent (<kbd>4</kbd>)</strong>, or
+            <strong>NC Balloon (<kbd>5</kbd>)</strong> to automatically surface the tactile <strong><code>0–22 ATM</code> Indeflator</strong>
+            in Zone 4.
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/05-oct-flush-indeflator-dogbone.png" alt="Flushed sepia-gold 1310 nm FD-OCT cross-section showing malapposed under-expanded stent struts at 74% alongside 12 ATM Indeflator with calcific Dog-bone alert" loading="lazy" />
+            <figcaption>
+              <span><strong>FD-OCT &amp; Calcific Dog-Boning:</strong> Flushed <code>1310 nm OCT</code> reveals <code>74%</code> stent under-expansion and <code>0.34 mm</code> malapposition during <code>12.0 ATM</code> DES inflation against unfractured <code>270°</code> calcium.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <h3>High-Pressure NC Calcium Fracture &amp; <em>StentBoost Live</em></h3>
+          <p>
+            Switch the right pane to <strong>StentBoost</strong> (<code>3×</code> marker-locked motion-compensated enhancer), track the
+            <strong>NC Balloon (<kbd>5</kbd>)</strong> inside the under-expanded stent, and inflate to <strong>High (<code>18 ATM</code>)</strong>.
+            Above <code>15.5 ATM</code>, the 270° calcific ring fractures (<code>Calcium Fractured ✓</code>), snapping stent expansion to
+            <code>98–99%</code> with <code>&lt; 0.04 mm</code> malapposition visibly verified on <em>StentBoost Live</em>!
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/06-stentboost-nc-optimization.png" alt="StentBoost Live 3x marker-locked view confirming 99% optimal symmetric stent expansion and 0.02 mm malapposition after 18 ATM NC balloon calcium fracture" loading="lazy" />
+            <figcaption>
+              <span><strong><em>StentBoost Live</em> Optimization:</strong> <code>18.0 ATM</code> NC post-dilatation fractures the 270° calcific ring, confirming symmetric <code>99%</code> expansion and <code>0.02 mm</code> malapposition with locked <code>M1 PRX / M2 DST</code> markers.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="complications">
+          <h2><span class="sec-num">7</span> Real-World Cath-Lab Complications &amp; Crisis Rescue</h2>
+          <p>
+            CoroVIST simulates authentic acute cath-lab emergencies — triggered organically by unsafe technique or launched on demand via
+            the quiet crisis drill buttons inside <strong>C-Arm &amp; Views</strong>:
+          </p>
+          <ul>
+            <li><strong>Ostial Pressure Damping &amp; Ventricularization:</strong> Deep-seating the 6F guide wedges the coronary ostium, collapsing diastolic <code>Ao</code> pressure (<code>96/18 mmHg</code>, vanished dicrotic notch) with a flashing red Mac-Lab alarm. <strong>NEVER inject contrast while damped</strong> — pull the guide back 2–3 mm (<kbd>S</kbd> or <strong>Pull Guide Back</strong> CTA) immediately!</li>
+            <li><strong>Coronary Vasospasm:</strong> Aggressive wire/catheter tracking constricts luminal caliber and stalls flow — rescue with <strong>IC Nitroglycerin 200 mcg (<kbd>N</kbd>)</strong>.</li>
+            <li><strong>STEMI No-Reflow / Slow-Flow:</strong> Over-aggressive high-pressure (<code>&gt; 15 ATM</code>) post-dilatation in heavy acute STEMI thrombus embolizes microvascular debris, dropping flow <code>TIMI 3 → 1</code> — rescue promptly with <strong>IC Adenosine (<kbd>F</kbd>)</strong>.</li>
+            <li><strong>Ellis Type III Coronary Perforation:</strong> Gross balloon over-inflation beyond RBP opens a pulsatile pericardial contrast extravasation jet with falling blood pressure — rescue via prolonged low-pressure (<code>4–6 ATM</code>) balloon tamponade across the rent.</li>
+            <li><strong>Prolonged Balloon Ischemia:</strong> Leaving a balloon inflated <code>&gt; 16 s</code> induces progressive ST-segment elevation and PVCs — deflate immediately (<kbd>0</kbd>).</li>
+          </ul>
+          <figure class="shot">
+            <img src="./screenshots/07-complications-ventricularization.png" alt="Ostial ventricularization crisis showing collapsed diastolic Ao 96/18 waveform on Mac-Lab, red alert banner, and 1-click Pull Guide Back rescue CTA" loading="lazy" />
+            <figcaption>
+              <span><strong>Ostial Ventricularization Crisis:</strong> Classic loss of diastolic plateau (<code>Ao 96/18</code>) flashing on Mac-Lab with a 1-click <code>Pull Guide Back</code> rescue banner before injecting contrast.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="debrief-exam">
+          <h2><span class="sec-num">8</span> ACC/SCAI Case Debrief, ALARA Skin Dose &amp; Blind Exam Mode</h2>
+          <p>
+            Click <strong>View Case Debrief</strong> (or <strong>End Case</strong>) to review your graded performance across
+            <strong>7 ACC/SCAI clinical benchmarks</strong> (TIMI 3 reperfusion or appropriate OMT deferral, Stent MSA / Post-PCI FFR,
+            Fluoro Time, ALARA DAP &amp; Peak Skin Dose, Contrast Volume, Complication Safety, and Final Cine Confirmation). Switch tabs
+            between <strong>Event Log</strong>, <strong>Hemo &amp; Force</strong> timeline, and the <strong><code>18×9</code> ALARA Thoracic Skin-Dose Heatmap</strong>,
+            and export a printable <strong>PDF</strong> report or structured <strong>DICOM-SR JSON</strong> logbook file.
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/08-debrief-alara-skin-dose.png" alt="ACC/SCAI Cardiac Cath Debrief showing TIMI 3 Grade A+ 100/100 score, 7 of 7 benchmarks passed, 18x9 ALARA Thoracic Peak Skin Dose heatmap, and Export PDF/JSON tools" loading="lazy" />
+            <figcaption>
+              <span><strong>ACC/SCAI Case Debrief &amp; ALARA Map:</strong> Graded <code>TIMI 3 · MSA 94% · 100/100 (A+)</code> scorecard, 7 benchmarks, <code>18×9</code> thoracic entrance skin-dose map, and PDF / DICOM-SR JSON export.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <h3>Fellowship Blind Exam Mode</h3>
+          <p>
+            Toggle <strong>Exam</strong> in Case Prep or the Cath Lab toolbar to strip away the 3D Heart, IVUS/OCT/StentBoost training shortcuts,
+            Guidance Strip, Proctor checklist, Auto Demo, and live TIMI readout — leaving pure full-width single-plane thoracic fluoroscopy
+            plus the GE Mac-Lab hemodynamic monitor under a live procedural timer.
+          </p>
+          <figure class="shot">
+            <img src="./screenshots/09-blind-exam-1280x800.png" alt="Fellowship Blind Exam Mode at 1280x800 showing full-width single-plane thoracic fluoroscopy, GE Mac-Lab waveform strip, and clean zero-clipping 4-zone console with Indeflator" loading="lazy" />
+            <figcaption>
+              <span><strong>Fellowship Blind Exam Mode (<code>1280×800</code>):</strong> Pure single-plane fluoroscopy + Mac-Lab hemodynamic strip with zero UI clipping or overflow even on compact laptop displays.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="shortcuts">
+          <h2><span class="sec-num">9</span> Complete Keyboard &amp; Mouse Quick Reference</h2>
+          <p>Press <kbd>?</kbd> or click <strong>Controls</strong> anytime inside the simulator for the compact in-app reference card.</p>
+          <div class="table-wrap">
+            <table>
+              <thead><tr><th style="width: 210px;">Input</th><th>Action</th></tr></thead>
+              <tbody>
+                <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Select PCI device: <code>1</code> 6F Guide · <code>2</code> 0.014″ Wire · <code>3</code> Pre-Dil · <code>4</code> DES Stent · <code>5</code> NC Balloon</td></tr>
+                <tr><td><kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd></td><td>Advance / retract active device (hold <kbd>Shift</kbd> for slow precision micro-positioning)</td></tr>
+                <tr><td><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd></td><td>Rotate 0.014″ wire J-tip torque (tap = ±15°, hold = continuous smooth spin)</td></tr>
+                <tr><td><kbd>Space</kbd> (hold)</td><td>Low-dose <code>7.5 f/s</code> Live Fluoroscopy pedal (release for Last Image Hold — LIH)</td></tr>
+                <tr><td><kbd>C</kbd> (hold)</td><td>Inject coronary iodinated contrast through 6F guide catheter</td></tr>
+                <tr><td><kbd>X</kbd> · <kbd>R</kbd></td><td><kbd>X</kbd>: Record <code>15 f/s</code> Cineangiogram · <kbd>R</kbd>: Toggle ECG-gated Dynamic Coronary Roadmap (DCR)</td></tr>
+                <tr><td><kbd>[</kbd> / <kbd>]</kbd> · <kbd>0</kbd></td><td>Indeflator −2 / +2 ATM step · <kbd>0</kbd>: Instant Deflate (0 ATM)</td></tr>
+                <tr><td><kbd>E</kbd> · <kbd>F</kbd> · <kbd>N</kbd></td><td><kbd>E</kbd>: Equalize wire / measure iFR · <kbd>F</kbd>: IC Adenosine (FFR / No-Reflow) · <kbd>N</kbd>: IC Nitroglycerin</td></tr>
+                <tr><td><kbd>H</kbd> · <kbd>P</kbd> · <kbd>?</kbd></td><td><kbd>H</kbd>: Toggle Patient Breath-Hold · <kbd>P</kbd>: Auto Demo · <kbd>?</kbd>: Controls &amp; Workflow Guide</td></tr>
+                <tr><td><strong>Mouse on Cine Monitor</strong></td><td>Drag: rotate C-arm LAO/CRAN · <kbd>Shift</kbd>+Drag: table pan · Scroll wheel: FOV zoom · Double-click: reset pan</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <div class="callout">
+            <div class="callout-title">Educational &amp; Research Notice</div>
+            <p>CoroVIST is a physics-based educational and procedural training simulator modeled on published interventional cardiology literature and is not a certified medical device.</p>
+          </div>
+
+          <footer class="doc-footer">
+            <span>CoroVIST v1.0 · Cardiac Cath Lab Angiography, Physiology &amp; PCI Simulator</span>
+            <span><a href="../">Launch Cath Lab →</a> · <a href="#overview">Back to top ↑</a></span>
+          </footer>
+        </section>
+      </main>
+    </div>
+
+    <div class="lightbox" id="lightbox" role="dialog" aria-modal="true" aria-label="Full-size screenshot preview">
+      <button type="button" class="lightbox-close" id="lightboxClose">Close (Esc)</button>
+      <img id="lightboxImg" src="" alt="" />
+      <div class="lightbox-caption" id="lightboxCaption"></div>
+    </div>
+
+    <script>
+      (function () {
+        const html = document.documentElement;
+        const themeBtn = document.getElementById('themeToggle');
+        const savedTheme = localStorage.getItem('corovist-docs-theme');
+        if (savedTheme === 'dark' || savedTheme === 'light') html.setAttribute('data-theme', savedTheme);
+        themeBtn.addEventListener('click', () => {
+          const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
+          html.setAttribute('data-theme', next);
+          localStorage.setItem('corovist-docs-theme', next);
+        });
+
+        const sidebar = document.getElementById('sidebar');
+        document.getElementById('menuToggle').addEventListener('click', () => sidebar.classList.toggle('open'));
+
+        const navLinks = Array.from(document.querySelectorAll('#tocNav .nav-link'));
+        navLinks.forEach((l) => l.addEventListener('click', () => sidebar.classList.remove('open')));
+
+        const navSearch = document.getElementById('navSearch');
+        const navSearchClear = document.getElementById('navSearchClear');
+        function applyFilter() {
+          const q = navSearch.value.trim().toLowerCase();
+          navSearchClear.classList.toggle('visible', q.length > 0);
+          navLinks.forEach((link) => {
+            const id = link.getAttribute('href')?.slice(1);
+            const sec = id ? document.getElementById(id) : null;
+            const hay = (link.textContent + ' ' + (sec ? sec.textContent.slice(0, 600) : '')).toLowerCase();
+            link.classList.toggle('hidden', q.length > 0 && !hay.includes(q));
+          });
+        }
+        navSearch.addEventListener('input', applyFilter);
+        navSearchClear.addEventListener('click', () => { navSearch.value = ''; applyFilter(); navSearch.focus(); });
+
+        const sections = navLinks.map((l) => document.getElementById(l.getAttribute('href').slice(1))).filter(Boolean);
+        const obs = new IntersectionObserver((entries) => {
+          entries.forEach((e) => {
+            if (e.isIntersecting) {
+              navLinks.forEach((l) => l.classList.toggle('active', l.getAttribute('href') === '#' + e.target.id));
+            }
+          });
+        }, { rootMargin: '-20% 0px -65% 0px' });
+        sections.forEach((s) => obs.observe(s));
+
+        const lightbox = document.getElementById('lightbox');
+        const lightboxImg = document.getElementById('lightboxImg');
+        const lightboxCaption = document.getElementById('lightboxCaption');
+        const closeLightbox = () => { lightbox.classList.remove('open'); lightboxImg.src = ''; };
+        document.querySelectorAll('figure.shot img').forEach((img) => {
+          img.addEventListener('click', () => {
+            lightboxImg.src = img.src;
+            lightboxImg.alt = img.alt;
+            const cap = img.closest('figure')?.querySelector('figcaption span');
+            lightboxCaption.textContent = cap ? cap.textContent : img.alt;
+            lightbox.classList.add('open');
+          });
+        });
+        document.getElementById('lightboxClose').addEventListener('click', closeLightbox);
+        lightbox.addEventListener('click', (e) => { if (e.target === lightbox) closeLightbox(); });
+        window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && lightbox.classList.contains('open')) closeLightbox(); });
+      })();
+    </script>
+  </body>
+</html>

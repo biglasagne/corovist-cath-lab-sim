@@ -1,0 +1,356 @@
+import React, { useEffect, useRef } from 'react';
+import { AlertTriangle } from 'lucide-react';
+import type { CoronaryComplicationsState, MacLabHemodynamics } from '../types/coronary';
+
+export interface MacLabMonitorProps {
+  hemo: MacLabHemodynamics;
+  complications: CoronaryComplicationsState;
+}
+
+const RHYTHM_LABEL: Record<MacLabHemodynamics['rhythm'], string> = {
+  sinus: 'NSR',
+  stemi_sinus: 'STEMI',
+  pvcs: 'PVCs',
+  bradycardia: 'BRADY',
+  av_pause: 'AV PAUSE',
+};
+
+export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complications }) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const sizeRef = useRef<{ w: number; h: number }>({ w: 680, h: 112 });
+  const hemoRef = useRef<MacLabHemodynamics>(hemo);
+  hemoRef.current = hemo;
+
+  useEffect(() => {
+    const el = containerRef.current;
+    if (!el) return;
+    const syncSize = () => {
+      const rect = el.getBoundingClientRect();
+      const w = Math.max(200, Math.floor(rect.width));
+      const h = Math.max(88, Math.floor(rect.height));
+      sizeRef.current = { w, h };
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const dpr = Math.min(2, window.devicePixelRatio || 1);
+        canvas.width = Math.floor(w * dpr);
+        canvas.height = Math.floor(h * dpr);
+      }
+    };
+    syncSize();
+    const ro = new ResizeObserver(syncSize);
+    ro.observe(el);
+    return () => ro.disconnect();
+  }, []);
+
+  useEffect(() => {
+    let rafId = 0;
+
+    const draw = () => {
+      const canvas = canvasRef.current;
+      if (canvas) {
+        const ctx = canvas.getContext('2d');
+        if (ctx) {
+          const dpr = Math.min(2, window.devicePixelRatio || 1);
+          const { w, h } = sizeRef.current;
+          ctx.save();
+          ctx.scale(dpr, dpr);
+
+          // Matte Mac-Lab oscilloscope background
+          ctx.fillStyle = '#070a0f';
+          ctx.fillRect(0, 0, w, h);
+
+          const hState = hemoRef.current;
+          const n = Math.max(2, hState.stripSamples);
+          const head = ((hState.stripHead % n) + n) % n;
+          const gapSamples = Math.max(4, Math.round(n * 0.032));
+
+          const ecgTop = 4;
+          const ecgH = Math.round(h * 0.36);
+          const pressTop = ecgTop + ecgH + 4;
+          const pressBottom = h - 5;
+          const pressH = Math.max(24, pressBottom - pressTop);
+          const leftAxisPad = 24;
+          const plotW = Math.max(40, w - leftAxisPad - 6);
+
+          // Subtle horizontal divider between ECG and Pressure tracks
+          ctx.strokeStyle = '#18212f';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(0, pressTop - 2);
+          ctx.lineTo(w, pressTop - 2);
+          ctx.stroke();
+
+          // Calibrated 0 / 100 / 200 mmHg pressure gridlines
+          const yFromMmHg = (mmHg: number) =>
+            pressBottom - (Math.max(0, Math.min(210, mmHg)) / 210) * pressH;
+
+          ctx.font = '600 8.5px ui-monospace, SFMono-Regular, monospace';
+          ctx.textAlign = 'right';
+          ctx.textBaseline = 'middle';
+          for (const lvl of [200, 100, 0]) {
+            const y = Math.round(yFromMmHg(lvl)) + 0.5;
+            ctx.strokeStyle = lvl === 100 ? '#1f2b3d' : '#141c28';
+            ctx.setLineDash(lvl === 100 ? [3, 3] : []);
+            ctx.beginPath();
+            ctx.moveTo(leftAxisPad, y);
+            ctx.lineTo(w - 4, y);
+            ctx.stroke();
+            ctx.fillStyle = '#53647d';
+            ctx.fillText(String(lvl), leftAxisPad - 3, y);
+          }
+          ctx.setLineDash([]);
+
+          // Helper: check if sample index falls inside the sweeping erase gap
+          const isInGap = (idx: number): boolean => {
+            const ahead = (idx - head + n) % n;
+            return ahead > 0 && ahead <= gapSamples;
+          };
+
+          const xAt = (idx: number) => leftAxisPad + (idx / (n - 1)) * plotW;
+
+          // Shaded green iFR Wave-Free Period band behind pressure traces
+          const showPd = hState.wireEqualized || hState.pressureWireDistal;
+          if (showPd && hState.wfpStrip.length >= n) {
+            ctx.fillStyle = 'rgba(34, 197, 94, 0.13)';
+            const stepW = plotW / (n - 1) + 0.8;
+            for (let i = 0; i < n; i++) {
+              if (!isInGap(i) && hState.wfpStrip[i] > 0) {
+                ctx.fillRect(xAt(i), pressTop, stepW, pressH);
+              }
+            }
+          }
+
+          // Trace drawer that breaks cleanly across the sweeping erase bar
+          const drawRingTrace = (
+            buf: Float32Array,
+            color: string,
+            lineWidth: number,
+            mapY: (val: number) => number
+          ) => {
+            if (buf.length < n) return;
+            ctx.strokeStyle = color;
+            ctx.lineWidth = lineWidth;
+            ctx.lineJoin = 'round';
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            let penDown = false;
+            for (let i = 0; i < n; i++) {
+              if (isInGap(i)) {
+                penDown = false;
+                continue;
+              }
+              const x = xAt(i);
+              const y = mapY(buf[i]);
+              if (!penDown) {
+                ctx.moveTo(x, y);
+                penDown = true;
+              } else {
+                ctx.lineTo(x, y);
+              }
+            }
+            ctx.stroke();
+          };
+
+          // 1. Lead II ECG (#22c55e) — range roughly -0.6..+1.8 mV
+          const ecgBaseY = ecgTop + ecgH * 0.68;
+          const ecgScale = ecgH * 0.44;
+          drawRingTrace(hState.ecgStrip, '#22c55e', 1.5, (v) =>
+            Math.max(ecgTop + 2, Math.min(ecgTop + ecgH - 2, ecgBaseY - v * ecgScale))
+          );
+
+          // 2. Aortic Pressure Ao (#ef4444)
+          drawRingTrace(hState.aoStrip, '#ef4444', 1.65, yFromMmHg);
+
+          // 3. Distal Coronary Pressure Pd (#facc15)
+          if (showPd) {
+            drawRingTrace(hState.pdStrip, '#facc15', 1.45, yFromMmHg);
+          }
+
+          // Subtle sweeping cursor phosphor tip
+          const cursorX = xAt(head);
+          ctx.strokeStyle = 'rgba(148, 163, 184, 0.22)';
+          ctx.lineWidth = 1;
+          ctx.beginPath();
+          ctx.moveTo(cursorX, 2);
+          ctx.lineTo(cursorX, h - 2);
+          ctx.stroke();
+
+          // Top-left track labels
+          ctx.textAlign = 'left';
+          ctx.textBaseline = 'top';
+          ctx.font = '600 9px ui-monospace, SFMono-Regular, monospace';
+          ctx.fillStyle = '#22c55e';
+          ctx.fillText('II', leftAxisPad + 3, ecgTop + 1);
+          ctx.fillStyle = '#5f718a';
+          ctx.fillText('25 mm/s', leftAxisPad + 18, ecgTop + 1);
+          if (hState.stElevationMm >= 0.8) {
+            ctx.fillStyle = '#fca5a5';
+            ctx.fillText(`ST +${hState.stElevationMm.toFixed(1)}mm`, leftAxisPad + 64, ecgTop + 1);
+          }
+
+          ctx.fillStyle = '#ef4444';
+          ctx.fillText('Ao', leftAxisPad + 3, pressTop + 1);
+          if (showPd) {
+            ctx.fillStyle = '#facc15';
+            ctx.fillText('Pd', leftAxisPad + 22, pressTop + 1);
+            if (hState.wfpActive) {
+              ctx.fillStyle = '#4ade80';
+              ctx.fillText('WFP', leftAxisPad + 42, pressTop + 1);
+            }
+          }
+
+          ctx.restore();
+        }
+      }
+      rafId = window.requestAnimationFrame(draw);
+    };
+
+    rafId = window.requestAnimationFrame(draw);
+    return () => window.cancelAnimationFrame(rafId);
+  }, []);
+
+  const showPressureWarn = hemo.pressureStatus !== 'normal';
+  const isVent = hemo.pressureStatus === 'ventricularized';
+  const hrAbnormal = hemo.heartRateBpm < 52 || hemo.heartRateBpm > 108 || hemo.rhythm === 'av_pause';
+  const showPhysiology = hemo.pressureWireDistal;
+  const ifrIschemic = hemo.ifrValue <= 0.89;
+  const ffrIschemic = hemo.ffrValue <= 0.8;
+  const showFfr = showPhysiology && (hemo.hyperemiaActiveSec > 0 || hemo.ffrValue < 0.99);
+
+  return (
+    <div className="h-[112px] shrink-0 bg-[#090d13] border-t border-[#243041] flex items-stretch overflow-hidden select-none">
+      {/* Scrolling 60 fps GE Mac-Lab Oscilloscope Strip */}
+      <div ref={containerRef} className="relative flex-1 min-w-0 overflow-hidden">
+        <canvas ref={canvasRef} className="w-full h-full block" />
+
+        {showPressureWarn && (
+          <div
+            role="alert"
+            className={`absolute top-1.5 left-1/2 -translate-x-1/2 px-2.5 py-0.5 rounded border text-[10.5px] font-mono font-bold tracking-wide flex items-center gap-1.5 whitespace-nowrap animate-alert-blink ${
+              isVent
+                ? 'bg-[#331418]/95 border-[#ef4444] text-[#fecaca]'
+                : 'bg-[#2b210e]/95 border-[#d99b26] text-[#fde68a]'
+            }`}
+          >
+            <AlertTriangle className="w-3 h-3 shrink-0" />
+            <span>
+              {isVent
+                ? 'VENTRICULARIZED Ao — PULL GUIDE BACK 2–3 mm'
+                : 'DAMPED Ao PRESSURE — CHECK OSTIUM BEFORE INJECTING'}
+            </span>
+          </div>
+        )}
+      </div>
+
+      {/* Right Digital Telemetry Column */}
+      <div className="w-[228px] xl:w-[248px] shrink-0 bg-[#0d121a] border-l border-[#243041] px-2.5 py-1.5 flex flex-col justify-between font-mono tabular-nums">
+        {/* Row 1: HR + Rhythm + SpO2 */}
+        <div className="flex items-center justify-between gap-2 leading-none">
+          <div className="flex items-baseline gap-1.5">
+            <span className="text-[9.5px] text-slate-500">HR</span>
+            <span
+              className={`text-[15px] font-bold ${
+                hrAbnormal ? 'text-[#f5ce7a]' : 'text-[#22c55e]'
+              }`}
+            >
+              {Math.round(hemo.heartRateBpm)}
+            </span>
+            <span
+              className={`text-[9.5px] px-1 py-[1px] rounded ${
+                hemo.rhythm === 'pvcs' || hemo.rhythm === 'av_pause' || complications.ischemia.active
+                  ? 'bg-[#2b210e] text-[#f5ce7a]'
+                  : hemo.rhythm === 'stemi_sinus'
+                    ? 'bg-[#2c1216] text-[#fca5a5]'
+                    : 'bg-[#141c28] text-slate-400'
+              }`}
+            >
+              {RHYTHM_LABEL[hemo.rhythm]}
+            </span>
+          </div>
+          <div className="flex items-baseline gap-1">
+            <span className="text-[9.5px] text-slate-500">SpO₂</span>
+            <span className="text-[12.5px] font-bold text-[#38bdf8]">{Math.round(hemo.spo2)}%</span>
+          </div>
+        </div>
+
+        {/* Row 2: Ao Pressure + Damped/Ventricularized Badge */}
+        <div className="flex items-center justify-between gap-1.5 text-[11.5px] leading-none">
+          <div className="flex items-center gap-1.5 min-w-0">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] shrink-0" />
+            <span className="text-[#ef4444] font-semibold">Ao</span>
+            <span className="text-slate-100 font-semibold">
+              {Math.round(hemo.systolicAo)}/{Math.round(hemo.diastolicAo)}
+            </span>
+            <span className="text-slate-400 text-[10.5px]">({Math.round(hemo.meanAo)})</span>
+          </div>
+          {showPressureWarn && (
+            <span
+              className={`px-1.5 py-[1px] rounded border text-[9px] font-bold tracking-wider animate-alert-blink shrink-0 ${
+                isVent
+                  ? 'border-[#ef4444] bg-[#331418] text-[#fecaca]'
+                  : 'border-[#d99b26] bg-[#2b210e] text-[#fde68a]'
+              }`}
+            >
+              {isVent ? 'VENT' : 'DAMPED'}
+            </span>
+          )}
+        </div>
+
+        {/* Row 3: Distal Pressure Pd */}
+        <div className="flex items-center justify-between gap-1.5 text-[11px] leading-none">
+          <div className="flex items-center gap-1.5">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#facc15] shrink-0" />
+            <span className="text-[#facc15] font-semibold">Pd</span>
+            {hemo.wireEqualized || hemo.pressureWireDistal ? (
+              <>
+                <span className="text-slate-200">
+                  {Math.round(hemo.systolicPd)}/{Math.round(hemo.diastolicPd)}
+                </span>
+                <span className="text-slate-400 text-[10px]">({Math.round(hemo.meanPd)})</span>
+              </>
+            ) : (
+              <span className="text-slate-500 text-[10.5px]">Not equalized (E)</span>
+            )}
+          </div>
+          {hemo.wireEqualized && (
+            <span className="text-[9.5px] text-slate-400">Pd/Pa {hemo.pdPaResting.toFixed(2)}</span>
+          )}
+        </div>
+
+        {/* Row 4: Live iFR & Hyperemic FFR pills */}
+        <div className="grid grid-cols-2 gap-1.5 pt-0.5">
+          <div
+            title="Instantaneous Wave-Free Ratio (<= 0.89 ischemic)"
+            className={`px-1.5 py-0.5 rounded border flex items-center justify-between text-[10.5px] ${
+              !showPhysiology
+                ? 'border-[#243041] bg-[#0a0e14] text-slate-500'
+                : ifrIschemic
+                  ? 'border-[#d99b26]/70 bg-[#261d0c] text-[#f5ce7a]'
+                  : 'border-[#2d936c]/70 bg-[#10281f] text-[#8ee5be]'
+            }`}
+          >
+            <span className="text-[9.5px] opacity-80">iFR</span>
+            <span className="font-bold">{showPhysiology ? hemo.ifrValue.toFixed(2) : '—'}</span>
+          </div>
+
+          <div
+            title="Hyperemic Fractional Flow Reserve with IC Adenosine (<= 0.80 ischemic)"
+            className={`px-1.5 py-0.5 rounded border flex items-center justify-between text-[10.5px] ${
+              !showFfr
+                ? 'border-[#243041] bg-[#0a0e14] text-slate-500'
+                : ffrIschemic
+                  ? 'border-[#cf4a4a]/75 bg-[#2c1216] text-[#fca5a5]'
+                  : 'border-[#2d936c]/70 bg-[#10281f] text-[#8ee5be]'
+            }`}
+          >
+            <span className="text-[9.5px] opacity-80">
+              {hemo.hyperemiaActiveSec > 0 ? 'FFR*' : 'FFR'}
+            </span>
+            <span className="font-bold">{showFfr ? hemo.ffrValue.toFixed(2) : '—'}</span>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+};

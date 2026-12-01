@@ -1,0 +1,369 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  CARDIAC_ISOCENTER_LPS,
+  createCardiacCamera,
+  getCardiacOrientationLabels,
+  projectCardiac3DTo2D,
+} from '../thoracicProjection';
+import {
+  isWebGlThoracicActive,
+  renderThoracicFluoroFrame,
+} from '../webglThoracicEngine';
+import { getCardiacCases } from '../../data/cardiacCases';
+import { createInitialKinematics } from '../cardiacKinematics';
+import type {
+  CardiacCArmAngles,
+  CardiacSimulationState,
+  PciDeviceId,
+  PciDeviceState,
+} from '../../types/coronary';
+
+function makeAngles(laoRaoDeg: number, cranCaudDeg: number): CardiacCArmAngles {
+  return {
+    laoRaoDeg,
+    cranCaudDeg,
+    fovCm: 20,
+    panX: 0,
+    panY: 0,
+    collimationX: 0.04,
+    collimationY: 0.04,
+  };
+}
+
+function makeStubCanvas2DContext(): CanvasRenderingContext2D {
+  const noop = vi.fn();
+  const grad = { addColorStop: vi.fn() };
+  return {
+    save: noop,
+    restore: noop,
+    beginPath: noop,
+    closePath: noop,
+    moveTo: noop,
+    lineTo: noop,
+    quadraticCurveTo: noop,
+    arc: noop,
+    ellipse: noop,
+    rect: noop,
+    clip: noop,
+    fill: noop,
+    stroke: noop,
+    fillRect: noop,
+    strokeRect: noop,
+    drawImage: noop,
+    setLineDash: noop,
+    setTransform: noop,
+    createRadialGradient: vi.fn(() => grad),
+    createLinearGradient: vi.fn(() => grad),
+    fillStyle: '',
+    strokeStyle: '',
+    lineWidth: 1,
+    lineCap: 'round',
+    lineJoin: 'round',
+    globalCompositeOperation: 'source-over',
+    imageSmoothingEnabled: true,
+  } as unknown as CanvasRenderingContext2D;
+}
+
+describe('thoracicProjection — DICOM LPS cardiac C-arm invariants', () => {
+  it('shifts thoracic spine RIGHT in LAO and LEFT in RAO', () => {
+    const spinePoint = { x: CARDIAC_ISOCENTER_LPS.x, y: 86, z: CARDIAC_ISOCENTER_LPS.z };
+    const camAp = createCardiacCamera(makeAngles(0, 0), 640, 480);
+    const camLao = createCardiacCamera(makeAngles(45, 0), 640, 480);
+    const camRao = createCardiacCamera(makeAngles(-30, 0), 640, 480);
+
+    const pAp = projectCardiac3DTo2D(spinePoint, camAp);
+    const pLao = projectCardiac3DTo2D(spinePoint, camLao);
+    const pRao = projectCardiac3DTo2D(spinePoint, camRao);
+
+    expect(pAp.visible).toBe(true);
+    expect(pLao.visible).toBe(true);
+    expect(pRao.visible).toBe(true);
+
+    // AP keeps midline spine near horizontal center
+    expect(Math.abs(pAp.x - 320)).toBeLessThan(6);
+    // LAO (+45°) shifts posterior spine markedly to viewer RIGHT
+    expect(pLao.x).toBeGreaterThan(pAp.x + 80);
+    // RAO (-30°) shifts posterior spine markedly to viewer LEFT
+    expect(pRao.x).toBeLessThan(pAp.x - 60);
+  });
+
+  it('lifts hemidiaphragm dome UP in CRANIAL and drops it DOWN in CAUDAL', () => {
+    const diaphDome = { x: CARDIAC_ISOCENTER_LPS.x, y: 32, z: -84 };
+    const camAp = createCardiacCamera(makeAngles(0, 0), 640, 480);
+    const camCran = createCardiacCamera(makeAngles(0, 30), 640, 480);
+    const camCaud = createCardiacCamera(makeAngles(0, -30), 640, 480);
+
+    const pAp = projectCardiac3DTo2D(diaphDome, camAp);
+    const pCran = projectCardiac3DTo2D(diaphDome, camCran);
+    const pCaud = projectCardiac3DTo2D(diaphDome, camCaud);
+
+    // Smaller screen Y = higher up into the inferior cardiac FOV
+    expect(pCran.y).toBeLessThan(pAp.y - 25);
+    expect(pCaud.y).toBeGreaterThan(pAp.y + 8);
+  });
+
+  it('separates LAD up-left and LCx down-right in classic Spider (LAO 45° CAUD 30°)', () => {
+    const camSpider = createCardiacCamera(makeAngles(45, -30), 640, 480);
+    const lmBif = { x: 18, y: 4, z: 6 };
+    const ladMid = { x: 32, y: -28, z: -18 };
+    const lcxMid = { x: 40, y: 24, z: -22 };
+
+    const pLm = projectCardiac3DTo2D(lmBif, camSpider);
+    const pLad = projectCardiac3DTo2D(ladMid, camSpider);
+    const pLcx = projectCardiac3DTo2D(lcxMid, camSpider);
+
+    // In Spider, LAD projects left & superior relative to LCx (which sweeps right & inferior toward spine)
+    expect(pLad.x).toBeLessThan(pLcx.x - 40);
+    expect(pLad.y).toBeLessThan(pLcx.y - 20);
+    expect(pLm.visible).toBe(true);
+
+    const labels = getCardiacOrientationLabels(makeAngles(45, -30));
+    expect(labels.shortViewName).toContain('SPIDER');
+    expect(labels.angleTag).toContain('LAO 45°');
+    expect(labels.angleTag).toContain('CAUD 30°');
+  });
+});
+
+describe('webglThoracicEngine — fallback rendering & AEC kVp response', () => {
+  it('renders cleanly via Canvas2D fallback in Node and raises AEC kVp/mA in steep Spider', () => {
+    const cases = getCardiacCases();
+    const cardiacCase = cases[1] ?? cases[0];
+    const graph = cardiacCase.graph;
+    const kinematics = createInitialKinematics(graph, cardiacCase.initialLesion, 72);
+
+    const nodeList = graph.orderedNodeIds.slice(0, 12);
+    const sampleCurve = nodeList.map((id) => ({
+      position: { ...graph.nodes[id].position },
+      nodeId: id,
+      radiusMm: graph.nodes[id].radius,
+      wallContact: 0,
+    }));
+
+    const mkDev = (id: PciDeviceId, inserted: boolean): PciDeviceState => ({
+      id,
+      name: id,
+      shortName: id,
+      modelName: id,
+      outerDiameterMm: id === 'guide' ? 2.0 : id === 'wire' ? 0.36 : 1.1,
+      color: '#ffffff',
+      insertionMm: inserted ? 45 : 0,
+      pathNodeIds: inserted ? nodeList : [],
+      tipPosition: sampleCurve[sampleCurve.length - 1].position,
+      tipNodeId: nodeList[nodeList.length - 1],
+      tipSubT: 0,
+      curvePoints: inserted ? sampleCurve : [],
+      torqueDeg: 25,
+      distalTorqueDeg: 20,
+      jTipPoints:
+        id === 'wire'
+          ? [
+              sampleCurve[sampleCurve.length - 1].position,
+              {
+                x: sampleCurve[sampleCurve.length - 1].position.x + 1.5,
+                y: sampleCurve[sampleCurve.length - 1].position.y - 1.0,
+                z: sampleCurve[sampleCurve.length - 1].position.z - 0.8,
+              },
+            ]
+          : undefined,
+      inserted,
+      tipForceN: 0.4,
+      buckling: false,
+      markerProxPos: sampleCurve[4]?.position,
+      markerDistPos: sampleCurve[sampleCurve.length - 1]?.position,
+    });
+
+    const nodeConc: Record<string, number> = {};
+    const nodeFlow: Record<string, number> = {};
+    for (const id of graph.orderedNodeIds) {
+      nodeConc[id] = 0.82;
+      nodeFlow[id] = 0.9;
+    }
+
+    const sim: CardiacSimulationState = {
+      caseId: cardiacCase.id,
+      running: true,
+      fluoroPedalDown: true,
+      fluoroMode: 'cine',
+      auxPanelMode: 'heart3d',
+      proctorEnabled: true,
+      examMode: false,
+      autopilotActive: false,
+      autopilotPhase: '',
+      cArm: makeAngles(0, 0),
+      coaxial: {
+        activeDevice: 'balloon',
+        devices: {
+          guide: mkDev('guide', true),
+          wire: mkDev('wire', true),
+          balloon: mkDev('balloon', true),
+          stent: mkDev('stent', false),
+          nc_balloon: mkDev('nc_balloon', false),
+        },
+        guideSeating: { status: 'coaxial', backupSupportN: 1.0, ostialDepthMm: 3 },
+        indeflator: {
+          connectedDevice: 'balloon',
+          pressureAtm: 10,
+          targetAtm: 10,
+          inflatedDiameterMm: 2.6,
+          dogBoning: 0.72,
+          inflationDurationSec: 4,
+          ruptured: false,
+        },
+        deployedStent: {
+          present: true,
+          modelName: 'DES 3.0x22',
+          centerArcMm: cardiacCase.initialLesion.centerArcMm,
+          nodeIds: cardiacCase.initialLesion.coveredNodeIds,
+          nominalDiameterMm: 3.0,
+          lengthMm: 22,
+          currentDiameterMm: 2.6,
+          expansionPct: 76,
+          malappositionMm: 0.28,
+          calciumFractured: false,
+          curvePoints: sampleCurve.slice(3, 10).map((c) => c.position),
+        },
+        hapticForceN: 0.4,
+        maxWallStress: 0.2,
+        upcomingBifurcation: null,
+      },
+      lesion: { ...cardiacCase.initialLesion },
+      kinematics: {
+        ...kinematics,
+        wallContacts: [
+          {
+            position: { ...sampleCurve[6].position },
+            normal: { x: 1, y: 0, z: 0 },
+            bulgeMm: 0.65,
+            radiusOfInfluenceMm: 8.5,
+            strain: 0.6,
+            nodeId: sampleCurve[6].nodeId,
+            deviceId: 'wire',
+          },
+        ],
+        maxWallBulgeMm: 0.65,
+      },
+      hemo: {
+        heartRateBpm: 72,
+        systolicAo: 124,
+        diastolicAo: 76,
+        meanAo: 92,
+        systolicPd: 100,
+        diastolicPd: 58,
+        meanPd: 72,
+        spo2: 98,
+        stElevationMm: 0,
+        rhythm: 'sinus',
+        pressureStatus: 'normal',
+        pdPaResting: 0.88,
+        ifrValue: 0.78,
+        ffrValue: 0.64,
+        pressureWireDistal: true,
+        wireEqualized: true,
+        hyperemiaActiveSec: 0,
+        wfpActive: false,
+        timiGrade: 3,
+        mbgGrade: 3,
+        ctfcFrames: 22,
+        stripSamples: 200,
+        ecgStrip: new Float32Array(200),
+        aoStrip: new Float32Array(200),
+        pdStrip: new Float32Array(200),
+        wfpStrip: new Uint8Array(200),
+        stripHead: 0,
+        stripTimeSec: 0,
+      },
+      contrast: {
+        injecting: true,
+        rateMlPerSec: 4,
+        nodeConcentration: nodeConc,
+        nodeFlowFactor: nodeFlow,
+        myocardialBlush: 0.7,
+        roadmapConcentrations: nodeConc,
+        roadmapCaptured: true,
+        cineElapsedSec: 1.2,
+        cineActive: true,
+        octFlushActiveSec: 0,
+        aorticReflux: 0.4,
+      },
+      complications: {
+        vasospasm: {
+          active: false,
+          severity: 0,
+          segmentName: '',
+          affectedNodeIds: [],
+          ntgActiveSec: 0,
+          ntgDosesMcg: 0,
+        },
+        noReflow: { active: false, severity: 0, adenosineActiveSec: 0 },
+        perforation: {
+          active: true,
+          sealed: false,
+          ellisGrade: 3,
+          position: { ...sampleCurve[7].position },
+          nodeId: sampleCurve[7].nodeId,
+          segmentName: 'Mid LAD',
+          extravasationMl: 4.5,
+          plumeIntensity: 0.8,
+          tamponadeProgress: 0.2,
+          hypotensionDeltaMmHg: 15,
+        },
+        ischemia: { active: false, balloonIschemiaSec: 0, stSurgeMm: 0 },
+        ostialDissection: false,
+      },
+      skinDose: {
+        cols: 18,
+        rows: 9,
+        gridMgy: new Float32Array(18 * 9),
+        peakSkinDoseMgy: 120,
+        hotspotLaoRaoDeg: 45,
+        hotspotCranCaudDeg: -30,
+        alaraAdvice: null,
+      },
+      metrics: {
+        procedureElapsedSec: 60,
+        fluoroTimeSec: 25,
+        cineTimeSec: 8,
+        cineRunsCount: 2,
+        dapMgyCm2: 14500,
+        contrastUsedMl: 28,
+        peakForceN: 0.8,
+        complicationEvents: 0,
+        timiGrade: 3,
+        mbgGrade: 3,
+        finalStenosisPct: 24,
+        finalStentExpansionPct: 76,
+        finalFfr: 0.84,
+        finalIfr: 0.91,
+        physiologyAssessed: true,
+        intravascularImagingUsed: false,
+        stentBoostUsed: false,
+        deferredPciAppropriately: false,
+        finalCinePerformed: false,
+        warnings: [],
+        proctorSteps: [],
+        overallScore: 85,
+      },
+      imagingPullbackFrac: 0.5,
+    };
+
+    expect(isWebGlThoracicActive()).toBe(false);
+    const ctx = makeStubCanvas2DContext();
+    const resAp = renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim);
+    expect(resAp.gpuActive).toBe(false);
+    expect(resAp.kVp).toBeGreaterThanOrEqual(72);
+    expect(resAp.mA).toBeGreaterThanOrEqual(250);
+
+    // Steep Spider (LAO 45° CAUD 30°) requires noticeably higher AEC kVp and mA than AP
+    sim.cArm = makeAngles(45, -30);
+    const resSpider = renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim);
+    expect(resSpider.kVp).toBeGreaterThan(resAp.kVp + 8);
+    expect(resSpider.mA).toBeGreaterThan(resAp.mA + 100);
+
+    // Dynamic Coronary Roadmap mode renders cleanly without throwing
+    sim.fluoroMode = 'roadmap';
+    sim.contrast.cineActive = false;
+    const resDcr = renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim);
+    expect(resDcr.kVp).toBeGreaterThanOrEqual(70);
+    expect(resDcr.mA).toBeLessThan(resSpider.mA);
+  });
+});

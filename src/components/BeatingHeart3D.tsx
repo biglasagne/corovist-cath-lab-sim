@@ -1,0 +1,2283 @@
+import React, { useEffect, useRef, useState } from 'react';
+import * as THREE from 'three';
+import { RotateCcw } from 'lucide-react';
+import {
+  CardiacCase,
+  CardiacSimulationState,
+  CoronaryGraph,
+  Vec3,
+  WallBulgeContact,
+} from '../types/coronary';
+
+export interface BeatingHeart3DProps {
+  cardiacCase: CardiacCase;
+  simState?: CardiacSimulationState;
+  compact?: boolean;
+  className?: string;
+}
+
+// ============================================================================
+// LPS (mm) -> Three.js Right-Handed Y-Up Mapping
+//   +X (Patient Left)  -> +X (Viewer Right)
+//   +Z (Superior)      -> +Y (Viewer Up)
+//   -Y (Anterior)      -> +Z (Toward Viewer)
+// ============================================================================
+
+function lpsToThree(p: Vec3, target = new THREE.Vector3()): THREE.Vector3 {
+  return target.set(p.x, p.z, -p.y);
+}
+
+function clamp(v: number, min: number, max: number): number {
+  return v < min ? min : v > max ? max : v;
+}
+
+function cardiacContractionEnvelope(tau: number): number {
+  const t = tau - Math.floor(tau);
+  if (t < 0.34) {
+    const s = Math.sin((Math.PI * t) / 0.68);
+    return s * s;
+  }
+  const d = t - 0.34;
+  const c = Math.cos((Math.PI * d) / 1.32);
+  const kick = 0.08 * Math.exp(-Math.pow((t - 0.92) / 0.045, 2));
+  return Math.exp(-6.2 * d) * c * c + kick;
+}
+
+function respEnvelope(rp: number): number {
+  return Math.pow(0.5 * (1 - Math.cos(Math.PI * 2 * (rp - Math.floor(rp)))), 1.35);
+}
+
+// ============================================================================
+// Seamless 16-Sided Catmull-Rom Welded Coronary Tree Builder (NeuroVIST v9+)
+// ============================================================================
+
+const TREE_RADIAL_SEGS = 16;
+const CAP_LAT_RINGS = 2;
+const MAX_WALL_CONTACTS = 32;
+
+const RING_COS = new Float32Array(TREE_RADIAL_SEGS);
+const RING_SIN = new Float32Array(TREE_RADIAL_SEGS);
+for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+  const a = (s / TREE_RADIAL_SEGS) * Math.PI * 2;
+  RING_COS[s] = Math.cos(a);
+  RING_SIN[s] = Math.sin(a);
+}
+
+const CAP_PHI_COS = new Float32Array(CAP_LAT_RINGS);
+const CAP_PHI_SIN = new Float32Array(CAP_LAT_RINGS);
+for (let lat = 0; lat < CAP_LAT_RINGS; lat++) {
+  const phi = ((lat + 1) / (CAP_LAT_RINGS + 1)) * (Math.PI * 0.5);
+  CAP_PHI_COS[lat] = Math.cos(phi);
+  CAP_PHI_SIN[lat] = Math.sin(phi);
+}
+
+interface CoronaryChainMeta {
+  ringStart: number;
+  ringCount: number;
+  isSecondaryBranch: boolean;
+  tipCapBaseVert: number;
+  rootCapBaseVert: number;
+}
+
+interface CoronaryTreeBuild {
+  geometry: THREE.BufferGeometry;
+  edgeList: Array<{ parentIdx: number; childIdx: number; childId: string; a: THREE.Vector3; b: THREE.Vector3 }>;
+  nodeIndex: Map<string, number>;
+  restLps: Float32Array;
+  restRadii: Float32Array;
+  chains: CoronaryChainMeta[];
+  chainInitU: Float32Array;
+  totalRings: number;
+  ringBaseVert: Int32Array;
+  ringCtrl0: Int32Array;
+  ringCtrl1: Int32Array;
+  ringCtrl2: Int32Array;
+  ringCtrl3: Int32Array;
+  ringW0: Float32Array;
+  ringW1: Float32Array;
+  ringW2: Float32Array;
+  ringW3: Float32Array;
+  ringT: Float32Array;
+  ringIsSeatedRoot: Uint8Array;
+  scratchCenter: Float32Array;
+  scratchRadius: Float32Array;
+  scratchTangent: Float32Array;
+  scratchU: Float32Array;
+  scratchV: Float32Array;
+  scratchBulged: Uint8Array;
+  scratchContacts: Float32Array;
+  hadWallBulge: boolean;
+}
+
+function buildCoronaryTreeGeometry(graph: CoronaryGraph): CoronaryTreeBuild {
+  const N = graph.orderedNodeIds.length;
+  const nodeIndex = new Map<string, number>();
+  const restLps = new Float32Array(N * 3);
+  const restRadii = new Float32Array(N);
+  for (let i = 0; i < N; i++) {
+    const id = graph.orderedNodeIds[i];
+    nodeIndex.set(id, i);
+    const node = graph.nodes[id];
+    if (node) {
+      restLps[i * 3] = node.position.x;
+      restLps[i * 3 + 1] = node.position.y;
+      restLps[i * 3 + 2] = node.position.z;
+      restRadii[i] = Math.max(0.24, node.radius);
+    }
+  }
+
+  // Edge list for micro-flow streamlines (skip wide aortic root stub)
+  const edgeList: CoronaryTreeBuild['edgeList'] = [];
+  const pA = new THREE.Vector3();
+  const pB = new THREE.Vector3();
+  for (let i = 0; i < N; i++) {
+    const id = graph.orderedNodeIds[i];
+    const child = graph.nodes[id];
+    if (!child || !child.parentId || child.zone === 'aorta_root') continue;
+    const parent = graph.nodes[child.parentId];
+    if (!parent || parent.zone === 'aorta_root') continue;
+    const pIdx = nodeIndex.get(parent.id);
+    if (pIdx === undefined) continue;
+    lpsToThree(parent.position, pA);
+    lpsToThree(child.position, pB);
+    if (pA.distanceToSquared(pB) < 0.0025) continue;
+    edgeList.push({
+      parentIdx: pIdx,
+      childIdx: i,
+      childId: id,
+      a: pA.clone(),
+      b: pB.clone(),
+    });
+  }
+
+  // Decompose into unbroken continuous coronary chains (excluding wide aorta_root shell nodes)
+  const isCoronaryNode = (id: string): boolean => {
+    const n = graph.nodes[id];
+    return Boolean(n && n.zone !== 'aorta_root');
+  };
+
+  const primaryChild = new Map<string, string>();
+  for (let i = 0; i < N; i++) {
+    const id = graph.orderedNodeIds[i];
+    if (!isCoronaryNode(id)) continue;
+    const node = graph.nodes[id];
+    const validChildren = node.childrenIds.filter(isCoronaryNode);
+    if (validChildren.length === 0) continue;
+    if (validChildren.length === 1) {
+      primaryChild.set(id, validChildren[0]);
+      continue;
+    }
+    const parent = node.parentId && isCoronaryNode(node.parentId) ? graph.nodes[node.parentId] : undefined;
+    let inX = 0;
+    let inY = 0;
+    let inZ = 1;
+    let hasIn = false;
+    if (parent) {
+      const dx = node.position.x - parent.position.x;
+      const dy = node.position.y - parent.position.y;
+      const dz = node.position.z - parent.position.z;
+      const len = Math.hypot(dx, dy, dz);
+      if (len > 1e-4) {
+        inX = dx / len;
+        inY = dy / len;
+        inZ = dz / len;
+        hasIn = true;
+      }
+    }
+    let bestId = '';
+    let bestScore = -Infinity;
+    for (const cid of validChildren) {
+      const child = graph.nodes[cid];
+      let alignBonus = 0;
+      if (hasIn) {
+        const dx = child.position.x - node.position.x;
+        const dy = child.position.y - node.position.y;
+        const dz = child.position.z - node.position.z;
+        const len = Math.hypot(dx, dy, dz);
+        if (len > 1e-4) alignBonus = ((dx * inX + dy * inY + dz * inZ) / len) * 0.14;
+      }
+      const score = child.radius + alignBonus;
+      if (score > bestScore) {
+        bestScore = score;
+        bestId = cid;
+      }
+    }
+    if (bestId) primaryChild.set(id, bestId);
+  }
+
+  const rawChains: Array<{ nodeIndices: number[]; isSecondaryBranch: boolean }> = [];
+  const visitedEdge = new Set<string>();
+
+  for (let i = 0; i < N; i++) {
+    const id = graph.orderedNodeIds[i];
+    if (!isCoronaryNode(id)) continue;
+    const node = graph.nodes[id];
+    const parent = node.parentId && isCoronaryNode(node.parentId) ? graph.nodes[node.parentId] : undefined;
+    const isRoot = !parent;
+    const isSecondary = Boolean(parent && primaryChild.get(parent.id) !== id);
+    if (!isRoot && !isSecondary) continue;
+
+    const seq: number[] = [];
+    if (isSecondary && parent) {
+      const pIdx = nodeIndex.get(parent.id);
+      if (pIdx !== undefined) seq.push(pIdx);
+    }
+
+    let curId: string | undefined = id;
+    let guard = 0;
+    while (curId && guard++ < N + 4) {
+      const idx = nodeIndex.get(curId);
+      if (idx === undefined) break;
+      if (seq.length > 0) {
+        const key = `${seq[seq.length - 1]}>${idx}`;
+        if (visitedEdge.has(key)) break;
+        visitedEdge.add(key);
+      }
+      seq.push(idx);
+      const nextId = primaryChild.get(curId);
+      if (!nextId || nextId === curId) break;
+      curId = nextId;
+    }
+
+    if (seq.length >= 2) {
+      rawChains.push({ nodeIndices: seq, isSecondaryBranch: isSecondary });
+    }
+  }
+
+  const chains: CoronaryChainMeta[] = [];
+  const ringBaseVertArr: number[] = [];
+  const ringCtrl0Arr: number[] = [];
+  const ringCtrl1Arr: number[] = [];
+  const ringCtrl2Arr: number[] = [];
+  const ringCtrl3Arr: number[] = [];
+  const ringW0Arr: number[] = [];
+  const ringW1Arr: number[] = [];
+  const ringW2Arr: number[] = [];
+  const ringW3Arr: number[] = [];
+  const ringTArr: number[] = [];
+  const ringSeatedArr: number[] = [];
+  const chainInitUArr: number[] = [];
+  const indices: number[] = [];
+
+  let vertCursor = 0;
+  const tau = 0.45;
+
+  for (let c = 0; c < rawChains.length; c++) {
+    const { nodeIndices, isSecondaryBranch } = rawChains[c];
+    const M = nodeIndices.length;
+    const ringStart = ringBaseVertArr.length;
+
+    const n0 = graph.nodes[graph.orderedNodeIds[nodeIndices[0]]];
+    const n1 = graph.nodes[graph.orderedNodeIds[nodeIndices[1]]];
+    let tx = n1.position.x - n0.position.x;
+    let ty = n1.position.z - n0.position.z;
+    let tz = -(n1.position.y - n0.position.y);
+    const tl = Math.hypot(tx, ty, tz) || 1;
+    tx /= tl;
+    ty /= tl;
+    tz /= tl;
+    let ux: number;
+    let uy: number;
+    let uz: number;
+    if (Math.abs(ty) < 0.9) {
+      ux = -tz;
+      uy = 0;
+      uz = tx;
+    } else {
+      ux = 0;
+      uy = tz;
+      uz = -ty;
+    }
+    const ul = Math.hypot(ux, uy, uz) || 1;
+    chainInitUArr.push(ux / ul, uy / ul, uz / ul);
+
+    for (let j = 0; j < M - 1; j++) {
+      const idx0 = nodeIndices[Math.max(0, j - 1)];
+      const idx1 = nodeIndices[j];
+      const idx2 = nodeIndices[j + 1];
+      const idx3 = nodeIndices[Math.min(M - 1, j + 2)];
+      const r1 = restRadii[idx1];
+      const r2 = restRadii[idx2];
+      const subSteps = Math.max(r1, r2) >= 0.85 ? 3 : 2;
+      const startStep = j === 0 ? 0 : 1;
+
+      for (let st = startStep; st <= subSteps; st++) {
+        const t = st / subSteps;
+        const t2 = t * t;
+        const t3 = t2 * t;
+        ringBaseVertArr.push(vertCursor);
+        ringCtrl0Arr.push(idx0);
+        ringCtrl1Arr.push(idx1);
+        ringCtrl2Arr.push(idx2);
+        ringCtrl3Arr.push(idx3);
+        ringW0Arr.push(tau * (-t + 2 * t2 - t3));
+        ringW1Arr.push(1 + (tau - 3) * t2 + (2 - tau) * t3);
+        ringW2Arr.push(tau * t + (3 - 2 * tau) * t2 + (tau - 2) * t3);
+        ringW3Arr.push(tau * (-t2 + t3));
+        ringTArr.push(t);
+        ringSeatedArr.push(isSecondaryBranch && j === 0 && st === 0 ? 1 : 0);
+        vertCursor += TREE_RADIAL_SEGS;
+      }
+    }
+
+    const ringCount = ringBaseVertArr.length - ringStart;
+
+    // Outward-facing CCW quad strips
+    for (let r = 0; r < ringCount - 1; r++) {
+      const b0 = ringBaseVertArr[ringStart + r];
+      const b1 = ringBaseVertArr[ringStart + r + 1];
+      for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+        const sNext = (s + 1) % TREE_RADIAL_SEGS;
+        indices.push(b0 + s, b0 + sNext, b1 + s, b0 + sNext, b1 + sNext, b1 + s);
+      }
+    }
+
+    // Smooth hemisphere dome cap ONLY at terminal leaf tips
+    const lastNode = graph.nodes[graph.orderedNodeIds[nodeIndices[M - 1]]];
+    const hasTipCap = Boolean(lastNode && lastNode.childrenIds.filter(isCoronaryNode).length === 0);
+    let tipCapBaseVert = -1;
+    if (hasTipCap) {
+      tipCapBaseVert = vertCursor;
+      let prevRingBase = ringBaseVertArr[ringStart + ringCount - 1];
+      for (let lat = 0; lat < CAP_LAT_RINGS; lat++) {
+        const curRingBase = vertCursor;
+        vertCursor += TREE_RADIAL_SEGS;
+        for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+          const sNext = (s + 1) % TREE_RADIAL_SEGS;
+          indices.push(
+            prevRingBase + s,
+            prevRingBase + sNext,
+            curRingBase + s,
+            prevRingBase + sNext,
+            curRingBase + sNext,
+            curRingBase + s
+          );
+        }
+        prevRingBase = curRingBase;
+      }
+      const apexVert = vertCursor++;
+      for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+        const sNext = (s + 1) % TREE_RADIAL_SEGS;
+        indices.push(prevRingBase + s, prevRingBase + sNext, apexVert);
+      }
+    }
+
+    chains.push({
+      ringStart,
+      ringCount,
+      isSecondaryBranch,
+      tipCapBaseVert,
+      rootCapBaseVert: -1,
+    });
+  }
+
+  const totalVerts = vertCursor;
+  const totalRings = ringBaseVertArr.length;
+  const positions = new Float32Array(totalVerts * 3);
+  const normals = new Float32Array(totalVerts * 3);
+  const colors = new Float32Array(totalVerts * 3);
+  const bulgeStrain = new Float32Array(totalVerts);
+  for (let v = 0; v < totalVerts; v++) {
+    colors[v * 3] = 0.88;
+    colors[v * 3 + 1] = 0.24;
+    colors[v * 3 + 2] = 0.32;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  const posAttr = new THREE.BufferAttribute(positions, 3);
+  const nrmAttr = new THREE.BufferAttribute(normals, 3);
+  const colAttr = new THREE.BufferAttribute(colors, 3);
+  const bulgeAttr = new THREE.BufferAttribute(bulgeStrain, 1);
+  posAttr.setUsage(THREE.DynamicDrawUsage);
+  nrmAttr.setUsage(THREE.DynamicDrawUsage);
+  colAttr.setUsage(THREE.DynamicDrawUsage);
+  bulgeAttr.setUsage(THREE.DynamicDrawUsage);
+  geometry.setAttribute('position', posAttr);
+  geometry.setAttribute('normal', nrmAttr);
+  geometry.setAttribute('aColor', colAttr);
+  geometry.setAttribute('aBulgeStrain', bulgeAttr);
+  geometry.setIndex(indices);
+
+  const build: CoronaryTreeBuild = {
+    geometry,
+    edgeList,
+    nodeIndex,
+    restLps,
+    restRadii,
+    chains,
+    chainInitU: Float32Array.from(chainInitUArr),
+    totalRings,
+    ringBaseVert: Int32Array.from(ringBaseVertArr),
+    ringCtrl0: Int32Array.from(ringCtrl0Arr),
+    ringCtrl1: Int32Array.from(ringCtrl1Arr),
+    ringCtrl2: Int32Array.from(ringCtrl2Arr),
+    ringCtrl3: Int32Array.from(ringCtrl3Arr),
+    ringW0: Float32Array.from(ringW0Arr),
+    ringW1: Float32Array.from(ringW1Arr),
+    ringW2: Float32Array.from(ringW2Arr),
+    ringW3: Float32Array.from(ringW3Arr),
+    ringT: Float32Array.from(ringTArr),
+    ringIsSeatedRoot: Uint8Array.from(ringSeatedArr),
+    scratchCenter: new Float32Array(totalRings * 3),
+    scratchRadius: new Float32Array(totalRings),
+    scratchTangent: new Float32Array(totalRings * 3),
+    scratchU: new Float32Array(totalRings * 3),
+    scratchV: new Float32Array(totalRings * 3),
+    scratchBulged: new Uint8Array(totalRings),
+    scratchContacts: new Float32Array(MAX_WALL_CONTACTS * 9),
+    hadWallBulge: false,
+  };
+
+  applyCoronaryDeformation(build, restLps, restRadii, null);
+  geometry.computeBoundingSphere();
+  return build;
+}
+
+function applyCoronaryDeformation(
+  build: CoronaryTreeBuild,
+  posSrc: Float32Array,
+  radSrc: Float32Array,
+  wallContacts: WallBulgeContact[] | null
+): void {
+  const posAttr = build.geometry.getAttribute('position') as THREE.BufferAttribute;
+  const nrmAttr = build.geometry.getAttribute('normal') as THREE.BufferAttribute;
+  const bulgeAttr = build.geometry.getAttribute('aBulgeStrain') as THREE.BufferAttribute;
+  const P = posAttr.array as Float32Array;
+  const Nn = nrmAttr.array as Float32Array;
+  const B = bulgeAttr.array as Float32Array;
+
+  // 1. Update streamline edge endpoints
+  for (let e = 0; e < build.edgeList.length; e++) {
+    const edge = build.edgeList[e];
+    const pi = edge.parentIdx * 3;
+    const ci = edge.childIdx * 3;
+    edge.a.set(posSrc[pi], posSrc[pi + 2], -posSrc[pi + 1]);
+    edge.b.set(posSrc[ci], posSrc[ci + 2], -posSrc[ci + 1]);
+  }
+
+  // 2. Pack active wall contacts into flat Three-space buffer
+  const sc = build.scratchContacts;
+  let contactCount = 0;
+  if (wallContacts && wallContacts.length > 0) {
+    for (let k = 0; k < wallContacts.length && contactCount < MAX_WALL_CONTACTS; k++) {
+      const wc = wallContacts[k];
+      if (!wc || !(wc.bulgeMm > 0.005) || !(wc.radiusOfInfluenceMm > 0.2)) continue;
+      let nx = wc.normal.x;
+      let ny = wc.normal.z;
+      let nz = -wc.normal.y;
+      const nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+      if (nl < 1e-4) continue;
+      const o = contactCount * 9;
+      sc[o] = wc.position.x;
+      sc[o + 1] = wc.position.z;
+      sc[o + 2] = -wc.position.y;
+      sc[o + 3] = nx / nl;
+      sc[o + 4] = ny / nl;
+      sc[o + 5] = nz / nl;
+      sc[o + 6] = wc.bulgeMm;
+      sc[o + 7] = wc.radiusOfInfluenceMm;
+      sc[o + 8] = clamp(wc.strain ?? 0.5, 0, 1);
+      contactCount++;
+    }
+  }
+
+  const C = build.scratchCenter;
+  const R = build.scratchRadius;
+  const T = build.scratchTangent;
+  const U = build.scratchU;
+  const V = build.scratchV;
+  const bulged = build.scratchBulged;
+
+  if (contactCount > 0 || build.hadWallBulge) {
+    B.fill(0);
+    bulged.fill(0);
+  }
+
+  const rBase = build.ringBaseVert;
+  const c0 = build.ringCtrl0;
+  const c1 = build.ringCtrl1;
+  const c2 = build.ringCtrl2;
+  const c3 = build.ringCtrl3;
+  const w0 = build.ringW0;
+  const w1 = build.ringW1;
+  const w2 = build.ringW2;
+  const w3 = build.ringW3;
+  const rT = build.ringT;
+  const seated = build.ringIsSeatedRoot;
+  const initU = build.chainInitU;
+
+  for (let ci = 0; ci < build.chains.length; ci++) {
+    const ch = build.chains[ci];
+    const start = ch.ringStart;
+    const end = start + ch.ringCount - 1;
+
+    for (let r = start; r <= end; r++) {
+      const i0 = c0[r] * 3;
+      const i1 = c1[r] * 3;
+      const i2 = c2[r] * 3;
+      const i3 = c3[r] * 3;
+      const a0 = w0[r];
+      const a1 = w1[r];
+      const a2 = w2[r];
+      const a3 = w3[r];
+      const r3 = r * 3;
+      C[r3] = posSrc[i0] * a0 + posSrc[i1] * a1 + posSrc[i2] * a2 + posSrc[i3] * a3;
+      C[r3 + 1] = posSrc[i0 + 2] * a0 + posSrc[i1 + 2] * a1 + posSrc[i2 + 2] * a2 + posSrc[i3 + 2] * a3;
+      C[r3 + 2] = -(posSrc[i0 + 1] * a0 + posSrc[i1 + 1] * a1 + posSrc[i2 + 1] * a2 + posSrc[i3 + 1] * a3);
+
+      const r1 = Math.max(0.2, radSrc[c1[r]]);
+      const r2 = Math.max(0.2, radSrc[c2[r]]);
+      if (seated[r]) {
+        R[r] = Math.min(r2 * 1.05, r1 * 0.92);
+      } else {
+        const t = rT[r];
+        R[r] = r1 * (1 - t) + r2 * t;
+      }
+    }
+
+    let prevTx = 0;
+    let prevTy = 1;
+    let prevTz = 0;
+    for (let r = start; r <= end; r++) {
+      const rPrev = r > start ? r - 1 : r;
+      const rNext = r < end ? r + 1 : r;
+      let tx = C[rNext * 3] - C[rPrev * 3];
+      let ty = C[rNext * 3 + 1] - C[rPrev * 3 + 1];
+      let tz = C[rNext * 3 + 2] - C[rPrev * 3 + 2];
+      const tl = Math.sqrt(tx * tx + ty * ty + tz * tz);
+      if (tl > 1e-5) {
+        tx /= tl;
+        ty /= tl;
+        tz /= tl;
+        prevTx = tx;
+        prevTy = ty;
+        prevTz = tz;
+      } else {
+        tx = prevTx;
+        ty = prevTy;
+        tz = prevTz;
+      }
+      const r3 = r * 3;
+      T[r3] = tx;
+      T[r3 + 1] = ty;
+      T[r3 + 2] = tz;
+    }
+
+    const iu3 = ci * 3;
+    let ux = initU[iu3];
+    let uy = initU[iu3 + 1];
+    let uz = initU[iu3 + 2];
+    for (let r = start; r <= end; r++) {
+      const r3 = r * 3;
+      const tx = T[r3];
+      const ty = T[r3 + 1];
+      const tz = T[r3 + 2];
+      if (r > start) {
+        const p3 = r3 - 3;
+        const ptx = T[p3];
+        const pty = T[p3 + 1];
+        const ptz = T[p3 + 2];
+        const bx = pty * tz - ptz * ty;
+        const by = ptz * tx - ptx * tz;
+        const bz = ptx * ty - pty * tx;
+        const bl = Math.sqrt(bx * bx + by * by + bz * bz);
+        if (bl > 1e-5) {
+          const ax = bx / bl;
+          const ay = by / bl;
+          const az = bz / bl;
+          const cosA = clamp(ptx * tx + pty * ty + ptz * tz, -1, 1);
+          const dotAU = ax * ux + ay * uy + az * uz;
+          const cx = ay * uz - az * uy;
+          const cy = az * ux - ax * uz;
+          const cz = ax * uy - ay * ux;
+          ux = ux * cosA + cx * bl + ax * dotAU * (1 - cosA);
+          uy = uy * cosA + cy * bl + ay * dotAU * (1 - cosA);
+          uz = uz * cosA + cz * bl + az * dotAU * (1 - cosA);
+        }
+      }
+      const dotTU = ux * tx + uy * ty + uz * tz;
+      ux -= tx * dotTU;
+      uy -= ty * dotTU;
+      uz -= tz * dotTU;
+      let ul = Math.sqrt(ux * ux + uy * uy + uz * uz);
+      if (ul < 1e-4) {
+        if (Math.abs(ty) < 0.9) {
+          ux = -tz;
+          uy = 0;
+          uz = tx;
+        } else {
+          ux = 0;
+          uy = tz;
+          uz = -ty;
+        }
+        ul = Math.sqrt(ux * ux + uy * uy + uz * uz) || 1;
+      }
+      ux /= ul;
+      uy /= ul;
+      uz /= ul;
+      if (r === start) {
+        initU[iu3] = ux;
+        initU[iu3 + 1] = uy;
+        initU[iu3 + 2] = uz;
+      }
+      U[r3] = ux;
+      U[r3 + 1] = uy;
+      U[r3 + 2] = uz;
+      V[r3] = ty * uz - tz * uy;
+      V[r3 + 1] = tz * ux - tx * uz;
+      V[r3 + 2] = tx * uy - ty * ux;
+    }
+
+    for (let r = start; r <= end; r++) {
+      const r3 = r * 3;
+      const cx = C[r3];
+      const cy = C[r3 + 1];
+      const cz = C[r3 + 2];
+      const rad = R[r];
+      const tx = T[r3];
+      const ty = T[r3 + 1];
+      const tz = T[r3 + 2];
+      const rux = U[r3];
+      const ruy = U[r3 + 1];
+      const ruz = U[r3 + 2];
+      const rvx = V[r3];
+      const rvy = V[r3 + 1];
+      const rvz = V[r3 + 2];
+
+      const rPrev = r > start ? r - 1 : r;
+      const rNext = r < end ? r + 1 : r;
+      const ds = Math.hypot(
+        C[rNext * 3] - C[rPrev * 3],
+        C[rNext * 3 + 1] - C[rPrev * 3 + 1],
+        C[rNext * 3 + 2] - C[rPrev * 3 + 2]
+      );
+      const slope = ds > 0.05 ? clamp((R[rNext] - R[rPrev]) / ds, -0.45, 0.45) : 0;
+
+      let v3 = rBase[r] * 3;
+      for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+        const ca = RING_COS[s];
+        const sa = RING_SIN[s];
+        const rx = rux * ca + rvx * sa;
+        const ry = ruy * ca + rvy * sa;
+        const rz = ruz * ca + rvz * sa;
+        P[v3] = cx + rx * rad;
+        P[v3 + 1] = cy + ry * rad;
+        P[v3 + 2] = cz + rz * rad;
+        const nx = rx - tx * slope;
+        const ny = ry - ty * slope;
+        const nz = rz - tz * slope;
+        const nl = Math.sqrt(nx * nx + ny * ny + nz * nz) || 1;
+        Nn[v3] = nx / nl;
+        Nn[v3 + 1] = ny / nl;
+        Nn[v3 + 2] = nz / nl;
+        v3 += 3;
+      }
+    }
+
+    if (ch.tipCapBaseVert >= 0) {
+      const r3 = end * 3;
+      const cx = C[r3];
+      const cy = C[r3 + 1];
+      const cz = C[r3 + 2];
+      const rad = R[end];
+      const tx = T[r3];
+      const ty = T[r3 + 1];
+      const tz = T[r3 + 2];
+      const rux = U[r3];
+      const ruy = U[r3 + 1];
+      const ruz = U[r3 + 2];
+      const rvx = V[r3];
+      const rvy = V[r3 + 1];
+      const rvz = V[r3 + 2];
+      let v3 = ch.tipCapBaseVert * 3;
+      for (let lat = 0; lat < CAP_LAT_RINGS; lat++) {
+        const cp = CAP_PHI_COS[lat];
+        const sp = CAP_PHI_SIN[lat];
+        for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+          const ca = RING_COS[s];
+          const sa = RING_SIN[s];
+          const nx = (rux * ca + rvx * sa) * cp + tx * sp;
+          const ny = (ruy * ca + rvy * sa) * cp + ty * sp;
+          const nz = (ruz * ca + rvz * sa) * cp + tz * sp;
+          P[v3] = cx + nx * rad;
+          P[v3 + 1] = cy + ny * rad;
+          P[v3 + 2] = cz + nz * rad;
+          Nn[v3] = nx;
+          Nn[v3 + 1] = ny;
+          Nn[v3 + 2] = nz;
+          v3 += 3;
+        }
+      }
+      P[v3] = cx + tx * rad;
+      P[v3 + 1] = cy + ty * rad;
+      P[v3 + 2] = cz + tz * rad;
+      Nn[v3] = tx;
+      Nn[v3 + 1] = ty;
+      Nn[v3 + 2] = tz;
+    }
+  }
+
+  // 4. Directional Wall Tenting & Bulging + Smooth Normal Recalculation
+  if (contactCount > 0) {
+    for (let ci = 0; ci < build.chains.length; ci++) {
+      const ch = build.chains[ci];
+      const start = ch.ringStart;
+      const end = start + ch.ringCount - 1;
+      for (let r = start; r <= end; r++) {
+        const r3 = r * 3;
+        const cx = C[r3];
+        const cy = C[r3 + 1];
+        const cz = C[r3 + 2];
+        const rad = R[r];
+        const rux = U[r3];
+        const ruy = U[r3 + 1];
+        const ruz = U[r3 + 2];
+        const rvx = V[r3];
+        const rvy = V[r3 + 1];
+        const rvz = V[r3 + 2];
+        const baseVert = rBase[r];
+        let ringHit = false;
+
+        for (let k = 0; k < contactCount; k++) {
+          const o = k * 9;
+          const rInf = sc[o + 7];
+          const bound = rInf + rad + 0.8;
+          const dcx = cx - sc[o];
+          const dcy = cy - sc[o + 1];
+          const dcz = cz - sc[o + 2];
+          if (dcx * dcx + dcy * dcy + dcz * dcz > bound * bound) continue;
+
+          const cnx = sc[o + 3];
+          const cny = sc[o + 4];
+          const cnz = sc[o + 5];
+          const bulgeMm = sc[o + 6];
+          const strainVal = sc[o + 8];
+          const invRInf = 1 / rInf;
+
+          for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+            const ca = RING_COS[s];
+            const sa = RING_SIN[s];
+            const rx = rux * ca + rvx * sa;
+            const ry = ruy * ca + rvy * sa;
+            const rz = ruz * ca + rvz * sa;
+            const nd = rx * cnx + ry * cny + rz * cnz;
+            if (nd <= 0) continue;
+
+            const v = baseVert + s;
+            const v3 = v * 3;
+            const dx = P[v3] - sc[o];
+            const dy = P[v3 + 1] - sc[o + 1];
+            const dz = P[v3 + 2] - sc[o + 2];
+            const dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+            if (dist >= rInf) continue;
+
+            const u = 1 - dist * invRInf;
+            const sm = u * u * (3 - 2 * u);
+            const w = sm * sm * Math.pow(nd, 1.25);
+            if (w < 1e-4) continue;
+
+            const disp = bulgeMm * w;
+            P[v3] += cnx * disp;
+            P[v3 + 1] += cny * disp;
+            P[v3 + 2] += cnz * disp;
+            B[v] = Math.min(1, B[v] + strainVal * w);
+            ringHit = true;
+          }
+        }
+
+        if (ringHit) {
+          bulged[r] = 1;
+          if (r > start) bulged[r - 1] = 1;
+          if (r < end) bulged[r + 1] = 1;
+        }
+      }
+    }
+
+    for (let ci = 0; ci < build.chains.length; ci++) {
+      const ch = build.chains[ci];
+      const start = ch.ringStart;
+      const end = start + ch.ringCount - 1;
+      for (let r = start; r <= end; r++) {
+        if (!bulged[r]) continue;
+        const rPrev = r > start ? r - 1 : r;
+        const rNext = r < end ? r + 1 : r;
+        const bCur = rBase[r];
+        const bPrev = rBase[rPrev];
+        const bNext = rBase[rNext];
+        for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+          const sPrev = (s + TREE_RADIAL_SEGS - 1) % TREE_RADIAL_SEGS;
+          const sNext = (s + 1) % TREE_RADIAL_SEGS;
+          const vp3 = (bCur + sPrev) * 3;
+          const vn3 = (bCur + sNext) * 3;
+          const ap3 = (bPrev + s) * 3;
+          const an3 = (bNext + s) * 3;
+          const tcx = P[vn3] - P[vp3];
+          const tcy = P[vn3 + 1] - P[vp3 + 1];
+          const tcz = P[vn3 + 2] - P[vp3 + 2];
+          const tax = P[an3] - P[ap3];
+          const tay = P[an3 + 1] - P[ap3 + 1];
+          const taz = P[an3 + 2] - P[ap3 + 2];
+          const nx = tcy * taz - tcz * tay;
+          const ny = tcz * tax - tcx * taz;
+          const nz = tcx * tay - tcy * tax;
+          const nl = Math.sqrt(nx * nx + ny * ny + nz * nz);
+          if (nl > 1e-6) {
+            const v3 = (bCur + s) * 3;
+            Nn[v3] = nx / nl;
+            Nn[v3 + 1] = ny / nl;
+            Nn[v3 + 2] = nz / nl;
+          }
+        }
+      }
+    }
+    build.hadWallBulge = true;
+    bulgeAttr.needsUpdate = true;
+  } else if (build.hadWallBulge) {
+    build.hadWallBulge = false;
+    bulgeAttr.needsUpdate = true;
+  }
+
+  posAttr.needsUpdate = true;
+  nrmAttr.needsUpdate = true;
+}
+
+// ============================================================================
+// Shaders: Two-Pass Fresnel Glass Vessels + Translucent Beating Myocardium
+// ============================================================================
+
+const VESSEL_DEPTH_VERT = /* glsl */ `
+void main() {
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  gl_Position = projectionMatrix * mvPos;
+}
+`;
+
+const VESSEL_DEPTH_FRAG = /* glsl */ `
+void main() {
+  gl_FragColor = vec4(0.0);
+}
+`;
+
+const VESSEL_GLASS_VERT = /* glsl */ `
+attribute vec3 aColor;
+attribute float aBulgeStrain;
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+varying vec3 vColor;
+varying float vBulge;
+void main() {
+  vColor = aColor;
+  vBulge = aBulgeStrain;
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  vNormalView = normalize(normalMatrix * normal);
+  vViewDir = normalize(-mvPos.xyz);
+  gl_Position = projectionMatrix * mvPos;
+}
+`;
+
+const VESSEL_GLASS_FRAG = /* glsl */ `
+uniform float uInteriorAlpha;
+uniform float uRimAlpha;
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+varying vec3 vColor;
+varying float vBulge;
+void main() {
+  vec3 N = normalize(vNormalView);
+  vec3 V = normalize(vViewDir);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float fresnel = pow(1.0 - ndv, 2.25);
+  float coreWrap = 0.44 + 0.56 * ndv;
+
+  vec3 L1 = normalize(vec3(0.46, 0.72, 0.52));
+  vec3 L2 = normalize(vec3(-0.58, -0.30, 0.76));
+  float diff1 = max(dot(N, L1), 0.0);
+  float diff2 = max(dot(N, L2), 0.0);
+  float spec1 = pow(max(dot(N, normalize(L1 + V)), 0.0), 64.0) * 0.64;
+  float spec2 = pow(max(dot(N, normalize(L2 + V)), 0.0), 32.0) * 0.24;
+
+  vec3 baseCol = vColor;
+  vec3 rimTint = mix(baseCol * 1.24 + vec3(0.08, 0.06, 0.09), vec3(0.84, 0.91, 0.98), 0.26);
+
+  float b = clamp(vBulge, 0.0, 1.0);
+  vec3 bulgeAmber = vec3(0.96, 0.68, 0.18);
+  baseCol = mix(baseCol, bulgeAmber, b * 0.58);
+  rimTint = mix(rimTint, vec3(1.0, 0.80, 0.34), b * 0.72);
+
+  vec3 lit = baseCol * (0.44 + 0.54 * diff1 + 0.22 * diff2) * coreWrap;
+  lit = mix(lit, rimTint, fresnel * 0.74);
+  lit += vec3(0.92, 0.96, 1.0) * spec1 + vec3(0.76, 0.88, 0.98) * spec2;
+  lit += bulgeAmber * (b * (0.28 + 0.38 * fresnel));
+
+  float alpha = mix(uInteriorAlpha, uRimAlpha, fresnel);
+  alpha = clamp(alpha + spec1 * 0.34 + b * 0.22, 0.0, 0.96);
+
+  gl_FragColor = vec4(min(lit, vec3(1.0)), alpha);
+}
+`;
+
+const MYOCARDIUM_VERT = /* glsl */ `
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+varying vec3 vLocalPos;
+void main() {
+  vLocalPos = position;
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  vNormalView = normalize(normalMatrix * normal);
+  vViewDir = normalize(-mvPos.xyz);
+  gl_Position = projectionMatrix * mvPos;
+}
+`;
+
+const MYOCARDIUM_FRAG = /* glsl */ `
+uniform float uIschemiaFactor;
+uniform float uTargetRca;
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+varying vec3 vLocalPos;
+void main() {
+  vec3 N = normalize(vNormalView);
+  vec3 V = normalize(vViewDir);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float fresnel = pow(1.0 - ndv, 2.0);
+
+  vec3 healthy = vec3(0.46, 0.14, 0.19);
+  vec3 ischemic = vec3(0.22, 0.34, 0.52);
+
+  // Subtle territorial ischemic wall blush (anterior LV for LAD vs inferior-right wall for RCA)
+  float anteriorMask = smoothstep(-0.2, 0.7, vLocalPos.z) * smoothstep(0.6, -0.5, vLocalPos.y);
+  float inferiorMask = smoothstep(0.3, -0.7, vLocalPos.y) * smoothstep(0.4, -0.5, vLocalPos.x);
+  float regionMask = mix(anteriorMask, inferiorMask, uTargetRca);
+  vec3 base = mix(healthy, ischemic, clamp(uIschemiaFactor * regionMask, 0.0, 0.85));
+
+  vec3 L = normalize(vec3(0.45, 0.7, 0.55));
+  float diff = 0.42 + 0.58 * max(dot(N, L), 0.0);
+  vec3 col = base * diff + vec3(0.55, 0.26, 0.32) * (fresnel * 0.42);
+  float alpha = mix(0.08, 0.34, fresnel);
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+// ============================================================================
+// Smooth 12-Sided Device Geometry Builders (Zero-Seam Unified Wire + J-Tip!)
+// ============================================================================
+
+function buildSmoothTube(
+  pts: Vec3[],
+  radiusMm: number,
+  radialSegments = 12
+): THREE.BufferGeometry | null {
+  if (pts.length < 2) return null;
+  const vecs: THREE.Vector3[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (!p || !Number.isFinite(p.x)) continue;
+    const v = lpsToThree(p);
+    if (vecs.length === 0 || vecs[vecs.length - 1].distanceToSquared(v) > 0.02) {
+      vecs.push(v);
+    }
+  }
+  if (vecs.length < 2) return null;
+  const curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal', 0.25);
+  return new THREE.TubeGeometry(curve, clamp(vecs.length * 3, 18, 150), radiusMm, radialSegments, false);
+}
+
+/**
+ * Organic rounded thrombus / plaque collar with smooth hemispherical meniscus dome caps
+ * at BOTH proximal and distal ends (eliminating flat-cut cylinder edges in macro 3D zoom!).
+ */
+function buildRoundedLesionTubeGeometry(
+  pts: Vec3[],
+  radiusMm: number,
+  radialSegments = 16
+): THREE.BufferGeometry | null {
+  if (pts.length < 2) return null;
+  const vecs: THREE.Vector3[] = [];
+  for (let i = 0; i < pts.length; i++) {
+    const p = pts[i];
+    if (!p || !Number.isFinite(p.x)) continue;
+    const v = lpsToThree(p);
+    if (vecs.length === 0 || vecs[vecs.length - 1].distanceToSquared(v) > 0.02) {
+      vecs.push(v);
+    }
+  }
+  if (vecs.length < 2) return null;
+
+  const curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal', 0.25);
+  const tubularSegs = clamp(vecs.length * 4, 16, 48);
+  const frames = curve.computeFrenetFrames(tubularSegs, false);
+  const domeRings = 3;
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const pt = new THREE.Vector3();
+
+  // Barrel rings with gentle organic spindle swell at throat
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    curve.getPointAt(u, pt);
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    const rad = radiusMm * (0.88 + 0.12 * Math.sin(u * Math.PI));
+    for (let s = 0; s < radialSegments; s++) {
+      const a = (s / radialSegments) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const nx = N.x * ca + B.x * sa;
+      const ny = N.y * ca + B.y * sa;
+      const nz = N.z * ca + B.z * sa;
+      positions.push(pt.x + nx * rad, pt.y + ny * rad, pt.z + nz * rad);
+      normals.push(nx, ny, nz);
+    }
+  }
+
+  for (let i = 0; i < tubularSegs; i++) {
+    const b0 = i * radialSegments;
+    const b1 = (i + 1) * radialSegments;
+    for (let s = 0; s < radialSegments; s++) {
+      const sNext = (s + 1) % radialSegments;
+      indices.push(b0 + s, b0 + sNext, b1 + s, b0 + sNext, b1 + sNext, b1 + s);
+    }
+  }
+
+  // Helper to cap either end with a smooth hemispherical meniscus dome
+  const emitHemisphereCap = (isDistal: boolean) => {
+    const endIdx = isDistal ? tubularSegs : 0;
+    curve.getPointAt(isDistal ? 1 : 0, pt);
+    const N = frames.normals[endIdx];
+    const B = frames.binormals[endIdx];
+    const T = frames.tangents[endIdx];
+    const sign = isDistal ? 1 : -1;
+    const endRad = radiusMm * 0.88;
+    const domeLen = endRad * 0.92;
+
+    let prevBase = endIdx * radialSegments;
+    for (let d = 1; d <= domeRings; d++) {
+      const phi = (d / (domeRings + 1)) * (Math.PI * 0.5);
+      const cp = Math.cos(phi);
+      const sp = Math.sin(phi);
+      const curBase = positions.length / 3;
+      for (let s = 0; s < radialSegments; s++) {
+        const a = (s / radialSegments) * Math.PI * 2;
+        const ca = Math.cos(a);
+        const sa = Math.sin(a);
+        const rx = N.x * ca + B.x * sa;
+        const ry = N.y * ca + B.y * sa;
+        const rz = N.z * ca + B.z * sa;
+        const nx = rx * cp + T.x * sign * sp;
+        const ny = ry * cp + T.y * sign * sp;
+        const nz = rz * cp + T.z * sign * sp;
+        positions.push(
+          pt.x + rx * (endRad * cp) + T.x * (sign * domeLen * sp),
+          pt.y + ry * (endRad * cp) + T.y * (sign * domeLen * sp),
+          pt.z + rz * (endRad * cp) + T.z * (sign * domeLen * sp)
+        );
+        normals.push(nx, ny, nz);
+      }
+      for (let s = 0; s < radialSegments; s++) {
+        const sNext = (s + 1) % radialSegments;
+        if (isDistal) {
+          indices.push(prevBase + s, prevBase + sNext, curBase + s, prevBase + sNext, curBase + sNext, curBase + s);
+        } else {
+          indices.push(prevBase + s, curBase + s, prevBase + sNext, prevBase + sNext, curBase + s, curBase + sNext);
+        }
+      }
+      prevBase = curBase;
+    }
+
+    const apexIdx = positions.length / 3;
+    positions.push(
+      pt.x + T.x * (sign * domeLen),
+      pt.y + T.y * (sign * domeLen),
+      pt.z + T.z * (sign * domeLen)
+    );
+    normals.push(T.x * sign, T.y * sign, T.z * sign);
+    for (let s = 0; s < radialSegments; s++) {
+      const sNext = (s + 1) % radialSegments;
+      if (isDistal) {
+        indices.push(prevBase + s, prevBase + sNext, apexIdx);
+      } else {
+        indices.push(prevBase + s, apexIdx, prevBase + sNext);
+      }
+    }
+  };
+
+  emitHemisphereCap(false);
+  emitHemisphereCap(true);
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setIndex(indices);
+  return geo;
+}
+
+/**
+ * Single seamless welded 12-sided 0.014" guidewire + tapered J-tip (ZERO V-notch junction seam!).
+ */
+function buildUnifiedWireWithJTip(
+  shaftPts: Vec3[],
+  jTipPts: Vec3[] | undefined,
+  shaftRadiusMm = 0.34,
+  tipRadiusMm = 0.22,
+  radialSegments = 12
+): { geometry: THREE.BufferGeometry | null; distalEnd: Vec3 | null } {
+  if (shaftPts.length < 2) return { geometry: null, distalEnd: null };
+  const merged: Vec3[] = [];
+  for (let i = 0; i < shaftPts.length; i++) {
+    const p = shaftPts[i];
+    if (p && Number.isFinite(p.x)) merged.push(p);
+  }
+  const shaftCount = merged.length;
+  if (jTipPts && jTipPts.length >= 2) {
+    // Skip jTipPts[0] when identical to shaft tip so Catmull-Rom is C1 smooth across the weld!
+    for (let i = 1; i < jTipPts.length; i++) {
+      const p = jTipPts[i];
+      if (p && Number.isFinite(p.x)) merged.push(p);
+    }
+  }
+  const vecs: THREE.Vector3[] = [];
+  for (let i = 0; i < merged.length; i++) {
+    const v = lpsToThree(merged[i]);
+    if (vecs.length === 0 || vecs[vecs.length - 1].distanceToSquared(v) > 0.004) {
+      vecs.push(v);
+    }
+  }
+  if (vecs.length < 2) return { geometry: null, distalEnd: null };
+
+  const curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal', 0.3);
+  const tubularSegs = clamp(vecs.length * 3, 24, 180);
+  const frames = curve.computeFrenetFrames(tubularSegs, false);
+  const taperStartFrac = shaftCount > 1 && merged.length > shaftCount ? Math.max(0.7, (shaftCount - 1) / (merged.length - 1)) : 0.9;
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const pt = new THREE.Vector3();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    curve.getPointAt(u, pt);
+    const N = frames.normals[i];
+    const B = frames.binormals[i];
+    const taperT = u > taperStartFrac ? clamp((u - taperStartFrac) / Math.max(0.05, 1 - taperStartFrac), 0, 1) : 0;
+    const rad = shaftRadiusMm + (tipRadiusMm - shaftRadiusMm) * (taperT * taperT);
+    for (let s = 0; s < radialSegments; s++) {
+      const a = (s / radialSegments) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const nx = N.x * ca + B.x * sa;
+      const ny = N.y * ca + B.y * sa;
+      const nz = N.z * ca + B.z * sa;
+      positions.push(pt.x + nx * rad, pt.y + ny * rad, pt.z + nz * rad);
+      normals.push(nx, ny, nz);
+    }
+  }
+
+  for (let i = 0; i < tubularSegs; i++) {
+    const b0 = i * radialSegments;
+    const b1 = (i + 1) * radialSegments;
+    for (let s = 0; s < radialSegments; s++) {
+      const sNext = (s + 1) % radialSegments;
+      indices.push(b0 + s, b0 + sNext, b1 + s, b0 + sNext, b1 + sNext, b1 + s);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
+  return { geometry, distalEnd: merged[merged.length - 1] ?? null };
+}
+
+/**
+ * Inflating 3D translucent coronary balloon with authentic calcific hourglass dog-boning!
+ */
+function buildBalloonGeometry(
+  prox: Vec3,
+  dist: Vec3,
+  radiusMm: number,
+  dogBoning: number
+): THREE.BufferGeometry | null {
+  const p0 = lpsToThree(prox);
+  const p1 = lpsToThree(dist);
+  const axis = new THREE.Vector3().subVectors(p1, p0);
+  const len = axis.length();
+  if (len < 1.0) return null;
+  axis.divideScalar(len);
+  const ref = Math.abs(axis.y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  const u = new THREE.Vector3().crossVectors(axis, ref).normalize();
+  const v = new THREE.Vector3().crossVectors(axis, u).normalize();
+
+  const axialSteps = 18;
+  const radSteps = 16;
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+  const db = clamp(dogBoning, 0, 1);
+
+  for (let i = 0; i <= axialSteps; i++) {
+    const f = i / axialSteps;
+    const shoulder = Math.min(1, Math.sin(f * Math.PI) * 3.1);
+    const waistDip = db * 0.48 * Math.exp(-Math.pow((f - 0.5) / 0.18, 2));
+    const flare = db * 0.14 * Math.pow(Math.sin(f * Math.PI * 2), 2);
+    const r = Math.max(0.28, radiusMm * shoulder * clamp(1 - waistDip + flare, 0.35, 1.2));
+    const cx = p0.x + axis.x * (f * len);
+    const cy = p0.y + axis.y * (f * len);
+    const cz = p0.z + axis.z * (f * len);
+
+    for (let s = 0; s < radSteps; s++) {
+      const a = (s / radSteps) * Math.PI * 2;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      const nx = u.x * ca + v.x * sa;
+      const ny = u.y * ca + v.y * sa;
+      const nz = u.z * ca + v.z * sa;
+      positions.push(cx + nx * r, cy + ny * r, cz + nz * r);
+      normals.push(nx, ny, nz);
+    }
+  }
+
+  for (let i = 0; i < axialSteps; i++) {
+    const b0 = i * radSteps;
+    const b1 = (i + 1) * radSteps;
+    for (let s = 0; s < radSteps; s++) {
+      const sNext = (s + 1) % radSteps;
+      indices.push(b0 + s, b0 + sNext, b1 + s, b0 + sNext, b1 + sNext, b1 + s);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setIndex(indices);
+  return geo;
+}
+
+/**
+ * Expanding metallic DES diamond-cell strut lattice along deployed stent centerline.
+ */
+function buildDesStentMeshGeometry(
+  pts: Vec3[],
+  diameterMm: number,
+  expansionPct: number,
+  calciumFractured: boolean
+): THREE.BufferGeometry | null {
+  if (pts.length < 2) return null;
+  const vecs = pts.map((p) => lpsToThree(p));
+  const curve = new THREE.CatmullRomCurve3(vecs, false, 'centripetal', 0.25);
+  const rings = 14;
+  const cells = 10;
+  const frames = curve.computeFrenetFrames(rings, false);
+  const baseR = Math.max(0.7, diameterMm * 0.5);
+  const segPos: number[] = [];
+
+  const ringPts: THREE.Vector3[][] = [];
+  const pt = new THREE.Vector3();
+  for (let r = 0; r <= rings; r++) {
+    const f = r / rings;
+    curve.getPointAt(f, pt);
+    const N = frames.normals[r];
+    const B = frames.binormals[r];
+    const waist =
+      !calciumFractured && expansionPct < 84
+        ? 1 - (1 - expansionPct / 100) * 0.52 * Math.sin(f * Math.PI)
+        : 1;
+    const rad = baseR * waist;
+    const row: THREE.Vector3[] = [];
+    const phase = (r % 2) * (Math.PI / cells);
+    for (let c = 0; c < cells; c++) {
+      const a = (c / cells) * Math.PI * 2 + phase;
+      const ca = Math.cos(a);
+      const sa = Math.sin(a);
+      row.push(
+        new THREE.Vector3(
+          pt.x + (N.x * ca + B.x * sa) * rad,
+          pt.y + (N.y * ca + B.y * sa) * rad,
+          pt.z + (N.z * ca + B.z * sa) * rad
+        )
+      );
+    }
+    ringPts.push(row);
+  }
+
+  for (let r = 0; r < rings; r++) {
+    const cur = ringPts[r];
+    const nxt = ringPts[r + 1];
+    for (let c = 0; c < cells; c++) {
+      const cPrev = (c + cells - 1) % cells;
+      const cNext = (c + 1) % cells;
+      const p = cur[c];
+      const q1 = nxt[c];
+      const q2 = r % 2 === 0 ? nxt[cPrev] : nxt[cNext];
+      segPos.push(p.x, p.y, p.z, q1.x, q1.y, q1.z);
+      segPos.push(p.x, p.y, p.z, q2.x, q2.y, q2.z);
+    }
+  }
+
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(segPos, 3));
+  return geo;
+}
+
+/**
+ * Translucent sculpted myocardium shell + 3-lobed Sinuses of Valsalva & Ascending Aorta.
+ */
+function buildHeartShellGroup(): {
+  group: THREE.Group;
+  myoMesh: THREE.Mesh;
+  myoMat: THREE.ShaderMaterial;
+} {
+  const group = new THREE.Group();
+
+  // Sculpted LV/RV heart ellipsoid tilted toward LV apex (+X, -Y_lps -> +Z_three, -Z_lps -> -Y_three)
+  const myoGeo = new THREE.SphereGeometry(1, 36, 26);
+  const pos = myoGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < pos.count; i++) {
+    let x = pos.getX(i);
+    let y = pos.getY(i);
+    let z = pos.getZ(i);
+    // Taper smoothly toward inferior apex (y < 0)
+    const apexTaper = y < 0 ? 1 - 0.36 * (-y) : 1 - 0.08 * y;
+    x *= 42 * apexTaper;
+    y *= 52;
+    z *= 36 * apexTaper;
+    // Slight anatomical interventricular indentation
+    const ivGroove = Math.exp(-Math.pow(x / 10, 2)) * (z > 0 ? 1 : 0);
+    z -= ivGroove * 2.2;
+    pos.setXYZ(i, x, y, z);
+  }
+  myoGeo.computeVertexNormals();
+
+  const myoMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uIschemiaFactor: { value: 0 },
+      uTargetRca: { value: 0 },
+    },
+    vertexShader: MYOCARDIUM_VERT,
+    fragmentShader: MYOCARDIUM_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+
+  const myoMesh = new THREE.Mesh(myoGeo, myoMat);
+  // Center beneath Aortic Annulus along LV axis
+  myoMesh.position.set(16, -34, 16);
+  myoMesh.rotation.set(0.32, -0.22, 0.44);
+  myoMesh.renderOrder = 1;
+  group.add(myoMesh);
+
+  // Aortic Root + 3-Lobed Sinuses of Valsalva + Ascending Aorta Shell
+  const aortaLathePts: THREE.Vector2[] = [
+    new THREE.Vector2(11.5, -4), // Annulus
+    new THREE.Vector2(16.2, 6), // Sinuses of Valsalva bulge
+    new THREE.Vector2(16.6, 13), // Coronary ostia plane (LMCA +14, RCA +15)
+    new THREE.Vector2(13.8, 21), // Sinotubular Junction (STJ)
+    new THREE.Vector2(14.6, 36), // Mid Ascending Aorta
+    new THREE.Vector2(14.2, 54), // High Ascending Aorta
+  ];
+  const aortaGeo = new THREE.LatheGeometry(aortaLathePts, 28);
+  // Subtle 3-lobed trefoil modulation across Sinus height
+  const aPos = aortaGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < aPos.count; i++) {
+    const ax = aPos.getX(i);
+    const ay = aPos.getY(i);
+    const az = aPos.getZ(i);
+    if (ay > -1 && ay < 20) {
+      const ang = Math.atan2(az, ax);
+      const sinusBell = Math.sin(((ay + 1) / 21) * Math.PI);
+      const lobe = 1 + 0.085 * sinusBell * Math.cos(3 * ang + 0.4);
+      aPos.setX(i, ax * lobe);
+      aPos.setZ(i, az * lobe);
+    }
+  }
+  aortaGeo.computeVertexNormals();
+
+  const aortaMat = new THREE.MeshPhongMaterial({
+    color: 0x9f3b49,
+    emissive: 0x2d0d16,
+    emissiveIntensity: 0.35,
+    shininess: 85,
+    transparent: true,
+    opacity: 0.22,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+  const aortaMesh = new THREE.Mesh(aortaGeo, aortaMat);
+  aortaMesh.renderOrder = 2;
+  group.add(aortaMesh);
+
+  return { group, myoMesh, myoMat };
+}
+
+function disposeObject3D(obj: THREE.Object3D): void {
+  obj.traverse((child) => {
+    const m = child as THREE.Mesh;
+    if (m.geometry) m.geometry.dispose();
+    if (m.material) {
+      if (Array.isArray(m.material)) m.material.forEach((mat) => mat.dispose());
+      else m.material.dispose();
+    }
+  });
+}
+
+// ============================================================================
+// Component
+// ============================================================================
+
+export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
+  cardiacCase,
+  simState,
+  compact = false,
+  className = '',
+}) => {
+  const containerRef = useRef<HTMLDivElement | null>(null);
+  const [showMyo, setShowMyo] = useState(true);
+  const [showFlow, setShowFlow] = useState(true);
+
+  const simRef = useRef(simState);
+  const showMyoRef = useRef(showMyo);
+  const showFlowRef = useRef(showFlow);
+
+  simRef.current = simState;
+  showMyoRef.current = showMyo;
+  showFlowRef.current = showFlow;
+
+  const orbitRef = useRef({
+    theta: 0.35,
+    phi: 1.32,
+    radius: 170,
+    target: new THREE.Vector3(12, -22, 12),
+    desiredTheta: 0.35,
+    desiredPhi: 1.32,
+    desiredRadius: 170,
+    desiredTarget: new THREE.Vector3(12, -22, 12),
+    defaultTheta: 0.35,
+    defaultPhi: 1.32,
+    defaultRadius: 170,
+    defaultTarget: new THREE.Vector3(12, -22, 12),
+    minRadius: 52,
+    maxRadius: 340,
+  });
+
+  const handleQuickView = (view: 'ap' | 'lao' | 'spider' | 'reset') => {
+    const o = orbitRef.current;
+    o.desiredTarget.copy(o.defaultTarget);
+    o.desiredRadius = o.defaultRadius;
+    if (view === 'reset') {
+      o.desiredTheta = o.defaultTheta;
+      o.desiredPhi = o.defaultPhi;
+    } else if (view === 'ap') {
+      o.desiredTheta = 0;
+      o.desiredPhi = Math.PI * 0.5;
+    } else if (view === 'lao') {
+      o.desiredTheta = THREE.MathUtils.degToRad(45);
+      o.desiredPhi = Math.PI * 0.5;
+    } else {
+      // Spider (LAO 45° CAUD 30°): looking upward from inferior-left toward LM bifurcation
+      o.desiredTheta = THREE.MathUtils.degToRad(45);
+      o.desiredPhi = Math.PI * 0.5 + THREE.MathUtils.degToRad(32);
+    }
+  };
+
+  useEffect(() => {
+    const container = containerRef.current;
+    if (!container) return;
+
+    const graph = cardiacCase.graph;
+    const width = Math.max(160, container.clientWidth);
+    const height = Math.max(160, container.clientHeight);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090c10);
+
+    const camera = new THREE.PerspectiveCamera(38, width / height, 1, 1400);
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      alpha: false,
+      powerPreference: 'high-performance',
+    });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(width, height);
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    const dom = renderer.domElement;
+    dom.style.display = 'block';
+    dom.style.width = '100%';
+    dom.style.height = '100%';
+    container.innerHTML = '';
+    container.appendChild(dom);
+
+    // Studio clinical lighting
+    scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x161d2a, 0.95));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.35);
+    keyLight.position.set(110, 140, 150);
+    scene.add(keyLight);
+    const rimLight = new THREE.DirectionalLight(0x7ab8e8, 0.72);
+    rimLight.position.set(-130, -50, -90);
+    scene.add(rimLight);
+
+    // Auto-frame camera cleanly around the coronary tree
+    let minX = Infinity;
+    let minY = Infinity;
+    let minZ = Infinity;
+    let maxX = -Infinity;
+    let maxY = -Infinity;
+    let maxZ = -Infinity;
+    for (const id of graph.orderedNodeIds) {
+      const n = graph.nodes[id];
+      if (!n || n.zone === 'aorta_root') continue;
+      const p = n.position;
+      if (p.x < minX) minX = p.x;
+      if (p.y < minY) minY = p.y;
+      if (p.z < minZ) minZ = p.z;
+      if (p.x > maxX) maxX = p.x;
+      if (p.y > maxY) maxY = p.y;
+      if (p.z > maxZ) maxZ = p.z;
+    }
+    const center = Number.isFinite(minX)
+      ? lpsToThree({ x: (minX + maxX) * 0.5, y: (minY + maxY) * 0.5, z: (minZ + maxZ) * 0.5 })
+      : new THREE.Vector3(12, -24, 12);
+    const span = Number.isFinite(minX)
+      ? Math.max(58, maxX - minX, maxY - minY, maxZ - minZ)
+      : 105;
+    const defaultRad = clamp(span * (simRef.current ? 1.85 : 1.65), 110, 260);
+
+    const orb = orbitRef.current;
+    orb.defaultTarget.copy(center);
+    orb.defaultRadius = defaultRad;
+    orb.defaultTheta = graph.targetSystem === 'RCA' ? THREE.MathUtils.degToRad(40) : THREE.MathUtils.degToRad(-18);
+    orb.defaultPhi = 1.34;
+    orb.target.copy(center);
+    orb.radius = defaultRad;
+    orb.theta = orb.defaultTheta;
+    orb.phi = orb.defaultPhi;
+    orb.desiredTarget.copy(center);
+    orb.desiredRadius = defaultRad;
+    orb.desiredTheta = orb.defaultTheta;
+    orb.desiredPhi = orb.defaultPhi;
+
+    // 1. Beating Myocardium + Sinuses of Valsalva Shell
+    const heartShell = buildHeartShellGroup();
+    heartShell.myoMat.uniforms.uTargetRca.value = graph.targetSystem === 'RCA' ? 1 : 0;
+    scene.add(heartShell.group);
+
+    // 2. Seamless 16-Sided Welded Coronary Tree (Two-Pass Depth-Prepass Fresnel Glass!)
+    const treeBuild = buildCoronaryTreeGeometry(graph);
+    const hasSim = Boolean(simRef.current);
+
+    const vesselDepthMat = new THREE.ShaderMaterial({
+      vertexShader: VESSEL_DEPTH_VERT,
+      fragmentShader: VESSEL_DEPTH_FRAG,
+      colorWrite: false,
+      depthWrite: true,
+      depthTest: true,
+      side: THREE.FrontSide,
+      polygonOffset: true,
+      polygonOffsetFactor: 0.25,
+      polygonOffsetUnits: 1.0,
+    });
+    const vesselDepthMesh = new THREE.Mesh(treeBuild.geometry, vesselDepthMat);
+    vesselDepthMesh.renderOrder = 11;
+    vesselDepthMesh.frustumCulled = false;
+    scene.add(vesselDepthMesh);
+
+    const vesselMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uInteriorAlpha: { value: hasSim ? 0.21 : 0.48 },
+        uRimAlpha: { value: hasSim ? 0.82 : 0.94 },
+      },
+      vertexShader: VESSEL_GLASS_VERT,
+      fragmentShader: VESSEL_GLASS_FRAG,
+      transparent: true,
+      depthTest: true,
+      depthFunc: THREE.LessEqualDepth,
+      depthWrite: false,
+      side: THREE.FrontSide,
+    });
+    const vesselMesh = new THREE.Mesh(treeBuild.geometry, vesselMat);
+    vesselMesh.renderOrder = 12;
+    vesselMesh.frustumCulled = false;
+    scene.add(vesselMesh);
+
+    // 3. Plaque / Calcific / Thrombotic Lesion Collar
+    const isCalcific = cardiacCase.initialLesion.morphology === 'calcific_nodule';
+    const lesionMat = new THREE.MeshPhongMaterial({
+      color: isCalcific ? 0xd6cfc0 : 0x991b1b,
+      emissive: isCalcific ? 0x64543c : 0x7f1d1d,
+      emissiveIntensity: 0.38,
+      shininess: isCalcific ? 95 : 28,
+      transparent: true,
+      opacity: 0.9,
+    });
+    const lesionMesh = new THREE.Mesh(new THREE.BufferGeometry(), lesionMat);
+    lesionMesh.renderOrder = 5;
+    scene.add(lesionMesh);
+
+    // 4. Coaxial PCI Devices Group (renderOrder 5..9 — strictly BEFORE vesselDepthMesh 11!)
+    const devicesGroup = new THREE.Group();
+    scene.add(devicesGroup);
+
+    const guideMat = new THREE.MeshPhongMaterial({
+      color: 0x3b82f6,
+      emissive: 0x1d4ed8,
+      emissiveIntensity: 0.28,
+      shininess: 90,
+    });
+    const guideMesh = new THREE.Mesh(new THREE.BufferGeometry(), guideMat);
+    guideMesh.renderOrder = 5;
+    devicesGroup.add(guideMesh);
+
+    const wireMat = new THREE.MeshPhongMaterial({
+      color: 0xfacc15,
+      emissive: 0xca8a04,
+      emissiveIntensity: 0.48,
+      shininess: 145,
+    });
+    const wireMesh = new THREE.Mesh(new THREE.BufferGeometry(), wireMat);
+    wireMesh.renderOrder = 7;
+    devicesGroup.add(wireMesh);
+
+    const wireCapMesh = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), wireMat);
+    wireCapMesh.visible = false;
+    wireCapMesh.renderOrder = 7;
+    devicesGroup.add(wireCapMesh);
+
+    const balloonMat = new THREE.MeshPhongMaterial({
+      color: 0x60a5fa,
+      emissive: 0x1e40af,
+      emissiveIntensity: 0.35,
+      shininess: 120,
+      transparent: true,
+      opacity: 0.62,
+    });
+    const balloonMesh = new THREE.Mesh(new THREE.BufferGeometry(), balloonMat);
+    balloonMesh.visible = false;
+    balloonMesh.renderOrder = 8;
+    devicesGroup.add(balloonMesh);
+
+    const markerMat = new THREE.MeshPhongMaterial({
+      color: 0xf1f5f9,
+      emissive: 0x94a3b8,
+      emissiveIntensity: 0.4,
+      shininess: 160,
+    });
+    const markerGeo = new THREE.SphereGeometry(0.56, 12, 10);
+    const markerProxMesh = new THREE.Mesh(markerGeo, markerMat);
+    const markerDistMesh = new THREE.Mesh(markerGeo, markerMat);
+    markerProxMesh.visible = false;
+    markerDistMesh.visible = false;
+    markerProxMesh.renderOrder = 9;
+    markerDistMesh.renderOrder = 9;
+    devicesGroup.add(markerProxMesh, markerDistMesh);
+
+    const stentMat = new THREE.LineBasicMaterial({
+      color: 0xf1f5f9,
+      transparent: true,
+      opacity: 0.92,
+    });
+    const stentMesh = new THREE.LineSegments(new THREE.BufferGeometry(), stentMat);
+    stentMesh.visible = false;
+    stentMesh.renderOrder = 9;
+    devicesGroup.add(stentMesh);
+
+    // 5. Pulsing Pericardial Extravasation Cloud (Ellis III Perforation)
+    const perfGroup = new THREE.Group();
+    perfGroup.visible = false;
+    const perfGeo = new THREE.SphereGeometry(1, 14, 10);
+    const perfMat = new THREE.MeshPhongMaterial({
+      color: 0xdc2626,
+      emissive: 0x991b1b,
+      emissiveIntensity: 0.65,
+      transparent: true,
+      opacity: 0.56,
+      depthWrite: false,
+    });
+    const perfCore = new THREE.Mesh(perfGeo, perfMat);
+    perfCore.renderOrder = 8;
+    perfGroup.add(perfCore);
+    scene.add(perfGroup);
+
+    // 6. Sleek Fine Micro-Flow Streamlines (toggleable via FLOW pill)
+    const STREAM_COUNT = Math.min(180, Math.max(60, treeBuild.edgeList.length * 2));
+    const streamPos = new Float32Array(STREAM_COUNT * 3);
+    const streamCol = new Float32Array(STREAM_COUNT * 3);
+    const streamState = Array.from({ length: STREAM_COUNT }, (_, idx) => ({
+      edgeIdx: idx % Math.max(1, treeBuild.edgeList.length),
+      t: (idx * 0.37) % 1,
+      speed: 0.65 + (idx % 7) * 0.09,
+    }));
+    const streamGeo = new THREE.BufferGeometry();
+    streamGeo.setAttribute('position', new THREE.BufferAttribute(streamPos, 3));
+    streamGeo.setAttribute('color', new THREE.BufferAttribute(streamCol, 3));
+    const streamMat = new THREE.PointsMaterial({
+      size: 1.35,
+      vertexColors: true,
+      transparent: true,
+      opacity: 0.65,
+      blending: THREE.AdditiveBlending,
+      depthWrite: false,
+    });
+    const flowPoints = new THREE.Points(streamGeo, streamMat);
+    flowPoints.renderOrder = 4;
+    scene.add(flowPoints);
+
+    // Pointer Orbit / Pan / Zoom controls
+    let dragMode: 'none' | 'orbit' | 'pan' = 'none';
+    let lastX = 0;
+    let lastY = 0;
+
+    const onPointerDown = (e: PointerEvent) => {
+      dom.setPointerCapture(e.pointerId);
+      dragMode = e.shiftKey || e.button === 2 ? 'pan' : 'orbit';
+      lastX = e.clientX;
+      lastY = e.clientY;
+    };
+    const onPointerMove = (e: PointerEvent) => {
+      if (dragMode === 'none') return;
+      const dx = e.clientX - lastX;
+      const dy = e.clientY - lastY;
+      lastX = e.clientX;
+      lastY = e.clientY;
+      const o = orbitRef.current;
+      if (dragMode === 'orbit') {
+        o.desiredTheta -= dx * 0.0085;
+        o.desiredPhi = clamp(o.desiredPhi - dy * 0.0085, 0.18, Math.PI - 0.18);
+      } else {
+        const panScale = o.radius * 0.0014;
+        const right = new THREE.Vector3();
+        const up = new THREE.Vector3();
+        camera.matrixWorld.extractBasis(right, up, new THREE.Vector3());
+        o.desiredTarget.addScaledVector(right, -dx * panScale);
+        o.desiredTarget.addScaledVector(up, dy * panScale);
+      }
+    };
+    const onPointerUp = (e: PointerEvent) => {
+      dragMode = 'none';
+      try {
+        dom.releasePointerCapture(e.pointerId);
+      } catch {
+        // Ignore
+      }
+    };
+    const onWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      const o = orbitRef.current;
+      o.desiredRadius = clamp(o.desiredRadius * (e.deltaY > 0 ? 1.1 : 0.91), o.minRadius, o.maxRadius);
+    };
+    const onContextMenu = (e: MouseEvent) => e.preventDefault();
+
+    dom.addEventListener('pointerdown', onPointerDown);
+    dom.addEventListener('pointermove', onPointerMove);
+    dom.addEventListener('pointerup', onPointerUp);
+    dom.addEventListener('wheel', onWheel, { passive: false });
+    dom.addEventListener('contextmenu', onContextMenu);
+
+    const ro = new ResizeObserver(() => {
+      const w = Math.max(140, container.clientWidth);
+      const h = Math.max(140, container.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+    ro.observe(container);
+
+    // Preallocated color scratch & rest-beat scratch for Case Prep preview
+    const nodeCount = graph.orderedNodeIds.length;
+    const nodeColorBuf = new Float32Array(Math.max(1, nodeCount) * 3);
+    const previewPosBuf = new Float32Array(treeBuild.restLps.length);
+    const previewRadBuf = new Float32Array(treeBuild.restRadii.length);
+    const tmpCol = new THREE.Color();
+    const colPerfused = new THREE.Color(0xf43f5e);
+    const colIschemic = new THREE.Color(0x4e8bc4);
+    const colContrast = new THREE.Color(0xd2e7fb);
+    const colStrain = new THREE.Color(0xd99b26);
+    const colSpasm = new THREE.Color(0xd99b26);
+
+    const swapGeo = (mesh: THREE.Mesh | THREE.LineSegments, next: THREE.BufferGeometry | null) => {
+      if (mesh.geometry) mesh.geometry.dispose();
+      if (next) {
+        mesh.geometry = next;
+        mesh.visible = true;
+      } else {
+        mesh.geometry = new THREE.BufferGeometry();
+        mesh.visible = false;
+      }
+    };
+
+    // Build initial preview radii showing baseline stenosis in Case Prep
+    const coveredSet = new Set(cardiacCase.initialLesion.coveredNodeIds);
+    for (let i = 0; i < nodeCount; i++) {
+      const id = graph.orderedNodeIds[i];
+      const baseR = treeBuild.restRadii[i];
+      if (coveredSet.has(id)) {
+        const keep = Math.max(0.18, 1 - (cardiacCase.initialLesion.percentDiameterStenosis / 100) * 0.82);
+        previewRadBuf[i] = baseR * keep;
+      } else {
+        previewRadBuf[i] = baseR;
+      }
+    }
+
+    let lastTime = performance.now();
+    let rafId = 0;
+    let lastColorMs = 0;
+    let lastLesionMs = 0;
+    let lastDeviceMs = 0;
+
+    const animate = (nowMs: number) => {
+      rafId = window.requestAnimationFrame(animate);
+      const dt = Math.min(0.05, (nowMs - lastTime) * 0.001);
+      lastTime = nowMs;
+
+      const o = orbitRef.current;
+      const damp = 1 - Math.exp(-12 * dt);
+      o.theta += (o.desiredTheta - o.theta) * damp;
+      o.phi += (o.desiredPhi - o.phi) * damp;
+      o.radius += (o.desiredRadius - o.radius) * damp;
+      o.target.lerp(o.desiredTarget, damp);
+
+      camera.position.set(
+        o.target.x + o.radius * Math.sin(o.phi) * Math.sin(o.theta),
+        o.target.y + o.radius * Math.cos(o.phi),
+        o.target.z + o.radius * Math.sin(o.phi) * Math.cos(o.theta)
+      );
+      camera.lookAt(o.target);
+
+      const sim = simRef.current;
+
+      // Update Fresnel alpha uniforms for Cath Lab vs Case Prep
+      const tInt = sim ? 0.21 : 0.48;
+      const tRim = sim ? 0.82 : 0.94;
+      if (Math.abs(vesselMat.uniforms.uInteriorAlpha.value - tInt) > 0.005) {
+        vesselMat.uniforms.uInteriorAlpha.value = tInt;
+        vesselMat.uniforms.uRimAlpha.value = tRim;
+      }
+
+      // 1. Live 4D Beating Kinematics (or gentle autonomous 72 BPM preview beat in Case Prep)
+      const cardiacPhase = sim ? sim.kinematics.cardiacPhase : ((nowMs * 0.0012) % 1);
+      const respPhase = sim ? sim.kinematics.respPhase : ((nowMs * 0.00025) % 1);
+      const breathHold = sim ? sim.kinematics.breathHoldActive : false;
+      const sCont = cardiacContractionEnvelope(cardiacPhase);
+      const sResp = breathHold ? 0 : respEnvelope(respPhase);
+      const respDz = -6.5 * sResp;
+
+      // Animate Myocardium Shell contraction & ischemia tint
+      heartShell.group.visible = showMyoRef.current;
+      if (showMyoRef.current) {
+        const ischemiaAmt = sim
+          ? sim.hemo.timiGrade < 3
+            ? clamp(sim.lesion.percentDiameterStenosis / 100, 0.25, 0.95)
+            : clamp(sim.hemo.stElevationMm / 4, 0, 0.45)
+          : cardiacCase.clinicalSyndrome === 'STEMI'
+          ? 0.82
+          : 0.28;
+        heartShell.myoMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
+        const lvScale = 1 - 0.075 * sCont * (1 - ischemiaAmt * 0.45);
+        heartShell.myoMesh.scale.set(lvScale, 1 - 0.045 * sCont, lvScale);
+        heartShell.myoMesh.position.set(16 - 2.2 * sCont, -34 + respDz + 2.0 * sCont, 16 - 1.5 * sCont);
+        heartShell.myoMesh.rotation.y = -0.22 + 0.14 * sCont;
+      }
+
+      let activePos: Float32Array;
+      let activeRad: Float32Array;
+      let activeContacts: WallBulgeContact[] | null = null;
+
+      if (sim && sim.kinematics.livePositions.length === nodeCount * 3) {
+        activePos = sim.kinematics.livePositions;
+        activeRad = sim.kinematics.liveRadii.length === nodeCount ? sim.kinematics.liveRadii : treeBuild.restRadii;
+        activeContacts = sim.kinematics.wallContacts;
+      } else {
+        // Gentle autonomous 4D beat for Case Prep preview
+        const rest = treeBuild.restLps;
+        for (let i = 0; i < nodeCount; i++) {
+          const n = graph.nodes[graph.orderedNodeIds[i]];
+          const af = n ? n.apexFrac : 0.4;
+          const k = i * 3;
+          previewPosBuf[k] = rest[k] - sCont * (2.5 + 3.2 * af);
+          previewPosBuf[k + 1] = rest[k + 1] + sCont * (1.8 * af);
+          previewPosBuf[k + 2] = rest[k + 2] + respDz + sCont * (2.8 * (1 - af * 0.5));
+        }
+        activePos = previewPosBuf;
+        activeRad = previewRadBuf;
+      }
+
+      applyCoronaryDeformation(treeBuild, activePos, activeRad, activeContacts);
+
+      // 2. Smooth Per-Ring Color Update (~20 Hz)
+      if (nowMs - lastColorMs > 50) {
+        lastColorMs = nowMs;
+        const colAttr = treeBuild.geometry.getAttribute('aColor') as THREE.BufferAttribute;
+        const colArr = colAttr.array as Float32Array;
+        const spasmSet = new Set(sim?.complications.vasospasm.active ? sim.complications.vasospasm.affectedNodeIds : []);
+        const strainArr = sim?.kinematics.wallStrain;
+
+        for (let i = 0; i < nodeCount; i++) {
+          const id = graph.orderedNodeIds[i];
+          if (sim) {
+            const flow = sim.contrast.nodeFlowFactor[id] ?? 1;
+            const conc = sim.contrast.nodeConcentration[id] ?? 0;
+            tmpCol.copy(colIschemic).lerp(colPerfused, clamp(flow, 0, 1));
+            if (conc > 0.05) tmpCol.lerp(colContrast, clamp(conc * 0.8, 0, 0.8));
+            if (strainArr && strainArr[i] > 0.16) {
+              tmpCol.lerp(colStrain, clamp((strainArr[i] - 0.16) * 0.9, 0, 0.6));
+            }
+            if (spasmSet.has(id)) {
+              tmpCol.lerp(colSpasm, 0.55);
+            }
+          } else {
+            const node = graph.nodes[id];
+            const isOccluded = Boolean(
+              cardiacCase.initialLesion.percentDiameterStenosis >= 85 &&
+                node &&
+                node.isTargetTerritory &&
+                node.arcLengthFromRoot >= cardiacCase.initialLesion.centerArcMm
+            );
+            tmpCol.copy(isOccluded ? colIschemic : colPerfused);
+          }
+          nodeColorBuf[i * 3] = tmpCol.r;
+          nodeColorBuf[i * 3 + 1] = tmpCol.g;
+          nodeColorBuf[i * 3 + 2] = tmpCol.b;
+        }
+
+        const c1Arr = treeBuild.ringCtrl1;
+        const c2Arr = treeBuild.ringCtrl2;
+        const tArr = treeBuild.ringT;
+        const rBaseArr = treeBuild.ringBaseVert;
+        for (let r = 0; r < treeBuild.totalRings; r++) {
+          const a3 = c1Arr[r] * 3;
+          const b3 = c2Arr[r] * 3;
+          const t = tArr[r];
+          const omt = 1 - t;
+          const cr = nodeColorBuf[a3] * omt + nodeColorBuf[b3] * t;
+          const cg = nodeColorBuf[a3 + 1] * omt + nodeColorBuf[b3 + 1] * t;
+          const cb = nodeColorBuf[a3 + 2] * omt + nodeColorBuf[b3 + 2] * t;
+          let v3 = rBaseArr[r] * 3;
+          for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
+            colArr[v3] = cr;
+            colArr[v3 + 1] = cg;
+            colArr[v3 + 2] = cb;
+            v3 += 3;
+          }
+        }
+        const capVertCount = CAP_LAT_RINGS * TREE_RADIAL_SEGS + 1;
+        for (let ci = 0; ci < treeBuild.chains.length; ci++) {
+          const ch = treeBuild.chains[ci];
+          if (ch.tipCapBaseVert >= 0) {
+            const src3 = rBaseArr[ch.ringStart + ch.ringCount - 1] * 3;
+            let v3 = ch.tipCapBaseVert * 3;
+            for (let q = 0; q < capVertCount; q++) {
+              colArr[v3] = colArr[src3];
+              colArr[v3 + 1] = colArr[src3 + 1];
+              colArr[v3 + 2] = colArr[src3 + 2];
+              v3 += 3;
+            }
+          }
+        }
+        colAttr.needsUpdate = true;
+      }
+
+      // 3. Plaque / Lesion Collar (~20 Hz tracking beating lesion nodes)
+      if (nowMs - lastLesionMs > 48) {
+        lastLesionMs = nowMs;
+        const les = sim ? sim.lesion : cardiacCase.initialLesion;
+        if (les.percentDiameterStenosis > 18 && les.coveredNodeIds.length >= 2) {
+          const pts: Vec3[] = [];
+          for (const id of les.coveredNodeIds) {
+            const idx = treeBuild.nodeIndex.get(id);
+            if (idx !== undefined) {
+              pts.push({
+                x: activePos[idx * 3],
+                y: activePos[idx * 3 + 1],
+                z: activePos[idx * 3 + 2],
+              });
+            }
+          }
+          const severity = clamp(les.percentDiameterStenosis / 100, 0.2, 1);
+          const collarR = Math.max(0.9, les.referenceDiameterMm * 0.52 * (0.65 + 0.35 * severity));
+          lesionMat.opacity = clamp(0.32 + 0.58 * severity, 0.25, 0.92);
+          swapGeo(lesionMesh, buildRoundedLesionTubeGeometry(pts, collarR, 16));
+        } else {
+          swapGeo(lesionMesh, null);
+        }
+      }
+
+      // 4. Coaxial PCI Devices (updated smoothly every ~30 ms to track 4D heartbeat!)
+      if (sim) {
+        devicesGroup.visible = true;
+        if (nowMs - lastDeviceMs > 30) {
+          lastDeviceMs = nowMs;
+          const { devices, indeflator, deployedStent } = sim.coaxial;
+
+          // 6F Guide Catheter
+          const guide = devices.guide;
+          if (guide && guide.inserted && guide.curvePoints.length >= 2) {
+            swapGeo(
+              guideMesh,
+              buildSmoothTube(
+                guide.curvePoints.map((c) => c.position),
+                Math.max(0.95, guide.outerDiameterMm * 0.48),
+                12
+              )
+            );
+          } else {
+            swapGeo(guideMesh, null);
+          }
+
+          // Single seamless welded 12-sided 0.014" wire + tapered J-tip + ball cap
+          const wire = devices.wire;
+          if (wire && wire.inserted && wire.curvePoints.length >= 2) {
+            const built = buildUnifiedWireWithJTip(
+              wire.curvePoints.map((c) => c.position),
+              wire.jTipPoints,
+              0.34,
+              0.22,
+              12
+            );
+            swapGeo(wireMesh, built.geometry);
+            if (built.distalEnd) {
+              lpsToThree(built.distalEnd, wireCapMesh.position);
+              wireCapMesh.visible = true;
+            } else {
+              wireCapMesh.visible = false;
+            }
+          } else {
+            swapGeo(wireMesh, null);
+            wireCapMesh.visible = false;
+          }
+
+          // Active Balloon / Stent Delivery Markers & Inflating Dog-Boning Balloon
+          const activeBalloonId =
+            indeflator.connectedDevice ??
+            (devices.nc_balloon.inserted
+              ? 'nc_balloon'
+              : devices.stent.inserted
+              ? 'stent'
+              : devices.balloon.inserted
+              ? 'balloon'
+              : null);
+          const bDev = activeBalloonId ? devices[activeBalloonId] : null;
+          if (bDev && bDev.inserted && bDev.curvePoints.length >= 2) {
+            const pPos = bDev.markerProxPos ?? bDev.curvePoints[Math.max(0, bDev.curvePoints.length - 7)].position;
+            const dPos = bDev.markerDistPos ?? bDev.curvePoints[bDev.curvePoints.length - 1].position;
+            lpsToThree(pPos, markerProxMesh.position);
+            lpsToThree(dPos, markerDistMesh.position);
+            markerProxMesh.visible = true;
+            markerDistMesh.visible = true;
+
+            if (indeflator.pressureAtm > 0.5 && indeflator.connectedDevice === activeBalloonId) {
+              swapGeo(
+                balloonMesh,
+                buildBalloonGeometry(
+                  pPos,
+                  dPos,
+                  Math.max(0.85, indeflator.inflatedDiameterMm * 0.5),
+                  indeflator.dogBoning
+                )
+              );
+            } else {
+              swapGeo(balloonMesh, null);
+            }
+          } else {
+            markerProxMesh.visible = false;
+            markerDistMesh.visible = false;
+            swapGeo(balloonMesh, null);
+          }
+
+          // Deployed DES Stent Metallic Diamond-Cell Lattice
+          if (deployedStent && deployedStent.present && deployedStent.curvePoints.length >= 2) {
+            swapGeo(
+              stentMesh,
+              buildDesStentMeshGeometry(
+                deployedStent.curvePoints,
+                deployedStent.currentDiameterMm,
+                deployedStent.expansionPct,
+                deployedStent.calciumFractured
+              )
+            );
+          } else {
+            swapGeo(stentMesh, null);
+          }
+        }
+
+        // Pulsatile Ellis III Perforation Cloud
+        const perf = sim.complications.perforation;
+        if (perf.active && perf.position && (perf.plumeIntensity > 0.03 || perf.extravasationMl > 0.2)) {
+          lpsToThree(perf.position, perfGroup.position);
+          const beat = perf.sealed ? 0 : sCont;
+          const rMm = clamp(2.0 + perf.extravasationMl * 1.1, 2.0, 11.0) * (1 + 0.18 * beat);
+          perfGroup.scale.setScalar(rMm);
+          perfMat.opacity = perf.sealed ? 0.24 : 0.52 + 0.22 * beat;
+          perfGroup.visible = true;
+        } else {
+          perfGroup.visible = false;
+        }
+      } else {
+        devicesGroup.visible = false;
+        perfGroup.visible = false;
+      }
+
+      // 5. Sleek Micro-Flow Streamlines (gated by FLOW toggle pill)
+      const flowOn = showFlowRef.current;
+      flowPoints.visible = flowOn;
+      if (flowOn && treeBuild.edgeList.length > 0) {
+        const pPos = streamGeo.getAttribute('position') as THREE.BufferAttribute;
+        const pCol = streamGeo.getAttribute('color') as THREE.BufferAttribute;
+        const flowPulse = sim ? clamp(sim.kinematics.coronaryFlowFactor, 0.35, 2.1) : 1.0;
+        for (let i = 0; i < streamState.length; i++) {
+          const st = streamState[i];
+          const edge = treeBuild.edgeList[st.edgeIdx];
+          const flow = sim ? sim.contrast.nodeFlowFactor[edge.childId] ?? 1 : 1;
+          const conc = sim ? sim.contrast.nodeConcentration[edge.childId] ?? 0 : 0;
+
+          st.t += dt * st.speed * flowPulse * (0.06 + flow * 1.35);
+          if (st.t >= 1) {
+            st.t -= 1;
+            st.edgeIdx = (st.edgeIdx + 13) % treeBuild.edgeList.length;
+          }
+          const cur = treeBuild.edgeList[st.edgeIdx];
+          pPos.setXYZ(
+            i,
+            cur.a.x + (cur.b.x - cur.a.x) * st.t,
+            cur.a.y + (cur.b.y - cur.a.y) * st.t,
+            cur.a.z + (cur.b.z - cur.a.z) * st.t
+          );
+          if (conc > 0.14) pCol.setXYZ(i, 0.72, 0.90, 1.0);
+          else if (flow < 0.25) pCol.setXYZ(i, 0.24, 0.42, 0.64);
+          else pCol.setXYZ(i, 0.95, 0.40, 0.48);
+        }
+        pPos.needsUpdate = true;
+        pCol.needsUpdate = true;
+      }
+
+      renderer.render(scene, camera);
+    };
+
+    rafId = window.requestAnimationFrame(animate);
+
+    return () => {
+      window.cancelAnimationFrame(rafId);
+      ro.disconnect();
+      dom.removeEventListener('pointerdown', onPointerDown);
+      dom.removeEventListener('pointermove', onPointerMove);
+      dom.removeEventListener('pointerup', onPointerUp);
+      dom.removeEventListener('wheel', onWheel);
+      dom.removeEventListener('contextmenu', onContextMenu);
+      markerGeo.dispose();
+      markerMat.dispose();
+      disposeObject3D(scene);
+      renderer.dispose();
+      if (dom.parentElement === container) container.removeChild(dom);
+    };
+  }, [cardiacCase.id, cardiacCase.graph]);
+
+  return (
+    <div
+      ref={containerRef}
+      className={`relative w-full h-full min-h-[180px] bg-[#090c10] overflow-hidden rounded-md border border-[#252f3f] select-none ${className}`}
+    >
+      {/* Top-Left 3D Heart Badge + Clickable MYO & FLOW Pills */}
+      <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1 z-10 max-w-[calc(100%-178px)]">
+        <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border bg-[#11161f]/90 border-[#263142] text-[#d8e0ea] font-mono text-[9.5px] font-semibold tracking-wider whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-[#2d936c]" />
+          {compact ? '3D' : '4D HEART'}
+        </span>
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => setShowMyo((v) => !v)}
+          title={showMyo ? 'Hide myocardium shell' : 'Show myocardium shell'}
+          className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] whitespace-nowrap transition-colors ${
+            showMyo
+              ? 'bg-[#11161f]/90 border-[#468ad4]/80 text-[#d8e0ea] hover:bg-[#1b2230]'
+              : 'bg-[#090c10]/85 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
+          }`}
+        >
+          <span className={`w-1.5 h-1.5 rounded-full ${showMyo ? 'bg-[#cf4a4a]' : 'bg-[#475569]'}`} />
+          MYO
+        </button>
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => setShowFlow((v) => !v)}
+          title={showFlow ? 'Hide coronary flow streamlines' : 'Show coronary flow streamlines'}
+          className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] whitespace-nowrap transition-colors ${
+            showFlow
+              ? 'bg-[#11161f]/90 border-[#468ad4]/80 text-[#d8e0ea] hover:bg-[#1b2230]'
+              : 'bg-[#090c10]/85 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
+          }`}
+        >
+          <span className={`w-1.5 h-1.5 rounded-full ${showFlow ? 'bg-[#5299d3]' : 'bg-[#475569]'}`} />
+          FLOW
+        </button>
+      </div>
+
+      {/* Top-Right Cardiology Camera Views: AP | LAO | Spider | Reset */}
+      <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
+        <div className="flex items-center rounded border border-[#263142] bg-[#11161f]/90 overflow-hidden font-mono text-[9.5px]">
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => handleQuickView('ap')}
+            title="Anterior-Posterior (AP)"
+            className="px-1.5 py-0.5 text-[#94a3b8] hover:text-[#e2e8f0] hover:bg-[#1b2230] border-r border-[#263142]"
+          >
+            AP
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => handleQuickView('lao')}
+            title="LAO 45° View"
+            className="px-1.5 py-0.5 text-[#94a3b8] hover:text-[#e2e8f0] hover:bg-[#1b2230] border-r border-[#263142]"
+          >
+            LAO
+          </button>
+          <button
+            type="button"
+            onPointerDown={(e) => e.stopPropagation()}
+            onClick={() => handleQuickView('spider')}
+            title="Spider (LAO 45° CAUD 30°)"
+            className="px-1.5 py-0.5 text-[#94a3b8] hover:text-[#e2e8f0] hover:bg-[#1b2230]"
+          >
+            Spider
+          </button>
+        </div>
+        <button
+          type="button"
+          onPointerDown={(e) => e.stopPropagation()}
+          onClick={() => handleQuickView('reset')}
+          title="Reset 3D Camera"
+          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border bg-[#11161f]/90 hover:bg-[#1b2230] border-[#263142] text-[#94a3b8] hover:text-[#e2e8f0] font-mono text-[9.5px]"
+        >
+          <RotateCcw className="w-2.5 h-2.5" />
+          {!compact && 'Reset'}
+        </button>
+      </div>
+
+      {/* Bottom Compact Legend */}
+      <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 font-mono text-[9px] text-[#94a3b8]">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-[#090c10]/85 border border-[#263142] rounded px-2 py-0.5">
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#f43f5e]" />
+            Perfused
+          </span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#4e8bc4]" />
+            Ischemic
+          </span>
+          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#d99b26]" />
+            Wall Bulge
+          </span>
+        </div>
+        {!compact && (
+          <div className="hidden xl:block bg-[#090c10]/85 border border-[#263142] rounded px-1.5 py-0.5 whitespace-nowrap">
+            {cardiacCase.graph.targetSystem} · Drag Orbit · Wheel Zoom
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};

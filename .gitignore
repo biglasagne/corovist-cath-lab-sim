@@ -1,0 +1,10 @@
+node_modules/
+dist/
+*.tsbuildinfo
+*.mp4
+*.webm
+*.log
+.DS_Store
+Thumbs.db
+.env
+.env.*
