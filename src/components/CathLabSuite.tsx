@@ -1372,6 +1372,8 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
                   compact
                   calloutPins={cardiacCase.calloutPins}
                   lesionAnnotation={cardiacCase.lesionAnnotation}
+                  anatomyMeshUrl={cardiacCase.ctAnatomyMeshUrl}
+                  inlineAnatomyMeshes={cardiacCase.inlineAnatomyMeshes}
                   showScctLabels={!isExam && showScctLabels}
                   showCalloutPins={!isExam && showCalloutPins}
                   examMode={isExam}

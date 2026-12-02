@@ -1179,6 +1179,7 @@ export function getCardiacCases(): CardiacCase[] {
       patientProfile: makePatientProfile('ICX-001', 'right', 92, 118, 72, 68, 'Primary PCI: gentle predil + direct/low-baro DES; keep contrast <204 mL.'),
       lesionAnnotation: ann1,
       calloutPins: pins1,
+      ctAnatomyMeshUrl: './ct-volumes/cta_cardio_meshes.json.gz',
     },
     {
       id: 'cta-cardio-real-lad',
@@ -1230,6 +1231,8 @@ export function getCardiacCases(): CardiacCase[] {
       ctMprUrl: './ct-volumes/cta_cardio_real.nii.gz',
       ctMprLabel: 'Real Full-Thorax Cardiac CTA (3D Slicer · BSD)',
       hasRealCtMpr: true,
+      ctSegMaskUrl: './ct-volumes/cta_cardio_real.seg.gz',
+      ctAnatomyMeshUrl: './ct-volumes/cta_cardio_meshes.json.gz',
     },
     {
       id: 'calcific_lad_mid',
@@ -1530,6 +1533,8 @@ export function getCardiacCases(): CardiacCase[] {
       ctMprUrl: './ct-volumes/vmr_0076_cabg_cta.nii.gz',
       ctMprLabel: 'Real 72F Post-CABG Sub-mm Cardiac CTA (VMR 0076)',
       hasRealCtMpr: true,
+      ctSegMaskUrl: './ct-volumes/vmr_0076_cabg_cta.seg.gz',
+      ctAnatomyMeshUrl: './ct-volumes/vmr_0076_meshes.json.gz',
     },
     {
       id: 'kawasaki-giant-aneurysm',
@@ -1597,8 +1602,17 @@ export function getCardiacCases(): CardiacCase[] {
       ctMprUrl: './ct-volumes/vmr_0066_coro_cta.nii.gz',
       ctMprLabel: 'Real 63F Full-Aorta Sub-mm Coronary CTA (VMR 0066)',
       hasRealCtMpr: true,
+      ctSegMaskUrl: './ct-volumes/vmr_0066_coro_cta.seg.gz',
+      ctAnatomyMeshUrl: './ct-volumes/vmr_0066_meshes.json.gz',
     },
   ];
+
+  // Guarantee every single built-in real human case carries a genuine CT-extracted 3D cardiac/great-vessel mesh
+  for (let i = 0; i < cachedCases.length; i++) {
+    if (!cachedCases[i].ctAnatomyMeshUrl) {
+      cachedCases[i].ctAnatomyMeshUrl = './ct-volumes/cta_cardio_meshes.json.gz';
+    }
+  }
 
   return cachedCases;
 }

@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   CheckCircle2,
+  Cloud,
+  Cpu,
   Crosshair,
   Download,
   FileUp,
@@ -16,10 +18,13 @@ import {
   X,
 } from 'lucide-react';
 import type {
+  AnatomyMeshPartKey,
   CardiacCase,
   CoronaryLesionState,
   MedinaClass,
+  RealAnatomyMeshes,
   ScctSegmentNumber,
+  SegLabelId,
   Vec3,
 } from '../types/coronary';
 import { ANATOMY_TEMPLATES, CARDIAC_WORKING_VIEWS } from '../data/cardiacCases';
@@ -30,7 +35,6 @@ import {
   buildCoronaryGraphFromMprWaypoints,
   buildUpcomingCardiacCase,
   exportCasePackageJson,
-  extractMprSlice,
   importCasePackageJson,
   parseDicomSeriesFiles,
   parseLegacyVtk,
@@ -42,7 +46,17 @@ import {
   type ParsedCenterlineData,
   type UpcomingCaseDraft,
 } from '../engine/realCaseImporters';
+import {
+  runCloudAutoSegmentation,
+  runLocalBrowserAutoSegmentation,
+  type CloudAutoSegResult,
+} from '../engine/realAnatomyAssets';
 import { BeatingHeart3D } from './BeatingHeart3D';
+import {
+  createDefaultVisibleSegLabels,
+  RealCtMprViewer,
+  type CtWindowPreset,
+} from './RealCtMprViewer';
 
 export interface UpcomingCaseModalProps {
   open: boolean;
@@ -243,124 +257,6 @@ function autoSeedHighHuWaypoints(
   }));
 }
 
-const MprMiniCanvas: React.FC<{
-  volume: CardiacCtaVolume;
-  axis: 'axial' | 'coronal' | 'sagittal';
-  index: number;
-  maxIndex: number;
-  windowWidth: number;
-  windowCenter: number;
-  waypoints: Vec3[];
-  onChangeIndex: (next: number) => void;
-  onAddWaypoint: (pt: Vec3) => void;
-}> = ({
-  volume,
-  axis,
-  index,
-  maxIndex,
-  windowWidth,
-  windowCenter,
-  waypoints,
-  onChangeIndex,
-  onAddWaypoint,
-}) => {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const slice = useMemo(
-    () => extractMprSlice(volume, axis, index, windowWidth, windowCenter),
-    [volume, axis, index, windowWidth, windowCenter]
-  );
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    canvas.width = slice.width;
-    canvas.height = slice.height;
-    const ctx = canvas.getContext('2d');
-    if (!ctx) return;
-    const pixels = new Uint8ClampedArray(slice.rgba);
-    ctx.putImageData(new ImageData(pixels, slice.width, slice.height), 0, 0);
-
-    // Draw placed waypoints projected onto this plane
-    const [nx, ny, nz] = volume.dims;
-    const [sx, sy, sz] = volume.spacingMm;
-    const [ox, oy, oz] = volume.originMm;
-    ctx.strokeStyle = '#38bdf8';
-    ctx.fillStyle = '#facc15';
-    ctx.lineWidth = 1.4;
-    if (waypoints.length >= 2) {
-      ctx.beginPath();
-      waypoints.forEach((wp, i) => {
-        const ix = (wp.x - ox) / sx;
-        const iy = (wp.y - oy) / sy;
-        const iz = (wp.z - oz) / sz;
-        const px = axis === 'sagittal' ? iy : ix;
-        const py = axis === 'axial' ? iy : nz - 1 - iz;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      });
-      ctx.stroke();
-    }
-    waypoints.forEach((wp) => {
-      const ix = (wp.x - ox) / sx;
-      const iy = (wp.y - oy) / sy;
-      const iz = (wp.z - oz) / sz;
-      const px = axis === 'sagittal' ? iy : ix;
-      const py = axis === 'axial' ? iy : nz - 1 - iz;
-      ctx.beginPath();
-      ctx.arc(px, py, 2.2, 0, Math.PI * 2);
-      ctx.fill();
-    });
-    void nx;
-    void ny;
-  }, [slice, volume, axis, waypoints]);
-
-  const handleClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
-    const rect = e.currentTarget.getBoundingClientRect();
-    const u = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
-    const v = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
-    const [nx, ny, nz] = volume.dims;
-    const [sx, sy, sz] = volume.spacingMm;
-    const [ox, oy, oz] = volume.originMm;
-
-    let pt: Vec3;
-    if (axis === 'axial') {
-      pt = { x: ox + u * (nx - 1) * sx, y: oy + v * (ny - 1) * sy, z: oz + index * sz };
-    } else if (axis === 'coronal') {
-      pt = { x: ox + u * (nx - 1) * sx, y: oy + index * sy, z: oz + (1 - v) * (nz - 1) * sz };
-    } else {
-      pt = { x: ox + index * sx, y: oy + u * (ny - 1) * sy, z: oz + (1 - v) * (nz - 1) * sz };
-    }
-    onAddWaypoint(pt);
-  };
-
-  return (
-    <div className="rounded bg-[#0a0f16] border border-[#243041] p-1.5 flex flex-col gap-1">
-      <div className="flex items-center justify-between text-[9.5px] font-mono text-slate-400">
-        <span className="uppercase font-semibold text-slate-200">{axis}</span>
-        <span>
-          {index + 1}/{maxIndex + 1}
-        </span>
-      </div>
-      <canvas
-        ref={canvasRef}
-        onClick={handleClick}
-        title={`Click on ${axis} slice to drop a 3D coronary centerline waypoint`}
-        className="w-full h-[116px] rounded bg-black object-contain cursor-crosshair border border-[#1f2a3a]"
-      />
-      <input
-        type="range"
-        min={0}
-        max={maxIndex}
-        step={1}
-        value={index}
-        onChange={(e) => onChangeIndex(Number(e.target.value))}
-        aria-label={`${axis} slice`}
-        className="w-full h-1 accent-[#3882d6] cursor-pointer"
-      />
-    </div>
-  );
-};
-
 export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
   open,
   initialTab,
@@ -386,12 +282,46 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
   const [meshOrient, setMeshOrient] = useState<'auto' | 'lps' | 'ras'>('auto');
   const [importedPackageCase, setImportedPackageCase] = useState<CardiacCase | null>(null);
 
-  // Mode A2 (Cardiac CTA Volume + 3-Plane MPR)
+  // Mode A2 (Cardiac CTA Volume + Dual Cloud/Local Auto-Segmentation + 3-Plane MPR)
   const [ctaVolume, setCtaVolume] = useState<CardiacCtaVolume | null>(null);
-  const [ctaSlices, setCtaSlices] = useState<[number, number, number]>([32, 32, 24]);
-  const [ctaWindow, setCtaWindow] = useState<'cta' | 'calcium'>('cta');
+  const [ctaSourceFile, setCtaSourceFile] = useState<File | null>(null);
+  const [ctaRawBytes, setCtaRawBytes] = useState<Uint8Array | null>(null);
+  const [ctaWindowPreset, setCtaWindowPreset] = useState<CtWindowPreset>('cta');
   const [ctaWaypoints, setCtaWaypoints] = useState<Vec3[]>([]);
   const [ctaTargetSys, setCtaTargetSys] = useState<'LCA' | 'RCA'>('LCA');
+  const [ctaSegMask, setCtaSegMask] = useState<Uint8Array | null>(null);
+  const [ctaAnatomyMeshes, setCtaAnatomyMeshes] = useState<RealAnatomyMeshes | null>(null);
+  const [ctaCloudResult, setCtaCloudResult] = useState<CloudAutoSegResult | null>(null);
+  const [ctaLocalStats, setCtaLocalStats] = useState<{
+    heartVoxels: number;
+    aortaVoxels: number;
+    coronaryVoxels: number;
+    calciumVoxels: number;
+  } | null>(null);
+  const [ctaSegBusy, setCtaSegBusy] = useState<'idle' | 'cloud' | 'local'>('idle');
+  const [ctaSegStage, setCtaSegStage] = useState<string>('');
+  const [ctaSegNotice, setCtaSegNotice] = useState<string | null>(null);
+  const [ctaShowSegOverlay, setCtaShowSegOverlay] = useState(true);
+  const [ctaSegOpacity, setCtaSegOpacity] = useState(0.38);
+  const [ctaVisibleLabels, setCtaVisibleLabels] = useState<Record<SegLabelId, boolean>>(
+    createDefaultVisibleSegLabels
+  );
+  const [ctaSlicePlanesMm, setCtaSlicePlanesMm] = useState<{
+    x: number;
+    y: number;
+    z: number;
+  } | null>(null);
+
+  const ctaVisibleAnatomyParts = useMemo<Partial<Record<AnatomyMeshPartKey, boolean>>>(
+    () => ({
+      heart: ctaVisibleLabels[1],
+      bloodPool: ctaVisibleLabels[2],
+      aorta: ctaVisibleLabels[3],
+      pulmonary: ctaVisibleLabels[4],
+      venaCava: ctaVisibleLabels[5],
+    }),
+    [ctaVisibleLabels]
+  );
 
   // Mode A3 (2D Diagnostic Angiogram Unprojector)
   const [angioDataUrl, setAngioDataUrl] = useState<string | null>(null);
@@ -578,9 +508,35 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         customRepositoryLabel: `Local ${parsedMesh.sourceFormat} (${importFileName || 'Mesh'})`,
       });
     }
+    if (importMode === 'cta' && ctaCloudResult) {
+      const built = buildUpcomingCardiacCase({
+        ...draft,
+        rvdMm: ctaCloudResult.lesion.referenceDiameterMm,
+        lengthMm: ctaCloudResult.lesion.lengthMm,
+        stenosisPct: ctaCloudResult.lesion.initialStenosisPct,
+        calcificationArcDeg: Math.max(
+          draft.calcificationArcDeg,
+          ctaCloudResult.lesion.calcificationArcDeg
+        ),
+        scctSegment: ctaCloudResult.coronaryGraph.targetSystem === 'RCA' ? 2 : 7,
+        customGraph: ctaCloudResult.coronaryGraph,
+        customSourceKind: 'USER_CTA_IMPORT',
+        customRepositoryLabel: `Cloud AI TotalSegmentator (${ctaCloudResult.stats.device})`,
+      });
+      return {
+        ...built,
+        initialLesion: ctaCloudResult.lesion,
+        hasRealCtMpr: true,
+        ctMprLabel: `Cloud AI Segmented Cardiac CT (${ctaCloudResult.stats.device} · ${ctaCloudResult.stats.elapsedSec.toFixed(1)}s)`,
+        inlineAnatomyMeshes: ctaCloudResult.anatomyMeshes,
+        inlineSegMask: ctaCloudResult.segMask,
+        inlineMprNiiGzBytes: ctaCloudResult.mprNiiGzBytes,
+        segStats: ctaCloudResult.stats,
+      };
+    }
     if (importMode === 'cta' && ctaVolume && ctaWaypoints.length >= 3) {
       const res = buildCoronaryGraphFromMprWaypoints(ctaVolume, ctaWaypoints, ctaTargetSys);
-      return buildUpcomingCardiacCase({
+      const built = buildUpcomingCardiacCase({
         ...draft,
         rvdMm: res.estimatedRvdMm,
         calcificationArcDeg: Math.max(draft.calcificationArcDeg, res.estimatedCalciumArcDeg),
@@ -589,6 +545,15 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         customSourceKind: 'USER_CTA_IMPORT',
         customRepositoryLabel: `Local ${ctaVolume.format} CTA (${importFileName || 'Volume'})`,
       });
+      return {
+        ...built,
+        hasRealCtMpr: Boolean(ctaRawBytes),
+        ctMprLabel: `Local Segmented Cardiac CT (${importFileName || 'Volume'})`,
+        ctAnatomyMeshUrl: './ct-volumes/cta_cardio_meshes.json.gz',
+        inlineAnatomyMeshes: ctaAnatomyMeshes ?? undefined,
+        inlineSegMask: ctaSegMask ?? undefined,
+        inlineMprNiiGzBytes: ctaRawBytes ?? undefined,
+      };
     }
     if (importMode === 'angio' && angioTraceResult) {
       return buildUpcomingCardiacCase({
@@ -616,16 +581,103 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
     ctaVolume,
     ctaWaypoints,
     ctaTargetSys,
+    ctaCloudResult,
+    ctaAnatomyMeshes,
+    ctaSegMask,
+    ctaRawBytes,
     angioTraceResult,
     angioTargetSys,
     angioDataUrl,
   ]);
+
+  const applyLocalBrowserAutoSeg = (
+    vol: CardiacCtaVolume,
+    sys: 'LCA' | 'RCA'
+  ) => {
+    setCtaSegBusy('local');
+    setCtaSegNotice(null);
+    setCtaCloudResult(null);
+    setCtaAnatomyMeshes(null);
+    try {
+      const res = runLocalBrowserAutoSegmentation(vol, sys);
+      setCtaSegMask(res.segMask);
+      setCtaLocalStats(res.stats);
+      setCtaShowSegOverlay(true);
+      // Use tubular connected-component tracker on compact slabs, local auto-seg waypoints on full-thorax volumes
+      const nextWaypoints =
+        vol.dims[0] >= 80 && res.waypointsMm.length >= 4
+          ? res.waypointsMm
+          : autoSeedHighHuWaypoints(vol, sys);
+      setCtaWaypoints(nextWaypoints);
+    } finally {
+      setCtaSegBusy('idle');
+    }
+  };
+
+  const handleRunCloudAutoSeg = async () => {
+    const fileBlob =
+      ctaSourceFile ??
+      (ctaRawBytes ? new Blob([new Uint8Array(ctaRawBytes)], { type: 'application/gzip' }) : null);
+    if (!fileBlob) {
+      setCtaSegNotice(
+        'Cloud AI Auto-Segment requires a NIfTI (.nii/.nii.gz) or NRRD (.nrrd) file. Use Local Offline Auto-Segment for multi-file DICOM.'
+      );
+      return;
+    }
+
+    setCtaSegBusy('cloud');
+    setCtaSegNotice(null);
+    const stages = [
+      '1/4 Uploading de-identified CT to loztop Cloud Run (NVIDIA L4)…',
+      '2/4 Running TotalSegmentator (Heart, Chambers, Aorta, PA, SVC)…',
+      '3/4 Extracting Coronary Arteries & Calcified Plaque (>450 HU)…',
+      '4/4 Generating Patient-Specific 3D Meshes & Centerline Graph…',
+    ];
+    let stageIdx = 0;
+    setCtaSegStage(stages[0]);
+    const ticker = window.setInterval(() => {
+      stageIdx = Math.min(stages.length - 1, stageIdx + 1);
+      setCtaSegStage(stages[stageIdx]);
+    }, 3500);
+
+    try {
+      const result = await runCloudAutoSegmentation(
+        fileBlob,
+        importFileName || 'cardiac_cta.nii.gz'
+      );
+      const parsedVol = await parseNiftiBuffer(
+        new Uint8Array(result.mprNiiGzBytes).buffer,
+        importFileName || 'cloud_segmented_ct.nii.gz'
+      );
+      setCtaVolume(parsedVol);
+      setCtaRawBytes(result.mprNiiGzBytes);
+      setCtaSegMask(result.segMask);
+      setCtaAnatomyMeshes(result.anatomyMeshes);
+      setCtaCloudResult(result);
+      setCtaShowSegOverlay(true);
+      setCtaWaypoints([]);
+      setDraft((prev) => ({
+        ...prev,
+        caseCode: prev.caseCode.startsWith('CTA-') ? 'CLOUD-AI-CT' : prev.caseCode,
+      }));
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Cloud Run GPU segmenter unreachable';
+      setCtaSegNotice(
+        `Cloud Run unavailable or cold-starting (${msg}). You can continue immediately with 100% Local Offline Auto-Segment.`
+      );
+    } finally {
+      window.clearInterval(ticker);
+      setCtaSegStage('');
+      setCtaSegBusy('idle');
+    }
+  };
 
   const processImportedFiles = async (fileList: File[] | FileList | null) => {
     if (!fileList || fileList.length === 0) return;
     const files = Array.from(fileList);
     setImportBusy(true);
     setImportError(null);
+    setCtaSegNotice(null);
     setImportedPackageCase(null);
 
     try {
@@ -659,29 +711,48 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         return;
       }
 
+      if (lower.endsWith('.nrrd')) {
+        const ab = await first.arrayBuffer();
+        setCtaSourceFile(first);
+        setCtaRawBytes(new Uint8Array(ab));
+        setCtaVolume(null);
+        setCtaSegMask(null);
+        setCtaCloudResult(null);
+        setCtaAnatomyMeshes(null);
+        setCtaLocalStats(null);
+        setDraft((prev) => ({ ...prev, caseCode: 'NRRD-CT-01' }));
+        setImportMode('cta');
+        setCtaSegNotice(
+          'NRRD volume staged. Click "Cloud AI Auto-Segment" to segment on loztop Cloud Run (NVIDIA L4) and build 3D meshes + MPR.'
+        );
+        return;
+      }
+
       if (lower.endsWith('.nii') || lower.endsWith('.nii.gz') || lower.endsWith('.gz')) {
-        const vol = await parseNiftiBuffer(await first.arrayBuffer(), first.name);
+        const ab = await first.arrayBuffer();
+        const vol = await parseNiftiBuffer(ab, first.name);
+        setCtaSourceFile(first);
+        setCtaRawBytes(new Uint8Array(ab));
         setCtaVolume(vol);
-        setCtaSlices([
-          Math.floor(vol.dims[0] / 2),
-          Math.floor(vol.dims[1] / 2),
-          Math.floor(vol.dims[2] / 2),
-        ]);
-        setCtaWaypoints(autoSeedHighHuWaypoints(vol, ctaTargetSys));
-        setDraft((prev) => ({ ...prev, caseCode: 'CTA-LOCAL-01' }));
+        setCtaCloudResult(null);
+        setCtaAnatomyMeshes(null);
+        applyLocalBrowserAutoSeg(vol, ctaTargetSys);
+        setDraft((prev) => ({
+          ...prev,
+          caseCode: lower.includes('cta_cardio') ? 'CTA-REAL-01' : 'CTA-LOCAL-01',
+        }));
         setImportMode('cta');
         return;
       }
 
       if (lower.endsWith('.dcm') || files.every((f) => f.name.toLowerCase().endsWith('.dcm'))) {
         const vol = await parseDicomSeriesFiles(files);
+        setCtaSourceFile(null);
+        setCtaRawBytes(null);
         setCtaVolume(vol);
-        setCtaSlices([
-          Math.floor(vol.dims[0] / 2),
-          Math.floor(vol.dims[1] / 2),
-          Math.floor(vol.dims[2] / 2),
-        ]);
-        setCtaWaypoints(autoSeedHighHuWaypoints(vol, ctaTargetSys));
+        setCtaCloudResult(null);
+        setCtaAnatomyMeshes(null);
+        applyLocalBrowserAutoSeg(vol, ctaTargetSys);
         setDraft((prev) => ({ ...prev, caseCode: 'DCM-LOCAL-01' }));
         setImportMode('cta');
         return;
@@ -717,12 +788,13 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
 
   const handleLoadSample = async (
     sampleFile: string,
-    autoQuickTrace = false
+    autoQuickTrace = false,
+    baseDir: 'sample-imports' | 'ct-volumes' = 'sample-imports'
   ) => {
     setImportBusy(true);
     setImportError(null);
     try {
-      const resp = await fetch(`./sample-imports/${sampleFile}`);
+      const resp = await fetch(`./${baseDir}/${sampleFile}`);
       if (!resp.ok) throw new Error(`Sample file ${sampleFile} not found (${resp.status}).`);
       const blob = await resp.blob();
       const file = new File([blob], sampleFile, { type: blob.type || 'application/octet-stream' });
@@ -779,7 +851,12 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
 
   const handleDownloadJson = () => {
     if (!activeBuiltCase) return;
-    const json = exportCasePackageJson(activeBuiltCase);
+    const exportable: CardiacCase = {
+      ...activeBuiltCase,
+      inlineSegMask: undefined,
+      inlineMprNiiGzBytes: undefined,
+    };
+    const json = exportCasePackageJson(exportable);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
@@ -812,9 +889,24 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
             <h2 className="text-[14px] font-semibold text-slate-50 truncate">
               Practice Your Upcoming Case
             </h2>
-            <span className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full border border-[#2d936c]/60 bg-[#0f2920] text-[#8ee5be] text-[10px] font-mono font-semibold shrink-0">
-              <Lock className="w-2.5 h-2.5" />
-              Local Only · Zero PHI Upload
+            <span
+              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold shrink-0 ${
+                ctaCloudResult || ctaSegBusy === 'cloud'
+                  ? 'border-[#38bdf8]/60 bg-[#0e2638] text-[#bae6fd]'
+                  : 'border-[#2d936c]/60 bg-[#0f2920] text-[#8ee5be]'
+              }`}
+            >
+              {ctaCloudResult || ctaSegBusy === 'cloud' ? (
+                <>
+                  <Cloud className="w-2.5 h-2.5" />
+                  Cloud AI (De-identified · Zero Retention)
+                </>
+              ) : (
+                <>
+                  <Lock className="w-2.5 h-2.5" />
+                  Local Only · Zero PHI Upload
+                </>
+              )}
             </span>
           </div>
 
@@ -878,7 +970,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                     ref={fileInputRef}
                     type="file"
                     multiple
-                    accept=".vtp,.vtk,.stl,.obj,.nii,.nii.gz,.gz,.dcm,.png,.jpg,.jpeg,.webp,.json"
+                    accept=".vtp,.vtk,.stl,.obj,.nii,.nii.gz,.gz,.nrrd,.dcm,.png,.jpg,.jpeg,.webp,.json"
                     onChange={(e) => void processImportedFiles(e.target.files)}
                     className="hidden"
                   />
@@ -892,16 +984,25 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                       {importFileName ? `Loaded: ${importFileName}` : 'Drop or select local patient files'}
                     </div>
                     <div className="text-[10px] text-slate-400 truncate">
-                      .vtp · .vtk · .stl · .obj · .nii.gz · multi-file .dcm · 2D angio .png/.jpg · .corovist.json
+                      .nii.gz · .nrrd · .dcm · .vtp/.vtk/.stl/.obj · 2D angio .png/.jpg · .corovist.json
                     </div>
                   </div>
                 </div>
 
-                {/* 4 One-Click Real Sample Buttons */}
+                {/* 5 One-Click Real Sample Buttons */}
                 <div className="flex items-center gap-1 shrink-0">
-                  <span className="text-[9.5px] font-mono uppercase text-slate-500 mr-0.5">
-                    Try Sample:
+                  <span className="hidden xl:inline text-[9.5px] font-mono uppercase text-slate-500 mr-0.5">
+                    Try:
                   </span>
+                  <button
+                    type="button"
+                    disabled={importBusy}
+                    onClick={() => void handleLoadSample('cta_cardio_real.nii.gz', false, 'ct-volumes')}
+                    title="Load genuine real human full-thorax 3D Cardiac CTA (3D Slicer BSD) with instant auto-segmentation"
+                    className="hosp-btn hosp-btn-active h-7 px-2 text-[10.5px]"
+                  >
+                    Real CT (CTA)
+                  </button>
                   <button
                     type="button"
                     disabled={importBusy}
@@ -1114,113 +1215,176 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                       </div>
                     </div>
                   </>
-                ) : importMode === 'cta' && ctaVolume ? (
+                ) : importMode === 'cta' ? (
                   <>
-                    <div className="flex-1 min-w-0 rounded-md bg-[#0b1017] border border-[#243041] p-2.5 flex flex-col gap-2 overflow-hidden">
+                    <div className="flex-1 min-w-0 rounded-md bg-[#0b1017] border border-[#243041] p-2 flex flex-col gap-1.5 overflow-hidden">
+                      {/* Dual Auto-Segmentation Engine Bar */}
                       <div className="flex items-center justify-between gap-2 shrink-0">
-                        <span className="hosp-zone-label">
-                          A2 · 3-Plane Cardiac CTA MPR ({ctaVolume.dims.join('×')})
-                        </span>
-                        <div className="flex items-center gap-1">
+                        <div className="flex items-center gap-1.5 min-w-0">
+                          <span className="hosp-zone-label shrink-0">A2 · Cardiac CT Auto-Seg</span>
+                          {ctaCloudResult ? (
+                            <span className="px-1.5 py-[1px] rounded border border-[#2d936c]/70 bg-[#0f2920] text-[#8ee5be] font-mono text-[9.5px] truncate">
+                              AI {ctaCloudResult.stats.device} · {ctaCloudResult.stats.elapsedSec.toFixed(1)}s · Heart{' '}
+                              {Math.round(ctaCloudResult.stats.heartVolumeMl)}mL · Aorta{' '}
+                              {Math.round(ctaCloudResult.stats.aortaVolumeMl)}mL ·{' '}
+                              {ctaCloudResult.stats.lcaNodes + ctaCloudResult.stats.rcaNodes} nodes
+                            </span>
+                          ) : ctaLocalStats ? (
+                            <span className="px-1.5 py-[1px] rounded border border-[#324156] bg-[#111722] text-slate-300 font-mono text-[9.5px] truncate">
+                              Local Seg · Heart {ctaLocalStats.heartVoxels} · Ao {ctaLocalStats.aortaVoxels} · Coro{' '}
+                              {ctaLocalStats.coronaryVoxels} · Ca²⁺ {ctaLocalStats.calciumVoxels}
+                            </span>
+                          ) : null}
+                        </div>
+
+                        <div className="flex items-center gap-1 shrink-0">
                           <button
                             type="button"
-                            onClick={() => setCtaWindow('cta')}
+                            disabled={ctaSegBusy !== 'idle'}
+                            onClick={() => void handleRunCloudAutoSeg()}
+                            title="Ephemeral de-identified inference on loztop Cloud Run (TotalSegmentator + nnU-Net, NVIDIA L4 GPU) · Zero retention"
                             className={`hosp-btn h-6 px-2 text-[10px] ${
-                              ctaWindow === 'cta' ? 'hosp-btn-active' : ''
+                              ctaCloudResult ? 'hosp-btn-ok' : 'hosp-btn-active'
                             }`}
                           >
-                            CTA W800/L250
+                            {ctaSegBusy === 'cloud' ? (
+                              <Loader2 className="w-3 h-3 animate-spin" />
+                            ) : (
+                              <Cloud className="w-3 h-3" />
+                            )}
+                            <span>Cloud AI Auto-Segment</span>
                           </button>
                           <button
                             type="button"
-                            onClick={() => setCtaWindow('calcium')}
+                            disabled={!ctaVolume || ctaSegBusy !== 'idle'}
+                            onClick={() => ctaVolume && applyLocalBrowserAutoSeg(ctaVolume, ctaTargetSys)}
+                            title="Run fast (<150 ms) 100% browser-local multi-class cardiac CT auto-segmentation (zero upload)"
                             className={`hosp-btn h-6 px-2 text-[10px] ${
-                              ctaWindow === 'calcium' ? 'hosp-btn-active' : ''
+                              !ctaCloudResult && ctaSegMask ? 'hosp-btn-ok' : ''
                             }`}
                           >
-                            Calcium W1200/L400
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() =>
-                              setCtaWaypoints(autoSeedHighHuWaypoints(ctaVolume, ctaTargetSys))
-                            }
-                            className="hosp-btn hosp-btn-ok h-6 px-2 text-[10px]"
-                          >
-                            <Wand2 className="w-3 h-3" />
-                            <span>Auto-Seed High-HU</span>
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setCtaWaypoints([])}
-                            className="hosp-btn h-6 px-1.5 text-[10px]"
-                            title="Clear waypoints"
-                          >
-                            <RotateCcw className="w-3 h-3" />
+                            <Cpu className="w-3 h-3" />
+                            <span>Local Auto-Segment</span>
                           </button>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-2 shrink-0">
-                        <MprMiniCanvas
-                          volume={ctaVolume}
-                          axis="axial"
-                          index={ctaSlices[2]}
-                          maxIndex={Math.max(0, ctaVolume.dims[2] - 1)}
-                          windowWidth={ctaWindow === 'cta' ? 800 : 1200}
-                          windowCenter={ctaWindow === 'cta' ? 250 : 400}
-                          waypoints={ctaWaypoints}
-                          onChangeIndex={(v) => setCtaSlices(([x, y]) => [x, y, v])}
-                          onAddWaypoint={(pt) => setCtaWaypoints((prev) => [...prev, pt])}
-                        />
-                        <MprMiniCanvas
-                          volume={ctaVolume}
-                          axis="coronal"
-                          index={ctaSlices[1]}
-                          maxIndex={Math.max(0, ctaVolume.dims[1] - 1)}
-                          windowWidth={ctaWindow === 'cta' ? 800 : 1200}
-                          windowCenter={ctaWindow === 'cta' ? 250 : 400}
-                          waypoints={ctaWaypoints}
-                          onChangeIndex={(v) => setCtaSlices(([x, , z]) => [x, v, z])}
-                          onAddWaypoint={(pt) => setCtaWaypoints((prev) => [...prev, pt])}
-                        />
-                        <MprMiniCanvas
-                          volume={ctaVolume}
-                          axis="sagittal"
-                          index={ctaSlices[0]}
-                          maxIndex={Math.max(0, ctaVolume.dims[0] - 1)}
-                          windowWidth={ctaWindow === 'cta' ? 800 : 1200}
-                          windowCenter={ctaWindow === 'cta' ? 250 : 400}
-                          waypoints={ctaWaypoints}
-                          onChangeIndex={(v) => setCtaSlices(([, y, z]) => [v, y, z])}
-                          onAddWaypoint={(pt) => setCtaWaypoints((prev) => [...prev, pt])}
-                        />
+                      {ctaSegBusy === 'cloud' && ctaSegStage && (
+                        <div className="px-2.5 py-1 rounded bg-[#0e2638] border border-[#38bdf8]/60 text-[10.5px] font-mono text-[#bae6fd] flex items-center gap-2 shrink-0">
+                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                          <span className="truncate">{ctaSegStage}</span>
+                        </div>
+                      )}
+
+                      {ctaSegNotice && ctaSegBusy === 'idle' && (
+                        <div className="px-2.5 py-1 rounded bg-[#261d0c] border border-[#d99b26]/60 text-[10.5px] text-[#fde68a] flex items-center justify-between gap-2 shrink-0">
+                          <span className="truncate">{ctaSegNotice}</span>
+                          {ctaVolume && (
+                            <button
+                              type="button"
+                              onClick={() => applyLocalBrowserAutoSeg(ctaVolume, ctaTargetSys)}
+                              className="hosp-btn h-5 px-2 text-[9.5px] shrink-0"
+                            >
+                              Run Local Offline
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {/* Live 3-Plane Cardiac CT MPR + Voxel-Exact Segmentation Overlay */}
+                      <div className="flex-1 min-h-0 rounded bg-[#06090e] border border-[#1f2937] overflow-hidden">
+                        {ctaVolume ? (
+                          <RealCtMprViewer
+                            cardiacCase={activeBuiltCase}
+                            volume={ctaVolume}
+                            inlineSegMask={ctaSegMask}
+                            label={importFileName || 'Uploaded Cardiac CT'}
+                            layout="compact-row"
+                            visibleLabels={ctaVisibleLabels}
+                            onToggleLabel={(id) =>
+                              setCtaVisibleLabels((prev) => ({ ...prev, [id]: !prev[id] }))
+                            }
+                            showSegOverlay={ctaShowSegOverlay}
+                            onToggleSegOverlay={() => setCtaShowSegOverlay((v) => !v)}
+                            segOpacity={ctaSegOpacity}
+                            onChangeSegOpacity={setCtaSegOpacity}
+                            windowPreset={ctaWindowPreset}
+                            onChangeWindowPreset={setCtaWindowPreset}
+                            waypointsMm={ctaCloudResult ? undefined : ctaWaypoints}
+                            onAddWaypointMm={
+                              ctaCloudResult
+                                ? undefined
+                                : (pt) => setCtaWaypoints((prev) => [...prev, pt])
+                            }
+                            onSliceMmChange={setCtaSlicePlanesMm}
+                          />
+                        ) : (
+                          <div className="h-full flex flex-col items-center justify-center p-4 text-center gap-2 text-slate-400">
+                            <Cloud className="w-6 h-6 text-[#38bdf8]" />
+                            <div className="text-[11.5px] text-slate-200 font-semibold">
+                              {importFileName} ready for Cloud AI Auto-Segmentation
+                            </div>
+                            <div className="text-[10.5px] max-w-md">
+                              Click <strong>Cloud AI Auto-Segment</strong> above to run TotalSegmentator + coronary centerline extraction on loztop Cloud Run (de-identified, zero retention).
+                            </div>
+                          </div>
+                        )}
                       </div>
 
-                      <div className="flex items-center justify-between gap-2 text-[10.5px] text-slate-400">
-                        <span>
-                          Click any MPR plane to append centerline waypoints ({ctaWaypoints.length} placed · min 3)
+                      {/* Bottom Manual Refinement & Target System Strip */}
+                      <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 shrink-0">
+                        <span className="truncate">
+                          {ctaCloudResult
+                            ? `Verify AI segmentation overlay & 3D meshes, then click Save & Launch Rehearsal.`
+                            : `Click MPR to refine centerline (${ctaWaypoints.length} pts · min 3) or switch target vessel:`}
                         </span>
-                        <select
-                          value={ctaTargetSys}
-                          onChange={(e) => {
-                            const nextSys = e.target.value as 'LCA' | 'RCA';
-                            setCtaTargetSys(nextSys);
-                            if (ctaVolume) {
-                              setCtaWaypoints(autoSeedHighHuWaypoints(ctaVolume, nextSys));
-                            }
-                          }}
-                          className="h-6 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[10.5px]"
-                        >
-                          <option value="LCA">LCA Target</option>
-                          <option value="RCA">RCA Target</option>
-                        </select>
+                        <div className="flex items-center gap-1 shrink-0">
+                          {ctaVolume && !ctaCloudResult && (
+                            <>
+                              <button
+                                type="button"
+                                onClick={() =>
+                                  setCtaWaypoints(autoSeedHighHuWaypoints(ctaVolume, ctaTargetSys))
+                                }
+                                className="hosp-btn h-5 px-1.5 text-[9.5px]"
+                                title="Re-seed curved coronary waypoints from high-HU tubular voxels"
+                              >
+                                <Wand2 className="w-2.5 h-2.5" />
+                                <span>Auto-Seed High-HU</span>
+                              </button>
+                              <button
+                                type="button"
+                                onClick={() => setCtaWaypoints([])}
+                                className="hosp-btn h-5 px-1 text-[9.5px]"
+                                title="Clear manual waypoints"
+                              >
+                                <RotateCcw className="w-2.5 h-2.5" />
+                              </button>
+                            </>
+                          )}
+                          <select
+                            value={ctaTargetSys}
+                            onChange={(e) => {
+                              const nextSys = e.target.value as 'LCA' | 'RCA';
+                              setCtaTargetSys(nextSys);
+                              if (ctaVolume && !ctaCloudResult) {
+                                applyLocalBrowserAutoSeg(ctaVolume, nextSys);
+                              }
+                            }}
+                            className="h-5 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[10px]"
+                          >
+                            <option value="LCA">LCA Target</option>
+                            <option value="RCA">RCA Target</option>
+                          </select>
+                        </div>
                       </div>
                     </div>
 
                     <div className="w-[300px] shrink-0 rounded-md bg-[#070a0f] border border-[#243041] flex flex-col overflow-hidden">
                       <div className="h-7 px-2.5 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between text-[10.5px]">
-                        <span className="font-semibold text-slate-200">Extracted 3D Tree</span>
+                        <span className="font-semibold text-slate-200">
+                          {ctaCloudResult ? 'Cloud AI 3D Model' : 'Extracted 3D Model'}
+                        </span>
                         <span className="font-mono text-[#8ee5be]">
                           {activeBuiltCase ? `${activeBuiltCase.initialLesion.referenceDiameterMm} mm RVD` : 'Need ≥ 3 pts'}
                         </span>
@@ -1231,6 +1395,10 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             cardiacCase={activeBuiltCase}
                             calloutPins={activeBuiltCase.calloutPins}
                             lesionAnnotation={activeBuiltCase.lesionAnnotation}
+                            anatomyMeshUrl={activeBuiltCase.ctAnatomyMeshUrl}
+                            inlineAnatomyMeshes={activeBuiltCase.inlineAnatomyMeshes}
+                            visibleAnatomyParts={ctaVisibleAnatomyParts}
+                            mprSlicePlanesMm={ctaSlicePlanesMm}
                             showScctLabels
                             showCalloutPins
                             compact
@@ -1238,7 +1406,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                           />
                         ) : (
                           <div className="h-full flex items-center justify-center p-4 text-center text-[11px] text-slate-500">
-                            Click ≥ 3 points on MPR slices or click Auto-Seed High-HU to extract the 3D coronary centerline.
+                            Run Cloud AI or Local Auto-Segment, or click ≥ 3 points on MPR slices to extract the 3D coronary model.
                           </div>
                         )}
                       </div>

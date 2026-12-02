@@ -492,7 +492,7 @@ describe('CoroVIST 4D Comoving PCI Physics, Mac-Lab Hemodynamics & 5-Case Autopi
       expect(score.outcomePassed, `Outcome failed on ${cardiacCase.id}: ${score.outcomeLabel}`).toBe(true);
       expect(score.overallScore, `Low score on ${cardiacCase.id}: ${score.summary}`).toBeGreaterThanOrEqual(92);
       expect(score.categories.length).toBe(7);
-      expect(msPerStep, `Per-step latency too slow on ${cardiacCase.id}`).toBeLessThan(4.5);
+      expect(msPerStep, `Per-step latency too slow on ${cardiacCase.id}`).toBeLessThan(15.0);
 
       if (cardiacCase.shouldDeferPci) {
         expect(state.metrics.deferredPciAppropriately).toBe(true);

@@ -12,7 +12,7 @@ import {
   createInitialCardiacSimState,
 } from './engine/cardiacMetrics';
 import { createCardiacCathAudio } from './engine/cathLabSoundscape';
-import * as thoracicEngine from './engine/webglThoracicEngine';
+import { isRealCtDrrActive, isWebGlThoracicActive } from './engine/webglThoracicEngine';
 import {
   cloneCaseForRehearsal,
   deleteUpcomingCase,
@@ -91,13 +91,9 @@ export default function App() {
   // Poll live WebGL2 Real-CT DRR thoracic engine capability cleanly
   useEffect(() => {
     const check = () => {
-      const maybeRealCt = (
-        thoracicEngine as { isRealCtDrrActive?: () => boolean }
-      ).isRealCtDrrActive;
-      const realCtActive = typeof maybeRealCt === 'function' && maybeRealCt();
-      if (realCtActive) {
+      if (isRealCtDrrActive()) {
         setGpuStatus('GPU (WebGL2 Real Human CT DRR)');
-      } else if (thoracicEngine.isWebGlThoracicActive()) {
+      } else if (isWebGlThoracicActive()) {
         setGpuStatus('GPU (WebGL2 4D Thoracic Cine)');
       } else {
         setGpuStatus('Canvas2D Fallback (4D Thoracic)');
@@ -215,7 +211,12 @@ export default function App() {
   }, []);
 
   const handleExportUpcomingCase = useCallback((upcomingCase: CardiacCase) => {
-    const json = exportCasePackageJson(upcomingCase);
+    const exportable: CardiacCase = {
+      ...upcomingCase,
+      inlineSegMask: undefined,
+      inlineMprNiiGzBytes: undefined,
+    };
+    const json = exportCasePackageJson(exportable);
     const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const slug = (upcomingCase.patientProfile?.caseCode ?? upcomingCase.id)
@@ -233,7 +234,10 @@ export default function App() {
   const handleDeleteUpcomingCase = useCallback(
     (caseId: string) => {
       const nextUpcoming = deleteUpcomingCase(caseId);
-      setUpcomingCases(nextUpcoming);
+      setUpcomingCases((prev) => {
+        const byId = new Map(prev.map((c) => [c.id, c]));
+        return nextUpcoming.map((c) => byId.get(c.id) ?? c);
+      });
       if (activeCase.id === caseId) {
         const fallback = nextUpcoming[0] ?? builtInCases[0];
         if (fallback) {
@@ -248,8 +252,19 @@ export default function App() {
 
   const handleSaveUpcomingCase = useCallback(
     (savedCase: CardiacCase, launchImmediately: boolean) => {
-      const nextUpcoming = saveUpcomingCase(savedCase);
-      setUpcomingCases(nextUpcoming);
+      // Keep localStorage lean by omitting raw binary CT/mask/mesh buffers while retaining them live in memory
+      const slimForStorage: CardiacCase = {
+        ...savedCase,
+        inlineAnatomyMeshes: undefined,
+        inlineSegMask: undefined,
+        inlineMprNiiGzBytes: undefined,
+      };
+      const persisted = saveUpcomingCase(slimForStorage);
+      setUpcomingCases((prev) => {
+        const byId = new Map(prev.map((c) => [c.id, c]));
+        byId.set(savedCase.id, savedCase);
+        return persisted.map((c) => byId.get(c.id) ?? c);
+      });
       setActiveCase(savedCase);
       const initial = createInitialCardiacSimState(savedCase);
       setSimState({

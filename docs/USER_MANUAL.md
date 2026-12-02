@@ -1,9 +1,10 @@
-# CoroVIST v3.0 — Complete Illustrated Cardiac Cath Lab User Manual
+# CoroVIST v4.0 — Complete Illustrated Cardiac Cath Lab User Manual
 
 > **Live Simulator App:** [https://biglasagne.github.io/corovist-cath-lab-sim/](https://biglasagne.github.io/corovist-cath-lab-sim/)  
-> **Interactive Web Manual (20 screenshots, search, light/dark toggle & click-to-zoom):** [https://biglasagne.github.io/corovist-cath-lab-sim/docs/](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)
+> **Interactive Web Manual (22 screenshots, search, light/dark toggle & click-to-zoom):** [https://biglasagne.github.io/corovist-cath-lab-sim/docs/](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)  
+> **Live Serverless GPU CT Auto-Segmentation API (`loztop`, NVIDIA L4, scale-to-zero):** [`https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health`](https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health)
 
-Welcome to **CoroVIST v3.0**, a hospital-grade browser simulator for **coronary angiography, coronary physiology (`iFR`/`FFR`), intravascular imaging (`HD-IVUS` & `FD-OCT`), *StentBoost Live*, and percutaneous coronary intervention (PCI)** — powered by a **WebGL2 `TEXTURE_3D` Real Human CT DRR engine**, **13 audited real human patient CT coronary anatomies** (including **3 paired full-volume Real 3D Cardiac CTA MPR cases**), a **sculpted translucent 4-chamber beating heart + real aortic arch**, and a **100% browser-local Upcoming Case Rehearsal Studio**.
+Welcome to **CoroVIST v4.0**, a hospital-grade browser simulator for **coronary angiography, AI cardiac CT segmentation audit, coronary physiology (`iFR`/`FFR`), intravascular imaging (`HD-IVUS` & `FD-OCT`), *StentBoost Live*, and percutaneous coronary intervention (PCI)** — powered by **voxel-exact TotalSegmentator v2 + MIT ImageCAS nnU-Net CT segmentation overlays**, **genuine CT-extracted 5-part 3D heart & great-vessel meshes (`CT MESH`)**, a **live GCP Cloud Run NVIDIA L4 auto-segmentation pipeline** (plus `<150 ms` 100% browser-local offline auto-segmentation), a **WebGL2 `TEXTURE_3D` Real Human CT DRR engine**, and **13 audited real human patient CT coronary anatomies**.
 
 ---
 
@@ -31,11 +32,21 @@ Welcome to **CoroVIST v3.0**, a hospital-grade browser simulator for **coronary 
 
 ---
 
-## 1. Real Annotated 12-Case Library & SCCT 18-Segment Labels
+## 1. Real Annotated 13-Case Library, Voxel-Exact CT Segmentation Audit & Real 3D Meshes
 
-![CoroVIST Case and Pre-Op Studio showing the 12-case real human library, QCA and SYNTAX I/Fujino/eGFR scores, Lead II ECG, and 3D Beating Heart with SCCT 1-18 labels and callout pins](../public/docs/screenshots/01-case-prep-preop.png)
+![CoroVIST v4.0 Split CT + 3D Segmentation Audit showing Axial, Coronal, and Sagittal Cardiac CTA with TotalSegmentator and nnU-Net masks synchronized beside the genuine CT-extracted 5-part 3D heart mesh](../public/docs/screenshots/22-split-ct-seg-3d-mesh.png)
+
+CoroVIST v4.0 lets you **inspect and verify the exact AI segmentation that generated every 3D cardiac model**:
+- **`Split: CT + 3D` Audit Mode (default for all `REAL 3D CT` cases):** Inspect Axial, Coronal, and Sagittal Cardiac CTA slices overlaid with voxel-exact **TotalSegmentator v2 (Task 293, Apache 2.0) + MIT ImageCAS Coronary nnU-Net** masks, 1 px contour outlines, and glowing coronary centerline intersection rings directly beside the synchronized **CT-extracted 5-part 3D Heart & Aorta mesh (`CT MESH`)** with live 3D MPR slice frames.
+- **Interactive Audit Controls:** Toggle **`Seg Mask`**, adjust **Opacity (`0–100%`)**, or toggle any of the 8 structures (`Myo`, `Chambers`, `Aorta`, `Pulm`, `SVC/IVC`, `LCA`, `RCA`, `Ca²⁺`) in real time across both CT MPR and 3D views.
+
+![Full-width Real CT MPR AI segmentation audit on 72F VMR-0076 Post-CABG Cardiac CTA](../public/docs/screenshots/23-full-mpr-seg-vmr0076.png)
+
+![Genuine CT-extracted 5-part 3D Heart and Great Vessel surface mesh rendered in Fresnel translucency with epicardial coronaries](../public/docs/screenshots/24-real-ct-3d-heart-mesh.png)
 
 Every built-in case uses a genuine anonymized human cardiac CT coronary tree mapped in native DICOM LPS millimeters with canonical **AHA/SCCT 18-segment labels**, dominance-adjusted **SYNTAX I** breakdowns, **Fujino OCT calcium scores (`0–4`)**, **J-CTO (`0–5`)**, **QCA proximal/distal landing zones**, 4D-anchored Callout Pins with leader lines, and **Mehran `3× eGFR` contrast ceilings**:
+
+- **3D Slicer `CTA-cardio` (BSD) + ImageCAS-X v3:** `CTA-001` **Real 3D Cardiac CTA — Severe Prox-Mid LAD (`Seg 7`)** with full 3-plane CT MPR + AI segmentation mask + 5-part CT-extracted 3D mesh.
 
 - **ImageCAS-X v3 (CC BY 4.0, 9 real patients):** `ICX-001` Anterior STEMI Prox-LAD (`Seg 6`), `ICX-003` Calcific 270° Mid-LAD (`Seg 7`, `FFR 0.63`), `ICX-025` Inferior STEMI Dominant RCA (`Seg 2`, real `0.13 mm` throat + `IM`), `ICX-016` Medina `1,1,1` Wrap-Around LAD/D1 (`Seg 6–7/9`), `ICX-326` Left-Dom Borderline LCx/OM1 Deferral (`Seg 11–12`, `FFR 0.86`), `ICX-668` Left-Dom LM Trifurcation + Severe LAD (`Seg 5/7/17`), `ICX-043` Co-Dom Multi-Vessel Mid-LAD (`Seg 7`), `ICX-056` Calcific Mid-RCA `J-CTO 3` (`Seg 2`, `6F AL1`), and `ICX-007` Shepherd's Crook High-Takeoff RCA (`Seg 1`, `+4.9 mm` rise).
 - **SimVascular VMR (Stanford/NIH Open License, 3 real full-CT patients):** `VMR-0076` **72F Post-CABG Degenerated SVG (`4.66 mm Ø`) + Patent LIMA-to-LAD (`2.30 mm Ø`)**, `VMR-0074` **59M Adult Kawasaki Disease Giant Coronary Aneurysm (`13.8–20.2 mm Ø`)**, and `VMR-0066` **63F Normal Full-Aorta (`33.4 mm Ø`) + 24-Branch Diagnostic Physiology**.
@@ -46,9 +57,13 @@ Every built-in case uses a genuine anonymized human cardiac CT coronary tree map
 
 ---
 
-## 2. Practice Your Upcoming Case (100% Local Rehearsal Studio)
+## 2. Practice Your Upcoming Case — Cloud AI & 100% Local Auto-Segmentation
 
-Click **`+ Practice Upcoming Case`** (or **`Clone & Modify`** on any real case) to rehearse tomorrow's patient before scrubbing in. All file parsers run **100% locally in your browser** (`Local Only · Zero PHI Upload`) — zero patient data is ever transmitted to any server.
+Click **`+ Practice Upcoming Case`** (or **`Clone & Modify`** on any real case) to convert a real Cardiac CT scan (`.nii.gz`, `.nii`, `.nrrd`, `.dcm`), 3D centerline/mesh, or 2D angiogram into a runnable 4D PCI rehearsal:
+- **Cloud AI Auto-Segment (GCP Cloud Run NVIDIA L4 GPU):** Sends de-identified CT volumes ephemerally (zero retention — deleted immediately in `finally:`) to our live **TotalSegmentator v2 Task 293 + MIT ImageCAS Coronary nnU-Net** microservice on `loztop` (`europe-west4`), automatically returning 5-part 3D heart/aorta meshes, voxel-exact segmentation overlays, and a runnable coronary centerline graph in `~6s` warm (`~30s` cold).
+- **Local Auto-Segment (`100% Browser-Local · Zero PHI Upload`):** Runs instant `<150 ms` multi-class cardiac CT auto-segmentation directly inside browser memory with zero network transfer.
+
+![CoroVIST v4.0 Upcoming Case Modal running live GCP Cloud Run NVIDIA L4 AI Auto-Segmentation returning voxel-exact CT overlays and 5-part 3D meshes](../public/docs/screenshots/26-cloud-run-l4-auto-seg.png)
 
 - **Pipeline A1 — 3D Centerlines & Meshes (`.vtp`, `.vtk`, `.stl`, `.obj`, `.corovist.json`):** Drop files from 3D Slicer, SimVascular, or Horos (or click **`ASOCA .vtp`** to test with a real patient sample) with automatic `cm → mm` and `RAS → LPS` normalization.
 

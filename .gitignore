@@ -9,3 +9,5 @@ Thumbs.db
 .env
 .env.*
 data_sources/
+__pycache__/
+*.pyc

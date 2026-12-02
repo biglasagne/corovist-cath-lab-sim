@@ -149,6 +149,60 @@ export interface LesionClinicalAnnotation {
   baselineExpectedFfr?: number;
 }
 
+export type SegLabelId = 1 | 2 | 3 | 4 | 5 | 6 | 7 | 8;
+
+export type AnatomyMeshPartKey =
+  | 'heart'
+  | 'bloodPool'
+  | 'aorta'
+  | 'pulmonary'
+  | 'venaCava';
+
+export interface QuantizedSurfaceMesh {
+  /** Multiply integer entries in positions by scale (0.1) to obtain DICOM LPS mm */
+  scale: number;
+  vCount: number;
+  tCount: number;
+  positions: number[];
+  indices: number[];
+}
+
+export interface RealAnatomyMeshes {
+  schemaVersion: string;
+  annulusOriginalLpsMm: [number, number, number];
+  sourceModels: string[];
+  parts: Partial<Record<AnatomyMeshPartKey, QuantizedSurfaceMesh>>;
+}
+
+export interface SegLabelInfo {
+  id: SegLabelId;
+  key: string;
+  name: string;
+  shortName: string;
+  color: string;
+  meshPart?: AnatomyMeshPartKey;
+}
+
+export interface CloudSegStats {
+  device: string;
+  elapsedSec: number;
+  stage1CardiacSec: number;
+  stage2CoronarySec: number;
+  stage3MeshGraphSec: number;
+  isContrastCta: boolean;
+  aortaMedianHu: number;
+  heartVolumeMl: number;
+  aortaVolumeMl: number;
+  lcaVoxels: number;
+  rcaVoxels: number;
+  calciumVoxels: number;
+  lcaNodes: number;
+  rcaNodes: number;
+  mprDims: [number, number, number];
+  mprMinMm: [number, number, number];
+  mprMaxMm: [number, number, number];
+}
+
 export type CoronaryZone =
   | 'aorta_root'
   | 'ostium'
@@ -577,6 +631,15 @@ export interface CardiacCase {
   ctMprUrl?: string;
   ctMprLabel?: string;
   hasRealCtMpr?: boolean;
+  /** Optional real AI-segmented 96x96x72 multi-class mask (.seg.gz) aligned with ctMprUrl */
+  ctSegMaskUrl?: string;
+  /** Optional real CT-extracted 3D cardiac & great-vessel meshes (.json.gz) */
+  ctAnatomyMeshUrl?: string;
+  /** Inline real anatomy meshes/mask/MPR bytes produced by Cloud/Local Auto-Segmentation */
+  inlineAnatomyMeshes?: RealAnatomyMeshes;
+  inlineSegMask?: Uint8Array;
+  inlineMprNiiGzBytes?: Uint8Array;
+  segStats?: CloudSegStats;
 }
 
 /** Portable versioned schema for localStorage ("corovist_upcoming_cases_v1") & .corovist.json export */

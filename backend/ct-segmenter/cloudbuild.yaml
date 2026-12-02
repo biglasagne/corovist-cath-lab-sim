@@ -1,0 +1,13 @@
+steps:
+  - name: 'gcr.io/cloud-builders/docker'
+    entrypoint: 'bash'
+    args:
+      - '-c'
+      - |
+        docker pull europe-west4-docker.pkg.dev/loztop/corovist/ct-segmenter:v4 || true
+        docker build --cache-from europe-west4-docker.pkg.dev/loztop/corovist/ct-segmenter:v4 \
+          -t europe-west4-docker.pkg.dev/loztop/corovist/ct-segmenter:v4 .
+images:
+  - 'europe-west4-docker.pkg.dev/loztop/corovist/ct-segmenter:v4'
+options:
+  machineType: 'E2_HIGHCPU_8'

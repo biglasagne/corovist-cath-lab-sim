@@ -3,14 +3,21 @@ import * as THREE from 'three';
 import { RotateCcw } from 'lucide-react';
 import {
   AnatomicalCalloutPin,
+  AnatomyMeshPartKey,
   CardiacCase,
   CardiacSimulationState,
   CoronaryGraph,
   LesionClinicalAnnotation,
+  QuantizedSurfaceMesh,
+  RealAnatomyMeshes,
   Vec3,
   WallBulgeContact,
 } from '../types/coronary';
 import { SCCT_SEGMENT_CATALOG } from '../data/scctSegments';
+import {
+  dequantizeSurfaceMeshPositions,
+  loadRealAnatomyMeshes,
+} from '../engine/realAnatomyAssets';
 
 export interface BeatingHeart3DProps {
   cardiacCase: CardiacCase;
@@ -21,6 +28,10 @@ export interface BeatingHeart3DProps {
   showScctLabels?: boolean;
   showCalloutPins?: boolean;
   examMode?: boolean;
+  anatomyMeshUrl?: string;
+  inlineAnatomyMeshes?: RealAnatomyMeshes;
+  visibleAnatomyParts?: Partial<Record<AnatomyMeshPartKey, boolean>>;
+  mprSlicePlanesMm?: { x: number; y: number; z: number } | null;
   className?: string;
 }
 
@@ -1040,6 +1051,7 @@ uniform vec3 uRimColor;
 uniform float uInteriorAlpha;
 uniform float uRimAlpha;
 uniform float uIschemiaStrength;
+uniform float uLocalPosNorm;
 varying vec3 vNormalView;
 varying vec3 vViewDir;
 varying vec3 vLocalPos;
@@ -1049,10 +1061,11 @@ void main() {
   float ndv = clamp(dot(N, V), 0.0, 1.0);
   float fresnel = pow(1.0 - ndv, 2.15);
 
+  vec3 lp = vLocalPos * uLocalPosNorm;
   vec3 ischemic = vec3(0.20, 0.36, 0.56);
   // Subtle territorial ischemic wall blush (anterior LV for LAD vs inferior-right wall for RCA)
-  float anteriorMask = smoothstep(-0.2, 0.7, vLocalPos.z) * smoothstep(0.6, -0.5, vLocalPos.y);
-  float inferiorMask = smoothstep(0.3, -0.7, vLocalPos.y) * smoothstep(0.4, -0.5, vLocalPos.x);
+  float anteriorMask = smoothstep(-0.2, 0.7, lp.z) * smoothstep(0.6, -0.5, lp.y);
+  float inferiorMask = smoothstep(0.3, -0.7, lp.y) * smoothstep(0.4, -0.5, lp.x);
   float regionMask = mix(anteriorMask, inferiorMask, uTargetRca);
   vec3 base = mix(uBaseColor, ischemic, clamp(uIschemiaFactor * uIschemiaStrength * regionMask, 0.0, 0.82));
 
@@ -1659,6 +1672,7 @@ function buildHeartShellGroup(graph: CoronaryGraph): {
       uInteriorAlpha: { value: 0.075 },
       uRimAlpha: { value: 0.34 },
       uIschemiaStrength: { value: 1.0 },
+      uLocalPosNorm: { value: 0.025 },
     },
     vertexShader: MYOCARDIUM_VERT,
     fragmentShader: MYOCARDIUM_FRAG,
@@ -1705,6 +1719,7 @@ function buildHeartShellGroup(graph: CoronaryGraph): {
       uInteriorAlpha: { value: 0.06 },
       uRimAlpha: { value: 0.28 },
       uIschemiaStrength: { value: 0.55 },
+      uLocalPosNorm: { value: 0.032 },
     },
     vertexShader: MYOCARDIUM_VERT,
     fragmentShader: MYOCARDIUM_FRAG,
@@ -1739,6 +1754,7 @@ function buildHeartShellGroup(graph: CoronaryGraph): {
       uInteriorAlpha: { value: 0.055 },
       uRimAlpha: { value: 0.24 },
       uIschemiaStrength: { value: 0.0 },
+      uLocalPosNorm: { value: 0.05 },
     },
     vertexShader: MYOCARDIUM_VERT,
     fragmentShader: MYOCARDIUM_FRAG,
@@ -1849,6 +1865,393 @@ function buildHeartShellGroup(graph: CoronaryGraph): {
   return { group, ventriclesGroup, atriaGroup, lvMat, rvMat };
 }
 
+// ============================================================================
+// CoroVIST v4.0 — Real CT-Extracted 5-Part Anatomical 3D Mesh Builder
+//   Transforms TotalSegmentator + nnU-Net quantized LPS surface meshes through
+//   the EXACT lpsToThree() transform used by the coronary centerlines, checks
+//   triangle signed volume to guarantee strictly outward CCW winding/normals,
+//   and renders Siemens syngo.via / Philips HeartNavigator Fresnel glass!
+// ============================================================================
+
+export interface BuiltRealAnatomyPart {
+  geometry: THREE.BufferGeometry;
+  centroid: THREE.Vector3;
+  flippedWinding: boolean;
+  signedVolumeCm3: number;
+}
+
+export function buildRealAnatomyPartGeometry(
+  mesh: QuantizedSurfaceMesh,
+  pivotOffset?: THREE.Vector3
+): BuiltRealAnatomyPart | null {
+  if (!mesh || !mesh.positions || mesh.positions.length < 9 || !mesh.indices || mesh.indices.length < 3) {
+    return null;
+  }
+
+  const lps = dequantizeSurfaceMeshPositions(mesh);
+  const vCount = Math.floor(lps.length / 3);
+  const threePos = new Float32Array(vCount * 3);
+
+  let sumX = 0;
+  let sumY = 0;
+  let sumZ = 0;
+  for (let i = 0; i < vCount; i++) {
+    const o = i * 3;
+    const tx = lps[o];
+    const ty = lps[o + 2];
+    const tz = -lps[o + 1];
+    threePos[o] = tx;
+    threePos[o + 1] = ty;
+    threePos[o + 2] = tz;
+    sumX += tx;
+    sumY += ty;
+    sumZ += tz;
+  }
+
+  const centroid = new THREE.Vector3(sumX / vCount, sumY / vCount, sumZ / vCount);
+
+  // Translation-invariant signed volume in Three.js space guarantees exact outward CCW winding
+  const rawIdx = mesh.indices;
+  const triCount = Math.floor(rawIdx.length / 3);
+  let vol6 = 0;
+  for (let t = 0; t < triCount; t++) {
+    const t3 = t * 3;
+    const i0 = rawIdx[t3];
+    const i1 = rawIdx[t3 + 1];
+    const i2 = rawIdx[t3 + 2];
+    if (i0 >= vCount || i1 >= vCount || i2 >= vCount) continue;
+    const a = i0 * 3;
+    const b = i1 * 3;
+    const c = i2 * 3;
+    const ax = threePos[a] - centroid.x;
+    const ay = threePos[a + 1] - centroid.y;
+    const az = threePos[a + 2] - centroid.z;
+    const bx = threePos[b] - centroid.x;
+    const by = threePos[b + 1] - centroid.y;
+    const bz = threePos[b + 2] - centroid.z;
+    const cx = threePos[c] - centroid.x;
+    const cy = threePos[c + 1] - centroid.y;
+    const cz = threePos[c + 2] - centroid.z;
+    vol6 += ax * (by * cz - bz * cy) + ay * (bz * cx - bx * cz) + az * (bx * cy - by * cx);
+  }
+
+  const flippedWinding = vol6 < 0;
+  const useUint32 = vCount > 65535;
+  const idxArr = useUint32 ? new Uint32Array(triCount * 3) : new Uint16Array(triCount * 3);
+  for (let t = 0; t < triCount; t++) {
+    const t3 = t * 3;
+    if (flippedWinding) {
+      idxArr[t3] = rawIdx[t3];
+      idxArr[t3 + 1] = rawIdx[t3 + 2];
+      idxArr[t3 + 2] = rawIdx[t3 + 1];
+    } else {
+      idxArr[t3] = rawIdx[t3];
+      idxArr[t3 + 1] = rawIdx[t3 + 1];
+      idxArr[t3 + 2] = rawIdx[t3 + 2];
+    }
+  }
+
+  // Re-center around pivotOffset (or centroid) so 4D systolic beating scales coaxially in-place
+  const pivot = pivotOffset ?? centroid;
+  for (let i = 0; i < vCount; i++) {
+    const o = i * 3;
+    threePos[o] -= pivot.x;
+    threePos[o + 1] -= pivot.y;
+    threePos[o + 2] -= pivot.z;
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.BufferAttribute(threePos, 3));
+  geometry.setIndex(new THREE.BufferAttribute(idxArr, 1));
+  geometry.computeVertexNormals();
+  geometry.computeBoundingBox();
+  geometry.computeBoundingSphere();
+
+  return {
+    geometry,
+    centroid,
+    flippedWinding,
+    signedVolumeCm3: Math.abs(vol6) / 6000,
+  };
+}
+
+interface RealCtAnatomyRig {
+  rootGroup: THREE.Group;
+  beatHeartPivot: THREE.Group;
+  aortaPivot: THREE.Group;
+  parts: Partial<Record<AnatomyMeshPartKey, THREE.Mesh>>;
+  heartMat: THREE.ShaderMaterial | null;
+  hasMeshes: boolean;
+}
+
+function createEmptyRealCtAnatomyRig(): RealCtAnatomyRig {
+  const rootGroup = new THREE.Group();
+  rootGroup.visible = false;
+  const beatHeartPivot = new THREE.Group();
+  const aortaPivot = new THREE.Group();
+  rootGroup.add(beatHeartPivot, aortaPivot);
+  return {
+    rootGroup,
+    beatHeartPivot,
+    aortaPivot,
+    parts: {},
+    heartMat: null,
+    hasMeshes: false,
+  };
+}
+
+function clearRealCtAnatomyRig(rig: RealCtAnatomyRig): void {
+  for (const key of Object.keys(rig.parts) as AnatomyMeshPartKey[]) {
+    const mesh = rig.parts[key];
+    if (!mesh) continue;
+    if (mesh.parent) mesh.parent.remove(mesh);
+    mesh.geometry.dispose();
+    if (Array.isArray(mesh.material)) mesh.material.forEach((m) => m.dispose());
+    else mesh.material.dispose();
+  }
+  rig.parts = {};
+  rig.heartMat = null;
+  rig.hasMeshes = false;
+  rig.rootGroup.visible = false;
+}
+
+function populateRealCtAnatomyRig(
+  rig: RealCtAnatomyRig,
+  anatomy: RealAnatomyMeshes,
+  targetRcaVal: number
+): boolean {
+  clearRealCtAnatomyRig(rig);
+  if (!anatomy || !anatomy.parts) return false;
+
+  const p = anatomy.parts;
+  let builtCount = 0;
+
+  // Compute shared cardiac centroid from `heart` (or `bloodPool`) so epicardium + 4 chambers beat coaxially
+  let sharedHeartPivot: THREE.Vector3 | undefined;
+  const builtHeart = p.heart ? buildRealAnatomyPartGeometry(p.heart) : null;
+  if (builtHeart) {
+    sharedHeartPivot = builtHeart.centroid.clone();
+    rig.beatHeartPivot.position.copy(sharedHeartPivot);
+
+    // 1. Real CT Outer Myocardium / Epicardium — sculpted translucent crimson Fresnel glass
+    const heartMat = new THREE.ShaderMaterial({
+      uniforms: {
+        uIschemiaFactor: { value: 0 },
+        uTargetRca: { value: targetRcaVal },
+        uBaseColor: { value: new THREE.Vector3(0.54, 0.14, 0.20) },
+        uRimColor: { value: new THREE.Vector3(0.80, 0.30, 0.38) },
+        uInteriorAlpha: { value: 0.085 },
+        uRimAlpha: { value: 0.36 },
+        uIschemiaStrength: { value: 0.9 },
+        uLocalPosNorm: { value: 0.017 },
+      },
+      vertexShader: MYOCARDIUM_VERT,
+      fragmentShader: MYOCARDIUM_FRAG,
+      transparent: true,
+      depthWrite: false,
+      side: THREE.FrontSide,
+    });
+    const heartMesh = new THREE.Mesh(builtHeart.geometry, heartMat);
+    heartMesh.renderOrder = 2;
+    rig.beatHeartPivot.add(heartMesh);
+    rig.parts.heart = heartMesh;
+    rig.heartMat = heartMat;
+    builtCount++;
+  }
+
+  // 2. Real CT 4-Chamber Contrast Cavity (`bloodPool`) — soft warm rose visible inside myocardium
+  if (p.bloodPool) {
+    const builtBp = buildRealAnatomyPartGeometry(p.bloodPool, sharedHeartPivot);
+    if (builtBp) {
+      if (!sharedHeartPivot) {
+        sharedHeartPivot = builtBp.centroid.clone();
+        rig.beatHeartPivot.position.copy(sharedHeartPivot);
+      }
+      const bpMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Vector3(0.76, 0.30, 0.36) },
+          uRimColor: { value: new THREE.Vector3(0.94, 0.54, 0.58) },
+          uInteriorAlpha: { value: 0.055 },
+          uRimAlpha: { value: 0.24 },
+        },
+        vertexShader: GREAT_VESSEL_VERT,
+        fragmentShader: GREAT_VESSEL_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+      const bpMesh = new THREE.Mesh(builtBp.geometry, bpMat);
+      bpMesh.renderOrder = 1;
+      rig.beatHeartPivot.add(bpMesh);
+      rig.parts.bloodPool = bpMesh;
+      builtCount++;
+    }
+  }
+
+  // 3. Real CT Aortic Root + 3 Sinuses + Full Arch + Supra-Aortic Branches + Descending Aorta
+  if (p.aorta) {
+    const builtAo = buildRealAnatomyPartGeometry(p.aorta);
+    if (builtAo) {
+      rig.aortaPivot.position.copy(builtAo.centroid);
+      const aoMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Vector3(0.78, 0.34, 0.24) },
+          uRimColor: { value: new THREE.Vector3(0.98, 0.64, 0.38) },
+          uInteriorAlpha: { value: 0.10 },
+          uRimAlpha: { value: 0.42 },
+        },
+        vertexShader: GREAT_VESSEL_VERT,
+        fragmentShader: GREAT_VESSEL_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+      const aoMesh = new THREE.Mesh(builtAo.geometry, aoMat);
+      aoMesh.renderOrder = 3;
+      rig.aortaPivot.add(aoMesh);
+      rig.parts.aorta = aoMesh;
+      builtCount++;
+    }
+  }
+
+  // 4. Real CT Pulmonary Artery / Veins (`pulmonary`) — cool slate-cyan translucent glass
+  if (p.pulmonary) {
+    const builtPa = buildRealAnatomyPartGeometry(p.pulmonary);
+    if (builtPa) {
+      const paMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Vector3(0.24, 0.56, 0.74) },
+          uRimColor: { value: new THREE.Vector3(0.48, 0.80, 0.96) },
+          uInteriorAlpha: { value: 0.055 },
+          uRimAlpha: { value: 0.28 },
+        },
+        vertexShader: GREAT_VESSEL_VERT,
+        fragmentShader: GREAT_VESSEL_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+      const paMesh = new THREE.Mesh(builtPa.geometry, paMat);
+      paMesh.position.copy(builtPa.centroid);
+      paMesh.renderOrder = 2;
+      rig.rootGroup.add(paMesh);
+      rig.parts.pulmonary = paMesh;
+      builtCount++;
+    }
+  }
+
+  // 5. Real CT SVC / IVC (`venaCava`) — subtle cool indigo translucent glass
+  if (p.venaCava) {
+    const builtVc = buildRealAnatomyPartGeometry(p.venaCava);
+    if (builtVc) {
+      const vcMat = new THREE.ShaderMaterial({
+        uniforms: {
+          uColor: { value: new THREE.Vector3(0.34, 0.36, 0.72) },
+          uRimColor: { value: new THREE.Vector3(0.58, 0.62, 0.94) },
+          uInteriorAlpha: { value: 0.045 },
+          uRimAlpha: { value: 0.24 },
+        },
+        vertexShader: GREAT_VESSEL_VERT,
+        fragmentShader: GREAT_VESSEL_FRAG,
+        transparent: true,
+        depthWrite: false,
+        side: THREE.FrontSide,
+      });
+      const vcMesh = new THREE.Mesh(builtVc.geometry, vcMat);
+      vcMesh.position.copy(builtVc.centroid);
+      vcMesh.renderOrder = 2;
+      rig.rootGroup.add(vcMesh);
+      rig.parts.venaCava = vcMesh;
+      builtCount++;
+    }
+  }
+
+  rig.hasMeshes = builtCount > 0;
+  rig.rootGroup.visible = rig.hasMeshes;
+  return rig.hasMeshes;
+}
+
+// ============================================================================
+// Synchronized 3D MPR Slice Indicator Frames (Active in Split: CT + 3D Mode!)
+// ============================================================================
+
+interface MprSlicePlanesRig {
+  group: THREE.Group;
+  axialPlane: THREE.Group;
+  coronalPlane: THREE.Group;
+  sagittalPlane: THREE.Group;
+  crosshairDot: THREE.Mesh;
+  center: THREE.Vector3;
+}
+
+function createSliceIndicatorPlane(w: number, h: number, colorHex: number): THREE.Group {
+  const g = new THREE.Group();
+  const planeGeo = new THREE.PlaneGeometry(w, h);
+  const fillMat = new THREE.MeshBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity: 0.045,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+  });
+  const fillMesh = new THREE.Mesh(planeGeo, fillMat);
+  fillMesh.renderOrder = 13;
+
+  const edgesGeo = new THREE.EdgesGeometry(planeGeo);
+  const lineMat = new THREE.LineBasicMaterial({
+    color: colorHex,
+    transparent: true,
+    opacity: 0.42,
+    depthWrite: false,
+  });
+  const border = new THREE.LineSegments(edgesGeo, lineMat);
+  border.renderOrder = 13;
+
+  g.add(fillMesh, border);
+  return g;
+}
+
+function buildMprSlicePlanesRig(center: THREE.Vector3, spanMm: number): MprSlicePlanesRig {
+  const group = new THREE.Group();
+  group.visible = false;
+  const size = clamp(spanMm * 1.12, 118, 168);
+
+  // Axial (Z_lps -> Three Y): horizontal XZ plane
+  const axialPlane = createSliceIndicatorPlane(size, size, 0x38bdf8);
+  axialPlane.rotation.x = -Math.PI * 0.5;
+  group.add(axialPlane);
+
+  // Coronal (Y_lps -> Three -Z): vertical XY plane
+  const coronalPlane = createSliceIndicatorPlane(size, size, 0x34d399);
+  group.add(coronalPlane);
+
+  // Sagittal (X_lps -> Three X): vertical YZ plane
+  const sagittalPlane = createSliceIndicatorPlane(size, size, 0xf59e0b);
+  sagittalPlane.rotation.y = Math.PI * 0.5;
+  group.add(sagittalPlane);
+
+  // Subtle glowing 3-plane intersection crosshair marker
+  const dotGeo = new THREE.SphereGeometry(1.45, 10, 8);
+  const dotMat = new THREE.MeshBasicMaterial({
+    color: 0xe6f2ff,
+    transparent: true,
+    opacity: 0.85,
+    depthWrite: false,
+  });
+  const crosshairDot = new THREE.Mesh(dotGeo, dotMat);
+  crosshairDot.renderOrder = 14;
+  group.add(crosshairDot);
+
+  return {
+    group,
+    axialPlane,
+    coronalPlane,
+    sagittalPlane,
+    crosshairDot,
+    center: center.clone(),
+  };
+}
+
 function disposeObject3D(obj: THREE.Object3D): void {
   obj.traverse((child) => {
     const m = child as THREE.Mesh;
@@ -1873,6 +2276,10 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
   showScctLabels,
   showCalloutPins,
   examMode,
+  anatomyMeshUrl,
+  inlineAnatomyMeshes,
+  visibleAnatomyParts,
+  mprSlicePlanesMm = null,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -1880,6 +2287,39 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
   const [showMyo, setShowMyo] = useState(true);
   const [showFlow, setShowFlow] = useState(true);
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+  const [realCtMeshLoaded, setRealCtMeshLoaded] = useState(false);
+
+  const resolvedInlineMeshes = inlineAnatomyMeshes ?? cardiacCase.inlineAnatomyMeshes;
+  const resolvedMeshUrl = anatomyMeshUrl ?? cardiacCase.ctAnatomyMeshUrl;
+  const [fetchedAnatomyState, setFetchedAnatomyState] = useState<{
+    url: string;
+    meshes: RealAnatomyMeshes;
+  } | null>(null);
+
+  useEffect(() => {
+    if (resolvedInlineMeshes || !resolvedMeshUrl) {
+      return;
+    }
+    let cancelled = false;
+    loadRealAnatomyMeshes(resolvedMeshUrl)
+      .then((meshes) => {
+        if (!cancelled) setFetchedAnatomyState({ url: resolvedMeshUrl, meshes });
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setFetchedAnatomyState((prev) => (prev?.url === resolvedMeshUrl ? null : prev));
+        }
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [resolvedInlineMeshes, resolvedMeshUrl]);
+
+  const activeRealAnatomy =
+    resolvedInlineMeshes ??
+    (fetchedAnatomyState && fetchedAnatomyState.url === resolvedMeshUrl
+      ? fetchedAnatomyState.meshes
+      : null);
 
   const effectiveExam = Boolean(examMode || simState?.examMode);
   const effectiveAnnotation = lesionAnnotation ?? cardiacCase.lesionAnnotation;
@@ -1911,6 +2351,10 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
   const scctAnchorsRef = useRef(scctAnchors);
   const effectivePinsRef = useRef(effectivePins);
   const effectiveAnnotationRef = useRef(effectiveAnnotation);
+  const visibleAnatomyPartsRef = useRef(visibleAnatomyParts);
+  const mprSlicePlanesRef = useRef(mprSlicePlanesMm);
+  const activeRealAnatomyRef = useRef<RealAnatomyMeshes | null>(activeRealAnatomy);
+  const realRigSyncRef = useRef<((anatomy: RealAnatomyMeshes | null) => void) | null>(null);
 
   simRef.current = simState;
   showMyoRef.current = showMyo;
@@ -1920,6 +2364,16 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
   scctAnchorsRef.current = scctAnchors;
   effectivePinsRef.current = effectivePins;
   effectiveAnnotationRef.current = effectiveAnnotation;
+  visibleAnatomyPartsRef.current = visibleAnatomyParts;
+  mprSlicePlanesRef.current = mprSlicePlanesMm;
+  activeRealAnatomyRef.current = activeRealAnatomy;
+
+  // Live-swap real CT meshes into the existing WebGL scene without resetting camera or context
+  useEffect(() => {
+    if (realRigSyncRef.current) {
+      realRigSyncRef.current(activeRealAnatomy);
+    }
+  }, [activeRealAnatomy]);
 
   const orbitRef = useRef({
     theta: 0.35,
@@ -2020,12 +2474,16 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
     const span = Number.isFinite(minX)
       ? Math.max(58, maxX - minX, maxY - minY, maxZ - minZ)
       : 105;
-    const defaultRad = clamp(span * (simRef.current ? 1.85 : 1.65), 110, 260);
+    const defaultRad = clamp(
+      span * (simRef.current ? 1.85 : graph.targetSystem === 'RCA' ? 1.78 : 1.68),
+      115,
+      265
+    );
 
     const orb = orbitRef.current;
     orb.defaultTarget.copy(center);
     orb.defaultRadius = defaultRad;
-    orb.defaultTheta = graph.targetSystem === 'RCA' ? THREE.MathUtils.degToRad(40) : THREE.MathUtils.degToRad(-18);
+    orb.defaultTheta = graph.targetSystem === 'RCA' ? THREE.MathUtils.degToRad(26) : THREE.MathUtils.degToRad(-18);
     orb.defaultPhi = 1.34;
     orb.target.copy(center);
     orb.radius = defaultRad;
@@ -2036,12 +2494,34 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
     orb.desiredTheta = orb.defaultTheta;
     orb.desiredPhi = orb.defaultPhi;
 
-    // 1. Beating 4-Chamber Heart + Real Translucent Ascending Aorta & Aortic Arch
-    const heartShell = buildHeartShellGroup(graph);
+    // 1a. Real CT-Extracted 5-Part Anatomical 3D Mesh Rig (Primary — replaces procedural shell on load!)
     const targetRcaVal = graph.targetSystem === 'RCA' ? 1 : 0;
+    const realCtRig = createEmptyRealCtAnatomyRig();
+    scene.add(realCtRig.rootGroup);
+
+    // 1b. Legacy Procedural 4-Chamber Shell (ONLY visible during <150ms async fetch or if no CT mesh exists)
+    const heartShell = buildHeartShellGroup(graph);
     heartShell.lvMat.uniforms.uTargetRca.value = targetRcaVal;
     heartShell.rvMat.uniforms.uTargetRca.value = targetRcaVal;
     scene.add(heartShell.group);
+
+    // 1c. Synchronized 3D MPR Slice Indicator Frames (visible when mprSlicePlanesMm is active in Split mode)
+    const mprPlanesRig = buildMprSlicePlanesRig(center, span);
+    scene.add(mprPlanesRig.group);
+
+    const syncRealAnatomy = (anatomy: RealAnatomyMeshes | null) => {
+      if (anatomy) {
+        const ok = populateRealCtAnatomyRig(realCtRig, anatomy, targetRcaVal);
+        heartShell.group.visible = !ok && showMyoRef.current;
+        setRealCtMeshLoaded(ok);
+      } else {
+        clearRealCtAnatomyRig(realCtRig);
+        heartShell.group.visible = showMyoRef.current;
+        setRealCtMeshLoaded(false);
+      }
+    };
+    realRigSyncRef.current = syncRealAnatomy;
+    syncRealAnatomy(activeRealAnatomyRef.current);
 
     // 2. Seamless 16-Sided Welded Coronary Tree (Two-Pass Depth-Prepass Fresnel Glass!)
     const treeBuild = buildCoronaryTreeGeometry(graph);
@@ -2372,27 +2852,85 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
       const sResp = breathHold ? 0 : respEnvelope(respPhase);
       const respDz = -6.5 * sResp;
 
-      // Animate 4-Chamber Heart Shell contraction, subtle atrial kick & respiratory glide
-      heartShell.group.visible = showMyoRef.current;
-      if (showMyoRef.current) {
-        const ischemiaAmt = sim
-          ? sim.hemo.timiGrade < 3
-            ? clamp(sim.lesion.percentDiameterStenosis / 100, 0.25, 0.95)
-            : clamp(sim.hemo.stElevationMm / 4, 0, 0.45)
-          : cardiacCase.clinicalSyndrome === 'STEMI'
-          ? 0.82
-          : 0.28;
-        heartShell.lvMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
-        heartShell.rvMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
+      // Animate Real CT-Extracted 5-Part Heart/Aorta/PA/SVC Meshes (or <150ms procedural fallback)
+      const ischemiaAmt = sim
+        ? sim.hemo.timiGrade < 3
+          ? clamp(sim.lesion.percentDiameterStenosis / 100, 0.25, 0.95)
+          : clamp(sim.hemo.stElevationMm / 4, 0, 0.45)
+        : cardiacCase.clinicalSyndrome === 'STEMI'
+        ? 0.82
+        : 0.28;
 
-        const lvScale = 1 - 0.072 * sCont * (1 - ischemiaAmt * 0.45);
-        heartShell.ventriclesGroup.scale.set(lvScale, 1 - 0.044 * sCont, lvScale);
-        heartShell.ventriclesGroup.position.set(-2.0 * sCont, 2.0 * sCont, -1.4 * sCont);
-        heartShell.ventriclesGroup.rotation.y = 0.08 * sCont;
+      if (realCtRig.hasMeshes) {
+        heartShell.group.visible = false;
+        realCtRig.rootGroup.visible = true;
+        const myoOn = showMyoRef.current;
+        const vis = visibleAnatomyPartsRef.current;
 
-        const atrialKick = 0.032 * Math.exp(-Math.pow((cardiacPhase - 0.90) / 0.06, 2));
-        heartShell.atriaGroup.scale.setScalar(1 - atrialKick + 0.018 * sCont);
-        heartShell.group.position.set(0, respDz * 0.65, 0);
+        if (realCtRig.parts.heart) {
+          realCtRig.parts.heart.visible = myoOn && vis?.heart !== false;
+        }
+        if (realCtRig.parts.bloodPool) {
+          realCtRig.parts.bloodPool.visible = myoOn && vis?.bloodPool !== false;
+        }
+        if (realCtRig.parts.aorta) {
+          realCtRig.parts.aorta.visible = vis?.aorta !== false;
+        }
+        if (realCtRig.parts.pulmonary) {
+          realCtRig.parts.pulmonary.visible =
+            vis?.pulmonary !== undefined ? vis.pulmonary : myoOn;
+        }
+        if (realCtRig.parts.venaCava) {
+          realCtRig.parts.venaCava.visible =
+            vis?.venaCava !== undefined ? vis.venaCava : myoOn;
+        }
+
+        if (realCtRig.heartMat) {
+          realCtRig.heartMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
+        }
+
+        // Subtle 4D systolic beating contraction around real CT cardiac centroid
+        const lvScale = 1 - 0.055 * sCont * (1 - ischemiaAmt * 0.45);
+        realCtRig.beatHeartPivot.scale.set(lvScale, 1 - 0.032 * sCont, lvScale);
+        realCtRig.beatHeartPivot.rotation.y = 0.045 * sCont;
+
+        // Subtle systolic arterial pulse (+1.5%) on real CT aorta
+        const aoPulse = 1 + 0.015 * sCont;
+        realCtRig.aortaPivot.scale.set(aoPulse, 1 + 0.006 * sCont, aoPulse);
+
+        realCtRig.rootGroup.position.set(0, respDz * 0.55, 0);
+      } else {
+        heartShell.group.visible = showMyoRef.current;
+        if (showMyoRef.current) {
+          heartShell.lvMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
+          heartShell.rvMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
+
+          const lvScale = 1 - 0.072 * sCont * (1 - ischemiaAmt * 0.45);
+          heartShell.ventriclesGroup.scale.set(lvScale, 1 - 0.044 * sCont, lvScale);
+          heartShell.ventriclesGroup.position.set(-2.0 * sCont, 2.0 * sCont, -1.4 * sCont);
+          heartShell.ventriclesGroup.rotation.y = 0.08 * sCont;
+
+          const atrialKick = 0.032 * Math.exp(-Math.pow((cardiacPhase - 0.90) / 0.06, 2));
+          heartShell.atriaGroup.scale.setScalar(1 - atrialKick + 0.018 * sCont);
+          heartShell.group.position.set(0, respDz * 0.65, 0);
+        }
+      }
+
+      // Synchronized 3D MPR Slice Indicator Frames (active in Split: CT + 3D audit mode)
+      const mpr = mprSlicePlanesRef.current;
+      if (mpr && Number.isFinite(mpr.x) && Number.isFinite(mpr.y) && Number.isFinite(mpr.z)) {
+        mprPlanesRig.group.visible = true;
+        const c = mprPlanesRig.center;
+        // Axial (Z_lps -> Three Y)
+        mprPlanesRig.axialPlane.position.set(c.x, mpr.z, c.z);
+        // Coronal (Y_lps -> Three -Z)
+        mprPlanesRig.coronalPlane.position.set(c.x, c.y, -mpr.y);
+        // Sagittal (X_lps -> Three X)
+        mprPlanesRig.sagittalPlane.position.set(mpr.x, c.y, c.z);
+        // 3-plane intersection crosshair dot
+        mprPlanesRig.crosshairDot.position.set(mpr.x, mpr.z, -mpr.y);
+      } else {
+        mprPlanesRig.group.visible = false;
       }
 
       let activePos: Float32Array;
@@ -2952,6 +3490,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
     rafId = window.requestAnimationFrame(animate);
 
     return () => {
+      realRigSyncRef.current = null;
       window.cancelAnimationFrame(rafId);
       ro.disconnect();
       dom.removeEventListener('pointerdown', onPointerDown);
@@ -2964,6 +3503,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
       lzTorusGeo.dispose();
       lzProxMat.dispose();
       lzDistMat.dispose();
+      clearRealCtAnatomyRig(realCtRig);
       disposeObject3D(scene);
       renderer.dispose();
       if (dom.parentElement === canvasHost) canvasHost.removeChild(dom);
@@ -3116,12 +3656,20 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
         </div>
       )}
 
-      {/* Top-Left 3D Heart Badge + Clickable MYO & FLOW Pills */}
+      {/* Top-Left 3D Heart Badge + CT MESH Provenance + Clickable MYO & FLOW Pills */}
       <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1 z-10 max-w-[calc(100%-178px)]">
         <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border bg-[#11161f]/90 border-[#263142] text-[#d8e0ea] font-mono text-[9.5px] font-semibold tracking-wider whitespace-nowrap">
           <span className="w-1.5 h-1.5 rounded-full bg-[#2d936c]" />
           {compact ? '3D' : '4D HEART'}
         </span>
+        {realCtMeshLoaded && !effectiveExam && (
+          <span
+            title="Real CT-extracted 3D cardiac & great-vessel surface meshes (TotalSegmentator + nnU-Net)"
+            className="inline-flex items-center px-1.5 py-0.5 rounded border bg-[#0e1b29]/90 border-[#2c4f6b] text-[#8bc5f0] font-mono text-[9px] font-semibold tracking-wider whitespace-nowrap"
+          >
+            CT MESH
+          </span>
+        )}
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}

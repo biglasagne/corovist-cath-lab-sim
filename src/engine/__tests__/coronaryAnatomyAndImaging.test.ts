@@ -21,6 +21,12 @@ import {
 } from '../cardiacKinematics';
 import { renderIvusOctCrossSection } from '../intravascularImaging';
 import {
+  COROVIST_SEG_LABELS,
+  decompressMaybeGzip,
+  dequantizeSurfaceMeshPositions,
+  runLocalBrowserAutoSegmentation,
+} from '../realAnatomyAssets';
+import {
   buildCoronaryGraphFromAngioTrace,
   buildCoronaryGraphFromCenterlinePoints,
   buildCoronaryGraphFromMprWaypoints,
@@ -211,6 +217,15 @@ describe('CoroVIST v2.0 Real Human Coronary Library (12 Cases) & 7 Templates', (
     for (const rc of realCtCases) {
       expect(rc.ctMprUrl).toMatch(/^\.\/ct-volumes\/.+\.nii\.gz$/);
       expect(rc.ctMprLabel).toBeTruthy();
+      expect(rc.ctSegMaskUrl).toMatch(/^\.\/ct-volumes\/.+\.seg\.gz$/);
+      expect(rc.ctAnatomyMeshUrl).toMatch(/^\.\/ct-volumes\/.+_meshes\.json\.gz$/);
+    }
+
+    // All 13/13 built-in real human cases must reference a genuine CT-extracted 3D cardiac anatomy mesh
+    for (const c of cases) {
+      expect(c.ctAnatomyMeshUrl, `Missing ctAnatomyMeshUrl on ${c.id}`).toMatch(
+        /^\.\/ct-volumes\/.+_meshes\.json\.gz$/
+      );
     }
 
     for (const c of cases) {
@@ -380,6 +395,108 @@ describe('CoroVIST v2.0 Real Human Coronary Library (12 Cases) & 7 Templates', (
       const slice = extractMprSlice(vol, 'axial', 36, 800, 250);
       expect(slice.rgba.length).toBe(96 * 96 * 4);
     }
+  });
+
+  it('verifies all 3 real AI segmentation masks (.seg.gz), all 3 real CT 3D anatomy meshes (_meshes.json.gz) & local browser auto-segmentation', async () => {
+    expect(COROVIST_SEG_LABELS).toHaveLength(8);
+    expect(COROVIST_SEG_LABELS.map((l) => l.id)).toEqual([1, 2, 3, 4, 5, 6, 7, 8]);
+
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync(p: string): Uint8Array;
+    };
+
+    // 1. All 3 real GPU AI segmentation masks (.seg.gz) decompress cleanly to 96*96*72 = 663,552 bytes
+    const segSpecs = [
+      { path: 'public/ct-volumes/cta_cardio_real.seg.gz', requireRca: false },
+      { path: 'public/ct-volumes/vmr_0066_coro_cta.seg.gz', requireRca: true },
+      { path: 'public/ct-volumes/vmr_0076_cabg_cta.seg.gz', requireRca: true },
+    ];
+    for (const spec of segSpecs) {
+      const rawGz = new Uint8Array(fsMod.readFileSync(spec.path));
+      const mask = await decompressMaybeGzip(rawGz);
+      expect(mask.byteLength).toBe(96 * 96 * 72);
+
+      const counts = new Int32Array(9);
+      for (let i = 0; i < mask.length; i++) {
+        if (mask[i] <= 8) counts[mask[i]]++;
+      }
+      expect(counts[1], `Missing myocardium(1) in ${spec.path}`).toBeGreaterThan(2000);
+      expect(counts[2], `Missing bloodPool(2) in ${spec.path}`).toBeGreaterThan(2000);
+      expect(counts[3], `Missing aorta(3) in ${spec.path}`).toBeGreaterThan(1000);
+      expect(counts[6], `Missing lca(6) in ${spec.path}`).toBeGreaterThan(50);
+      if (spec.requireRca) {
+        expect(counts[7], `Missing rca(7) in ${spec.path}`).toBeGreaterThan(50);
+      }
+    }
+
+    // 2. All 3 real CT-extracted 3D cardiac anatomy mesh packages (_meshes.json.gz)
+    const meshPaths = [
+      'public/ct-volumes/cta_cardio_meshes.json.gz',
+      'public/ct-volumes/vmr_0066_meshes.json.gz',
+      'public/ct-volumes/vmr_0076_meshes.json.gz',
+    ];
+    for (const mp of meshPaths) {
+      const rawGz = new Uint8Array(fsMod.readFileSync(mp));
+      const plain = await decompressMaybeGzip(rawGz);
+      const parsed = JSON.parse(new TextDecoder('utf-8').decode(plain)) as {
+        schemaVersion: string;
+        parts: Record<
+          string,
+          { scale: number; vCount: number; tCount: number; positions: number[]; indices: number[] }
+        >;
+      };
+      expect(parsed.schemaVersion).toBe('corovist.meshes.v1');
+      for (const partKey of ['heart', 'bloodPool', 'aorta', 'pulmonary', 'venaCava']) {
+        const part = parsed.parts[partKey];
+        expect(part, `Missing mesh part ${partKey} in ${mp}`).toBeDefined();
+        expect(part.vCount).toBeGreaterThan(100);
+        expect(part.tCount).toBeGreaterThan(200);
+      }
+
+      // Verify realistic human cardiac dimensions (> 80 mm and < 240 mm span in LPS mm)
+      const heartPos = dequantizeSurfaceMeshPositions(parsed.parts.heart);
+      let minX = Infinity,
+        maxX = -Infinity,
+        minY = Infinity,
+        maxY = -Infinity,
+        minZ = Infinity,
+        maxZ = -Infinity;
+      for (let i = 0; i < heartPos.length; i += 3) {
+        const x = heartPos[i],
+          y = heartPos[i + 1],
+          z = heartPos[i + 2];
+        if (x < minX) minX = x;
+        if (x > maxX) maxX = x;
+        if (y < minY) minY = y;
+        if (y > maxY) maxY = y;
+        if (z < minZ) minZ = z;
+        if (z > maxZ) maxZ = z;
+      }
+      const cardiacSpanMm = Math.max(maxX - minX, maxY - minY, maxZ - minZ);
+      expect(cardiacSpanMm, `Unrealistic cardiac span ${cardiacSpanMm} mm in ${mp}`).toBeGreaterThan(80);
+      expect(cardiacSpanMm, `Unrealistic cardiac span ${cardiacSpanMm} mm in ${mp}`).toBeLessThan(240);
+    }
+
+    // 3. Zero-upload browser-local auto-segmentation on real cta_cardio_real.nii.gz
+    const ctaBytes = fsMod.readFileSync('public/ct-volumes/cta_cardio_real.nii.gz');
+    const ctaVol = await parseNiftiBuffer(new Uint8Array(ctaBytes).buffer, 'cta_cardio_real.nii.gz');
+    const t0 = performance.now();
+    const localSeg = runLocalBrowserAutoSegmentation(ctaVol, 'LCA');
+    const elapsedMs = performance.now() - t0;
+
+    expect(localSeg.segMask.byteLength).toBe(96 * 96 * 72);
+    expect(localSeg.stats.heartVoxels).toBeGreaterThan(5000);
+    expect(localSeg.stats.aortaVoxels).toBeGreaterThan(500);
+    expect(localSeg.waypointsMm.length).toBeGreaterThanOrEqual(4);
+    expect(elapsedMs).toBeLessThan(1200);
+
+    const localCounts = new Int32Array(9);
+    for (let i = 0; i < localSeg.segMask.length; i++) {
+      if (localSeg.segMask[i] <= 8) localCounts[localSeg.segMask[i]]++;
+    }
+    expect(localCounts[1]).toBeGreaterThan(1000); // Myocardium
+    expect(localCounts[2]).toBeGreaterThan(1000); // Blood Pool
+    expect(localCounts[3]).toBeGreaterThan(500); // Aorta
   });
 });
 

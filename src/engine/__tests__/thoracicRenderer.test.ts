@@ -11,13 +11,17 @@ import {
   renderThoracicFluoroFrame,
 } from '../webglThoracicEngine';
 import { isRealThoraxCtReady } from '../realThoraxCtVolume';
+import { decompressMaybeGzip } from '../realAnatomyAssets';
+import { buildRealAnatomyPartGeometry } from '../../components/BeatingHeart3D';
 import { getCardiacCases } from '../../data/cardiacCases';
 import { createInitialKinematics } from '../cardiacKinematics';
 import type {
+  AnatomyMeshPartKey,
   CardiacCArmAngles,
   CardiacSimulationState,
   PciDeviceId,
   PciDeviceState,
+  RealAnatomyMeshes,
 } from '../../types/coronary';
 
 function makeAngles(laoRaoDeg: number, cranCaudDeg: number): CardiacCArmAngles {
@@ -604,6 +608,70 @@ describe('webglThoracicEngine — fallback rendering & AEC kVp response', () => 
       expect(Number.isFinite(res.kVp)).toBe(true);
       expect(Number.isFinite(res.mA)).toBe(true);
       expect((ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(2);
+    }
+  });
+});
+
+describe('BeatingHeart3D — real CT-extracted 5-part surface mesh geometry & outward winding', () => {
+  it('converts all 3 bundled real CT anatomy meshes to Three.js space with strictly outward normals', async () => {
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync(p: URL): Uint8Array;
+    };
+    const files = [
+      'cta_cardio_meshes.json.gz',
+      'vmr_0066_meshes.json.gz',
+      'vmr_0076_meshes.json.gz',
+    ];
+    const expectedParts: AnatomyMeshPartKey[] = ['heart', 'bloodPool', 'aorta', 'pulmonary', 'venaCava'];
+
+    for (const file of files) {
+      const fileUrl = new URL(`../../../public/ct-volumes/${file}`, import.meta.url);
+      const raw = new Uint8Array(fsMod.readFileSync(fileUrl));
+      const plain = await decompressMaybeGzip(raw);
+      const parsed = JSON.parse(new TextDecoder('utf-8').decode(plain)) as RealAnatomyMeshes;
+
+      for (const partKey of expectedParts) {
+        const part = parsed.parts[partKey];
+        expect(part, `${file}:${partKey}`).toBeDefined();
+        const built = buildRealAnatomyPartGeometry(part!);
+        expect(built, `${file}:${partKey} built`).not.toBeNull();
+        expect(built!.signedVolumeCm3).toBeGreaterThan(15);
+
+        const pos = built!.geometry.getAttribute('position');
+        const nrm = built!.geometry.getAttribute('normal');
+        const idx = built!.geometry.getIndex();
+        expect(pos.count).toBeGreaterThan(200);
+        expect(nrm.count).toBe(pos.count);
+        expect(idx).not.toBeNull();
+
+        // Verify signed volume AFTER winding correction is strictly positive (outward CCW!)
+        let checkVol6 = 0;
+        const P = pos.array as Float32Array;
+        const I = idx!.array;
+        for (let t = 0; t < I.length; t += 3) {
+          const a = I[t] * 3;
+          const b = I[t + 1] * 3;
+          const c = I[t + 2] * 3;
+          checkVol6 +=
+            P[a] * (P[b + 1] * P[c + 2] - P[b + 2] * P[c + 1]) +
+            P[a + 1] * (P[b + 2] * P[c] - P[b] * P[c + 2]) +
+            P[a + 2] * (P[b] * P[c + 1] - P[b + 1] * P[c]);
+        }
+        expect(checkVol6).toBeGreaterThan(0);
+
+        // Verify outward vertex normals & zero NaN values
+        let outwardDotSum = 0;
+        const N = nrm.array as Float32Array;
+        for (let i = 0; i < pos.count; i++) {
+          const o = i * 3;
+          expect(Number.isFinite(P[o])).toBe(true);
+          expect(Number.isFinite(N[o])).toBe(true);
+          outwardDotSum += P[o] * N[o] + P[o + 1] * N[o + 1] + P[o + 2] * N[o + 2];
+        }
+        expect(outwardDotSum).toBeGreaterThan(0);
+
+        built!.geometry.dispose();
+      }
     }
   });
 });
