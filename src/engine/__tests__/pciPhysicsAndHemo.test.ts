@@ -26,6 +26,7 @@ import {
   deferPciWithOmt,
   equalizePressureWire,
   evaluateDirectionalBulgeMm,
+  getGuideInsertionBounds,
   rotateActivePciTorque,
   setActivePciDevice,
   setIndeflatorTargetAtm,
@@ -119,10 +120,11 @@ describe('CoroVIST 4D Comoving PCI Physics, Mac-Lab Hemodynamics & 5-Case Autopi
     expect(lcaDia - rcaDia).toBeGreaterThan(0.15);
   });
 
-  it('2. Guarantees ZERO 4D wire wall escape across 360° torque & full beating cardiac cycle (RCA, LAD, Kawasaki Aneurysm & Post-CABG SVG)', () => {
+  it('2. Guarantees ZERO 4D wire wall escape across 360° torque & full beating cardiac cycle (RCA, LAD, Real CT CTA-Cardio, Kawasaki Aneurysm & Post-CABG SVG)', () => {
     const testCases = [
       findCase('stemi_rca_mid'),
       findCase('calcific_lad_mid'),
+      findCase('cta-cardio-real-lad'),
       findCase('kawasaki-giant-aneurysm'),
       findCase('post-cabg-svg-pci'),
     ];
@@ -460,8 +462,8 @@ describe('CoroVIST 4D Comoving PCI Physics, Mac-Lab Hemodynamics & 5-Case Autopi
     expect(rep.timeline[0].eventCode).toBe('TEST_EVENT');
   });
 
-  it('7. Runs full Clinical Autopilot cleanly across ALL 12 real human ACC/SCAI cases (score >= 92, 0 complications)', () => {
-    expect(cases.length).toBe(12);
+  it('7. Runs full Clinical Autopilot cleanly across ALL 13 real human ACC/SCAI cases (score >= 92, 0 complications)', () => {
+    expect(cases.length).toBe(13);
 
     for (const cardiacCase of cases) {
       let state = createInitialCardiacSimState(cardiacCase);
@@ -528,7 +530,7 @@ describe('CoroVIST 4D Comoving PCI Physics, Mac-Lab Hemodynamics & 5-Case Autopi
     expect(stemiDef.metrics.deferredPciAppropriately).toBe(false);
   });
 
-  it('9. Continues straight down main target trunk at neutral 0° torque across all 12 real cases while deliberate torque cleanly enters side branches (D1)', () => {
+  it('9. Continues straight down main target trunk at neutral 0° torque across all 13 real cases while deliberate torque cleanly enters side branches (D1)', () => {
     for (const cardiacCase of cases) {
       let state = createInitialCardiacSimState(cardiacCase);
       // Advance wire with neutral 0° torque all the way past the culprit lesion
@@ -887,6 +889,46 @@ describe('CoroVIST 4D Comoving PCI Physics, Mac-Lab Hemodynamics & 5-Case Autopi
       expect(state.lesion.stented).toBe(true);
       expect(state.hemo.timiGrade).toBe(3);
       expect(score.overallScore, `Low score on ${customCase.id}: ${score.summary}`).toBeGreaterThanOrEqual(90);
+    }
+  });
+
+  it('13. Seats 6F Guide coaxially (~2.0 mm) along the smooth real VMR Aortic Arch with zero kinks across ALL 13 real human cases', () => {
+    expect(cases.length).toBe(13);
+
+    for (const cardiacCase of cases) {
+      const state = createInitialCardiacSimState(cardiacCase);
+      const guide = state.coaxial.devices.guide;
+      const wire = state.coaxial.devices.wire;
+      const bounds = getGuideInsertionBounds(cardiacCase.graph);
+
+      expect(bounds.ostiumArcMm).toBeGreaterThan(120);
+      expect(state.coaxial.guideSeating.status).toBe('coaxial');
+      expect(state.coaxial.guideSeating.ostialDepthMm).toBeCloseTo(2.0, 1);
+      expect(state.hemo.pressureStatus).toBe('normal');
+      expect(guide.curvePoints.length).toBeGreaterThanOrEqual(55);
+      expect(wire.insertionMm).toBeGreaterThan(guide.insertionMm);
+      expect(wire.jTipPoints?.length).toBe(10);
+
+      // Verify smooth kink-free arch + sinus + ostial guide curve (< 30° max vertex turn)
+      let maxTurnDeg = 0;
+      for (let i = 1; i < guide.curvePoints.length - 1; i++) {
+        const a = guide.curvePoints[i - 1].position;
+        const b = guide.curvePoints[i].position;
+        const c = guide.curvePoints[i + 1].position;
+        const v1 = vec3Sub(b, a);
+        const v2 = vec3Sub(c, b);
+        const l1 = vec3Len(v1);
+        const l2 = vec3Len(v2);
+        if (l1 > 1e-4 && l2 > 1e-4) {
+          const cos = Math.max(-1, Math.min(1, vec3Dot(v1, v2) / (l1 * l2)));
+          const deg = (Math.acos(cos) * 180) / Math.PI;
+          if (deg > maxTurnDeg) maxTurnDeg = deg;
+        }
+      }
+      expect(
+        maxTurnDeg,
+        `Guide curve kink on ${cardiacCase.id}: ${maxTurnDeg.toFixed(1)}°`,
+      ).toBeLessThan(30);
     }
   });
 });

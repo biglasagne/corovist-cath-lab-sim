@@ -1,0 +1,31 @@
+{
+  "dims": [
+    144,
+    128,
+    128
+  ],
+  "minMm": [
+    -185.0,
+    -150.0,
+    -175.0
+  ],
+  "maxMm": [
+    185.0,
+    165.0,
+    155.0
+  ],
+  "spacingMm": [
+    2.587,
+    2.48,
+    2.598
+  ],
+  "format": "rg8",
+  "source": "3D Slicer CT-chest (BSD)",
+  "annulusOriginalLpsMm": [
+    3.0,
+    -19.4,
+    -172.8
+  ],
+  "rChannel": "clamp((HU + 1000) / 1180, 0, 1)",
+  "gChannel": "clamp((HU - 160) / 1050, 0, 1)"
+}

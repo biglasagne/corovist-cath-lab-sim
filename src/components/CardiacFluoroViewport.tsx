@@ -12,6 +12,7 @@ import {
   getCardiacOrientationLabels,
 } from '../engine/thoracicProjection';
 import { renderThoracicFluoroFrame } from '../engine/webglThoracicEngine';
+import { ensureRealThoraxCtLoaded } from '../engine/realThoraxCtVolume';
 
 export interface CardiacFluoroViewportProps {
   cardiacCase: CardiacCase;
@@ -80,12 +81,19 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
   pinsListRef.current = effectivePins;
   annotationRef.current = effectiveAnnotation;
 
-  const [tubeTelemetry, setTubeTelemetry] = useState<{ kVp: number; mA: number; gpu: boolean }>({
+  const [tubeTelemetry, setTubeTelemetry] = useState<{
+    kVp: number;
+    mA: number;
+    gpu: boolean;
+    realCt: boolean;
+  }>({
     kVp: 78,
     mA: 110,
     gpu: false,
+    realCt: false,
   });
   const [viewportSize, setViewportSize] = useState<{ w: number; h: number }>({ w: 640, h: 480 });
+  const realCtBumpRef = useRef(0);
 
   // Pointer drag state for direct C-arm angulation & table panning
   const dragRef = useRef<{
@@ -135,6 +143,12 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
     let lastLihKey = '';
     let wasReplaying = false;
 
+    // Immediately redraw even if frozen on LIH the instant the real 3D thorax CT finishes loading!
+    const unsubRealCt = ensureRealThoraxCtLoaded(() => {
+      realCtBumpRef.current += 1;
+      lastLihKey = '';
+    });
+
     const buildLihKey = (curCase: CardiacCase, curSim: CardiacSimulationState): string => {
       const a = curSim.cArm;
       const d = curSim.coaxial.devices;
@@ -143,6 +157,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
       const perf = curSim.complications.perforation;
       return [
         curCase.id,
+        realCtBumpRef.current,
         cssW,
         cssH,
         dpr.toFixed(2),
@@ -210,13 +225,14 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
       });
       ctx.restore();
 
-      if (nowMs - lastTelemetryMs > 180) {
-        lastTelemetryMs = nowMs;
+      if (nowMs - lastTelemetryMs > 180 || res.realCtActive) {
+        if (nowMs - lastTelemetryMs > 180) lastTelemetryMs = nowMs;
         setTubeTelemetry((prev) =>
           Math.abs(prev.kVp - res.kVp) >= 1 ||
           Math.abs(prev.mA - res.mA) >= 4 ||
-          prev.gpu !== res.gpuActive
-            ? { kVp: res.kVp, mA: res.mA, gpu: res.gpuActive }
+          prev.gpu !== res.gpuActive ||
+          prev.realCt !== res.realCtActive
+            ? { kVp: res.kVp, mA: res.mA, gpu: res.gpuActive, realCt: res.realCtActive }
             : prev
         );
       }
@@ -251,6 +267,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
     rafId = window.requestAnimationFrame(tick);
 
     return () => {
+      unsubRealCt();
       window.cancelAnimationFrame(rafId);
       ro.disconnect();
     };
@@ -427,8 +444,8 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
         />
       )}
 
-      {/* Top-Left DICOM Mode & Case Telemetry */}
-      <div className="pointer-events-none absolute top-2 left-2.5 flex flex-col gap-1 z-10">
+      {/* Top-Left DICOM Mode & Case Telemetry (clamped cleanly away from Top-Right LAO/CRAN readout) */}
+      <div className="pointer-events-none absolute top-2 left-2.5 max-w-[calc(100%-156px)] flex flex-col gap-1 z-10">
         <div className="flex items-center gap-1.5 flex-wrap">
           {replayFrameUrl ? (
             <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-[#468ad4] bg-[#11161f]/90 text-[#e6f2ff] font-mono text-[10px] font-semibold tracking-wider">
@@ -452,6 +469,12 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
               />
               {modeLabel}
               {!liveXray && <span className="text-[#8899ae] font-normal ml-0.5">LIH</span>}
+            </span>
+          )}
+
+          {tubeTelemetry.realCt && !simState.examMode && !replayFrameUrl && (
+            <span className="px-1.5 py-0.5 rounded border border-[#2c4f6b] bg-[#0e1b29]/90 text-[#8bc5f0] font-mono text-[9px] font-semibold tracking-wider">
+              REAL CT
             </span>
           )}
 
@@ -488,7 +511,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
             </button>
           )}
         </div>
-        <div className="inline-block self-start bg-[#090c10]/80 border border-[#252f3f]/80 px-1.5 py-0.5 rounded font-mono text-[10px] text-[#d7e0ec]">
+        <div className="max-w-full truncate self-start bg-[#090c10]/80 border border-[#252f3f]/80 px-1.5 py-0.5 rounded font-mono text-[10px] text-[#d7e0ec]">
           {simState.examMode ? (
             <>
               {cardiacCase.patientAge}
@@ -564,31 +587,42 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
         {orient.right}
       </div>
 
-      {/* Bottom-Left Exposure kV/mA & Dynamic 10 mm Scale Bar */}
-      <div className="pointer-events-none absolute bottom-2 left-2.5 flex items-end gap-2.5 z-10 font-mono text-[9.5px] text-[#d7e0ec] bg-[#090c10]/80 border border-[#252f3f]/80 px-2 py-0.5 rounded">
-        <div className="tabular-nums">
-          <span>{tubeTelemetry.kVp} kV</span>
-          <span className="mx-1.5 text-[#64748b]">·</span>
-          <span>{tubeTelemetry.mA} mA</span>
-          <span className="mx-1.5 text-[#64748b]">·</span>
-          <span>{isCine ? '0.1 Cu' : '0.4 Cu'}</span>
-          <span className="mx-1.5 text-[#64748b]">·</span>
-          <span>SID 115</span>
+      {/* Unified Responsive Bottom HUD Bar (Exposure kV/mA + 10 mm Scale Bar + Cumulative Dose — zero overlap!) */}
+      <div className="pointer-events-none absolute bottom-2 inset-x-2.5 flex items-end justify-between gap-2 z-10">
+        <div className="flex items-end gap-2.5 min-w-0 shrink font-mono text-[9.5px] text-[#d7e0ec] bg-[#090c10]/80 border border-[#252f3f]/80 px-2 py-0.5 rounded">
+          <div className="tabular-nums whitespace-nowrap">
+            <span>{tubeTelemetry.kVp} kV</span>
+            <span className="mx-1.5 text-[#64748b]">·</span>
+            <span>{tubeTelemetry.mA} mA</span>
+            {viewportSize.w >= 540 && (
+              <>
+                <span className="mx-1.5 text-[#64748b]">·</span>
+                <span>{isCine ? '0.1 Cu' : '0.4 Cu'}</span>
+                <span className="mx-1.5 text-[#64748b]">·</span>
+                <span>SID 115</span>
+              </>
+            )}
+          </div>
+          {viewportSize.w >= 430 && (
+            <div className="flex flex-col items-center shrink-0">
+              <span className="text-[8.5px] text-[#9fb0c4] leading-none mb-0.5">10 mm</span>
+              <div
+                style={{ width: `${scaleBarPx}px` }}
+                className="h-[3px] border-x border-b border-[#e2e8f0]/90"
+              />
+            </div>
+          )}
         </div>
-        <div className="flex flex-col items-center">
-          <span className="text-[8.5px] text-[#9fb0c4] leading-none mb-0.5">10 mm</span>
-          <div
-            style={{ width: `${scaleBarPx}px` }}
-            className="h-[3px] border-x border-b border-[#e2e8f0]/90"
-          />
-        </div>
-      </div>
 
-      {/* Bottom-Right Cumulative Dose */}
-      <div className="pointer-events-none absolute bottom-2 right-2.5 text-right z-10 font-mono text-[9.5px] text-[#c5d2e3] tabular-nums bg-[#090c10]/80 border border-[#252f3f]/80 px-2 py-0.5 rounded">
-        <span>PSD {Math.round(simState.skinDose.peakSkinDoseMgy)} mGy</span>
-        <span className="mx-1.5 text-[#64748b]">·</span>
-        <span>DAP {(simState.metrics.dapMgyCm2 / 1000).toFixed(1)} Gy·cm²</span>
+        <div className="shrink-0 whitespace-nowrap text-right font-mono text-[9.5px] text-[#c5d2e3] tabular-nums bg-[#090c10]/80 border border-[#252f3f]/80 px-2 py-0.5 rounded">
+          <span>PSD {Math.round(simState.skinDose.peakSkinDoseMgy)} mGy</span>
+          {viewportSize.w >= 340 && (
+            <>
+              <span className="mx-1.5 text-[#64748b]">·</span>
+              <span>DAP {(simState.metrics.dapMgyCm2 / 1000).toFixed(1)} Gy·cm²</span>
+            </>
+          )}
+        </div>
       </div>
     </div>
   );

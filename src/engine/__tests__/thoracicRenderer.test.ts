@@ -6,9 +6,11 @@ import {
   projectCardiac3DTo2D,
 } from '../thoracicProjection';
 import {
+  isRealCtDrrActive,
   isWebGlThoracicActive,
   renderThoracicFluoroFrame,
 } from '../webglThoracicEngine';
+import { isRealThoraxCtReady } from '../realThoraxCtVolume';
 import { getCardiacCases } from '../../data/cardiacCases';
 import { createInitialKinematics } from '../cardiacKinematics';
 import type {
@@ -41,12 +43,13 @@ function makeStubCanvas2DContext(): CanvasRenderingContext2D {
     moveTo: noop,
     lineTo: noop,
     quadraticCurveTo: noop,
+    bezierCurveTo: vi.fn(),
     arc: noop,
     ellipse: noop,
     rect: noop,
     clip: noop,
     fill: noop,
-    stroke: noop,
+    stroke: vi.fn(),
     fillRect: noop,
     strokeRect: noop,
     fillText: vi.fn(),
@@ -350,11 +353,17 @@ describe('webglThoracicEngine — fallback rendering & AEC kVp response', () => 
     };
 
     expect(isWebGlThoracicActive()).toBe(false);
+    expect(isRealCtDrrActive()).toBe(false);
+    expect(isRealThoraxCtReady()).toBe(false);
+
     const ctx = makeStubCanvas2DContext();
     const resAp = renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim);
     expect(resAp.gpuActive).toBe(false);
+    expect(resAp.realCtActive).toBe(false);
     expect(resAp.kVp).toBeGreaterThanOrEqual(72);
     expect(resAp.mA).toBeGreaterThanOrEqual(250);
+    // C2-smooth Catmull-Rom cubic Bezier splines are actively used for iodine & hardware
+    expect((ctx.bezierCurveTo as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThan(10);
 
     // Steep Spider (LAO 45° CAUD 30°) requires noticeably higher AEC kVp and mA than AP
     sim.cArm = makeAngles(45, -30);
@@ -362,12 +371,30 @@ describe('webglThoracicEngine — fallback rendering & AEC kVp response', () => 
     expect(resSpider.kVp).toBeGreaterThan(resAp.kVp + 8);
     expect(resSpider.mA).toBeGreaterThan(resAp.mA + 100);
 
-    // Dynamic Coronary Roadmap mode renders cleanly without throwing
+    // Dynamic Coronary Roadmap mode renders cleanly when captured
     sim.fluoroMode = 'roadmap';
     sim.contrast.cineActive = false;
     const resDcr = renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim);
     expect(resDcr.kVp).toBeGreaterThanOrEqual(70);
     expect(resDcr.mA).toBeLessThan(resSpider.mA);
+
+    // Uncaptured DCR Roadmap & native active guidewire must emit ZERO yellow/amber strokes
+    const strokeColors: string[] = [];
+    const trackedCtx = makeStubCanvas2DContext();
+    trackedCtx.stroke = vi.fn(() => {
+      if (typeof trackedCtx.strokeStyle === 'string') strokeColors.push(trackedCtx.strokeStyle);
+    });
+    sim.fluoroMode = 'roadmap';
+    sim.contrast.roadmapCaptured = false;
+    sim.coaxial.activeDevice = 'wire';
+    renderThoracicFluoroFrame(trackedCtx, 640, 480, cardiacCase, sim);
+    expect(strokeColors.some((s) => s.includes('217, 155, 38') || s.includes('248, 214, 134'))).toBe(false);
+
+    // Once roadmapCaptured === true, smooth amber DCR roadmap strokes appear
+    strokeColors.length = 0;
+    sim.contrast.roadmapCaptured = true;
+    renderThoracicFluoroFrame(trackedCtx, 640, 480, cardiacCase, sim);
+    expect(strokeColors.some((s) => s.includes('217, 155, 38') || s.includes('248, 214, 134'))).toBe(true);
 
     // Practice-mode Pins overlay renders Prox/Dist LZ & callout pin labels, suppressed in examMode
     const fillTextSpy = ctx.fillText as ReturnType<typeof vi.fn>;
@@ -389,12 +416,15 @@ describe('webglThoracicEngine — fallback rendering & AEC kVp response', () => 
     expect(fillTextSpy.mock.calls.length).toBe(0);
   });
 
-  it('renders real Kawasaki giant aneurysm (r <= 10.5 mm) and Post-CABG bypass cases cleanly', () => {
+  it('renders flagship real full-CT case, Kawasaki giant aneurysm (r <= 10.5 mm) and Post-CABG bypass cases cleanly', () => {
     const cases = getCardiacCases();
     const specialCases = cases.filter(
-      (c) => c.id === 'kawasaki-giant-aneurysm' || c.id === 'post-cabg-svg-pci'
+      (c) =>
+        c.id === 'cta-cardio-real-lad' ||
+        c.id === 'kawasaki-giant-aneurysm' ||
+        c.id === 'post-cabg-svg-pci'
     );
-    expect(specialCases.length).toBe(2);
+    expect(specialCases.length).toBe(3);
 
     for (const c of specialCases) {
       const kin = createInitialKinematics(c.graph, c.initialLesion, 72);

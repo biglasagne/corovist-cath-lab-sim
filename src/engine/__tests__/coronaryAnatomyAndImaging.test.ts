@@ -181,12 +181,13 @@ describe('CoroVIST v2.0 Real Human Coronary Library (12 Cases) & 7 Templates', (
     expect(leftDomTpl?.dominance).toBe('left');
   });
 
-  it('hydrates 12 connected acyclic real-human coronary cases with full SCCT/SYNTAX/Fujino/QCA/pin dossiers', () => {
+  it('hydrates 13 connected acyclic real-human coronary cases with full SCCT/SYNTAX/Fujino/QCA/pin dossiers & 3 paired full-CT MPRs', () => {
     const cases = getCardiacCases();
-    expect(cases).toHaveLength(12);
+    expect(cases).toHaveLength(13);
 
     const expectedIds = [
       'stemi_lad_prox',
+      'cta-cardio-real-lad',
       'calcific_lad_mid',
       'stemi_rca_mid',
       'bifurcation_lad_d1',
@@ -201,11 +202,22 @@ describe('CoroVIST v2.0 Real Human Coronary Library (12 Cases) & 7 Templates', (
     ];
     expect(cases.map((c) => c.id)).toEqual(expectedIds);
 
+    const realCtCases = cases.filter((c) => c.hasRealCtMpr);
+    expect(realCtCases.map((c) => c.id)).toEqual([
+      'cta-cardio-real-lad',
+      'post-cabg-svg-pci',
+      'vmr-normal-physiology',
+    ]);
+    for (const rc of realCtCases) {
+      expect(rc.ctMprUrl).toMatch(/^\.\/ct-volumes\/.+\.nii\.gz$/);
+      expect(rc.ctMprLabel).toBeTruthy();
+    }
+
     for (const c of cases) {
       const g = c.graph;
       const nodeCount = g.orderedNodeIds.length;
-      expect(nodeCount, `Node count out of range on ${c.id}`).toBeGreaterThanOrEqual(210);
-      expect(nodeCount, `Node count too high on ${c.id}`).toBeLessThanOrEqual(360);
+      expect(nodeCount, `Node count out of range on ${c.id}`).toBeGreaterThanOrEqual(260);
+      expect(nodeCount, `Node count too high on ${c.id}`).toBeLessThanOrEqual(410);
       expect(Object.keys(g.nodes).length).toBe(nodeCount);
 
       // Strict rooted acyclic tree & increasing arcLengthFromRoot
@@ -275,6 +287,99 @@ describe('CoroVIST v2.0 Real Human Coronary Library (12 Cases) & 7 Templates', (
     expect(deferLcx.shouldDeferPci).toBe(true);
     expect(deferLcx.graph.dominance).toBe('left');
     expect(deferLcx.graph.orderedNodeIds.some((id) => deferLcx.graph.nodes[id].scctSegment === 15)).toBe(true);
+  });
+
+  it('guarantees smooth multi-node real human aortic arch & C1 Bezier sinus transitions (< 55 deg max turn) across all 13 cases', () => {
+    const cases = getCardiacCases();
+    for (const c of cases) {
+      const g = c.graph;
+      const path: string[] = [];
+      let cur: string | null = g.targetOstiumNodeId;
+      while (cur) {
+        path.push(cur);
+        cur = g.nodes[cur]?.parentId ?? null;
+      }
+      path.reverse();
+      const firstChild = g.nodes[g.targetOstiumNodeId]?.childrenIds[0];
+      if (firstChild) path.push(firstChild);
+
+      // Multi-node real VMR 0075 arch + C1 sinus sweep (replaces old angular 3-node stub!)
+      expect(path.length, `Short arch path on ${c.id}`).toBeGreaterThanOrEqual(32);
+
+      let maxTurnDeg = 0;
+      for (let i = 1; i < path.length - 1; i++) {
+        const a = g.nodes[path[i - 1]].position;
+        const b = g.nodes[path[i]].position;
+        const d = g.nodes[path[i + 1]].position;
+        const ux = b.x - a.x,
+          uy = b.y - a.y,
+          uz = b.z - a.z;
+        const vx = d.x - b.x,
+          vy = d.y - b.y,
+          vz = d.z - b.z;
+        const lu = Math.hypot(ux, uy, uz);
+        const lv = Math.hypot(vx, vy, vz);
+        if (lu > 1e-4 && lv > 1e-4) {
+          const cosA = Math.max(-1, Math.min(1, (ux * vx + uy * vy + uz * vz) / (lu * lv)));
+          const deg = (Math.acos(cosA) * 180) / Math.PI;
+          if (deg > maxTurnDeg) maxTurnDeg = deg;
+        }
+      }
+      expect(maxTurnDeg, `Sharp kink ${maxTurnDeg.toFixed(1)}° on ${c.id}`).toBeLessThan(55);
+    }
+  });
+
+  it('verifies real human full-thorax DRR (RG8) and all 3 bundled real Cardiac CTA .nii.gz MPR volumes', async () => {
+    const fsMod = (await import(/* @vite-ignore */ 'node:' + 'fs')) as {
+      readFileSync(p: string): Uint8Array;
+      readFileSync(p: string, enc: string): string;
+    };
+
+    // 1. Primary Real-CT Full-Thorax GPU DRR volume (3D Slicer CT-chest)
+    const meta = JSON.parse(
+      fsMod.readFileSync('public/ct-volumes/thorax_drr_real.json', 'utf8')
+    ) as { dims: [number, number, number]; minMm: number[]; maxMm: number[]; format: string };
+    expect(meta.dims).toEqual([144, 128, 128]);
+    expect(meta.format).toBe('rg8');
+
+    const gzBytes = fsMod.readFileSync('public/ct-volumes/thorax_drr_real.rg8.gz');
+    const gzAb = new Uint8Array(gzBytes).buffer;
+    const ds = new DecompressionStream('gzip');
+    const rawAb = await new Response(new Response(gzAb).body!.pipeThrough(ds)).arrayBuffer();
+    const rg8 = new Uint8Array(rawAb);
+    expect(rg8.byteLength).toBe(144 * 128 * 128 * 2);
+
+    let softNonZero = 0;
+    let boneNonZero = 0;
+    for (let i = 0; i < rg8.length; i += 2) {
+      if (rg8[i] > 40) softNonZero++;
+      if (rg8[i + 1] > 20) boneNonZero++;
+    }
+    expect(softNonZero).toBeGreaterThan(200_000);
+    expect(boneNonZero).toBeGreaterThan(20_000);
+
+    // 2. All 3 real full-volume Cardiac CTA .nii.gz files parse cleanly into 96x96x72 MPR volumes
+    const mprPaths = [
+      'public/ct-volumes/cta_cardio_real.nii.gz',
+      'public/ct-volumes/vmr_0066_coro_cta.nii.gz',
+      'public/ct-volumes/vmr_0076_cabg_cta.nii.gz',
+    ];
+    for (const p of mprPaths) {
+      const bytes = fsMod.readFileSync(p);
+      const ab = new Uint8Array(bytes).buffer;
+      const vol = await parseNiftiBuffer(ab, p);
+      expect(vol.dims).toEqual([96, 96, 72]);
+      let minHu = 9999;
+      let maxHu = -9999;
+      for (let i = 0; i < vol.data.length; i++) {
+        if (vol.data[i] < minHu) minHu = vol.data[i];
+        if (vol.data[i] > maxHu) maxHu = vol.data[i];
+      }
+      expect(minHu).toBeLessThanOrEqual(-900);
+      expect(maxHu).toBeGreaterThanOrEqual(900);
+      const slice = extractMprSlice(vol, 'axial', 36, 800, 250);
+      expect(slice.rgba.length).toBe(96 * 96 * 4);
+    }
   });
 });
 
@@ -805,7 +910,9 @@ endsolid tube`;
     expect(built.lesionAnnotation?.accAhaClass).toBe('C');
     expect(built.calloutPins!.length).toBeGreaterThanOrEqual(3);
 
-    const clonedDraft = cloneCaseForRehearsal(getCardiacCases()[1]);
+    const clonedDraft = cloneCaseForRehearsal(
+      getCardiacCases().find((c) => c.id === 'calcific_lad_mid')!
+    );
     expect(clonedDraft.clonedFromCaseId).toBe('calcific_lad_mid');
     expect(clonedDraft.calcificationArcDeg).toBe(270);
 

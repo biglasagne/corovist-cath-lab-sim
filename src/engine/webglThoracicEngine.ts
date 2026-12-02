@@ -30,11 +30,16 @@ import {
   createCardiacCamera,
   projectCardiac3DTo2D,
 } from './thoracicProjection';
+import {
+  ensureRealThoraxCtLoaded,
+  getRealThoraxCtVolume,
+} from './realThoraxCtVolume';
 
 export interface ThoracicRenderResult {
   kVp: number;
   mA: number;
   gpuActive: boolean;
+  realCtActive: boolean;
 }
 
 export interface ThoracicOverlayOptions {
@@ -74,6 +79,7 @@ void main() {
 
 const THORAX_FS = `#version 300 es
 precision highp float;
+precision highp sampler3D;
 
 out vec4 fragColor;
 
@@ -95,6 +101,10 @@ uniform float uNoiseSeed;
 uniform float uColX;
 uniform float uColY;
 uniform float uKvNorm;
+uniform sampler3D uCtVol;
+uniform float uHasRealCt;
+uniform vec3 uCtMinMm;
+uniform vec3 uCtMaxMm;
 
 float hash12(vec2 p) {
   vec3 p3 = fract(vec3(p.xyx) * 0.1031);
@@ -119,9 +129,20 @@ float respEnvelope(float rp) {
   return pow(0.5 * (1.0 - cos(6.2831853 * fract(rp))), 1.35);
 }
 
+vec2 intersectAabb(vec3 ro, vec3 rd, vec3 bMin, vec3 bMax) {
+  vec3 safeDir = mix(rd, vec3(1e-6), lessThan(abs(rd), vec3(1e-6)));
+  vec3 invD = 1.0 / safeDir;
+  vec3 t0 = (bMin - ro) * invD;
+  vec3 t1 = (bMax - ro) * invD;
+  vec3 tSmall = min(t0, t1);
+  vec3 tBig = max(t0, t1);
+  float tNear = max(max(tSmall.x, tSmall.y), tSmall.z);
+  float tFar = min(min(tBig.x, tBig.y), tBig.z);
+  return vec2(tNear, tFar);
+}
+
 void main() {
   // gl_FragCoord.y is bottom-up; convert to top-down pixel coordinates matching Canvas2D
-  vec2 uv = gl_FragCoord.xy / uRes;
   vec2 pxTopDown = vec2(gl_FragCoord.x, uRes.y - gl_FragCoord.y);
 
   // Soft 5.5 px penumbra lead collimation shutters
@@ -147,134 +168,184 @@ void main() {
   // 4D cardiac & diaphragmatic kinematics
   float sCont = cardiacContraction(uCardiacPhase);
   float sResp = (1.0 - clamp(uBreathHold, 0.0, 1.0)) * respEnvelope(uRespPhase);
-  float respDz = -7.8 * sResp;
-  float respDy = -2.0 * sResp;
-  float lvContract = sCont * (1.0 - 0.55 * clamp(uStemiAkinesia, 0.0, 1.0));
+  float kvNorm = clamp(uKvNorm, 0.0, 1.0);
+  float lum = 0.5;
 
-  // Ray-march 30 steps through the thoracic slab centered around isocenter
-  float tMid = dot(uIso - uSrc, rayDir);
-  const int STEPS = 30;
-  float slabHalf = 148.0;
-  float tStart = tMid - slabHalf;
-  float dt = (slabHalf * 2.0) / float(STEPS);
+  if (uHasRealCt > 0.5) {
+    // =========================================================================
+    // TRUE 3D REAL HUMAN CT DRR RAY-MARCH (3D Slicer CT-chest, 144x128x128 RG8)
+    //   96-step jittered polychromatic Beer-Lambert integral + 4D cardiac warp
+    //   + 0.25 Hz respiratory diaphragm glide (frozen cleanly on Breath-Hold)
+    // =========================================================================
+    vec2 hit = intersectAabb(uSrc, rayDir, uCtMinMm, uCtMaxMm);
+    float tEnter = max(0.0, hit.x);
+    float tExit = hit.y;
 
-  float tauSoft = 0.0;
-  float tauBone = 0.0;
+    float tauSoft = 0.0;
+    float tauBone = 0.0;
 
-  // Heart center (slightly left +X, anterior -Y, inferior -Z)
-  vec3 heartCtr = vec3(19.0 - 3.6 * lvContract, -17.0 + respDy + 2.2 * lvContract, -27.0 + respDz + 2.5 * sCont);
-  vec3 heartRad = vec3(53.0 - 5.2 * lvContract, 44.0 - 3.5 * lvContract, 55.0 - 3.0 * sCont);
+    if (tExit > tEnter + 1.0) {
+      const int CT_STEPS = 96;
+      float dt = (tExit - tEnter) / float(CT_STEPS);
+      // Static interleaved gradient noise jitter eliminates slicing rings without LIH shimmer
+      float jitter = fract(52.9829189 * fract(dot(floor(pxTopDown), vec2(0.06711056, 0.00583715))));
+      vec3 invSpan = 1.0 / max(vec3(1.0), uCtMaxMm - uCtMinMm);
 
-  // Right & Left lung cavity ellipsoids
-  vec3 lungL = vec3(66.0, 8.0, 10.0 + respDz * 0.35);
-  vec3 lungR = vec3(-66.0, 8.0, 16.0 + respDz * 0.35);
-  vec3 lungRad = vec3(54.0, 74.0, 108.0);
+      // 4D cardiac contraction center & ellipsoid aligned to real CT LV/heart bulk
+      vec3 hCtr = vec3(28.0, -28.0, -22.0);
+      vec3 hInvRad = 1.0 / vec3(62.0, 56.0, 58.0);
+      float lvContract = sCont * (1.0 - 0.50 * clamp(uStemiAkinesia, 0.0, 1.0));
+      float respAmpZ = 8.5 * sResp;
+      float respAmpY = 1.6 * sResp;
 
-  // Thoracic cage rib ellipsoid radius
-  vec2 ribCageXY = vec2(126.0, 96.0);
+      for (int i = 0; i < CT_STEPS; i++) {
+        float t = tEnter + (float(i) + jitter) * dt;
+        vec3 p = uSrc + rayDir * t;
+        vec3 pSample = p;
 
-  for (int i = 0; i < STEPS; i++) {
-    float t = tStart + (float(i) + 0.5) * dt;
-    vec3 p = uSrc + rayDir * t;
+        // 1. 0.25 Hz respiratory diaphragm glide below Z < 10 mm (inverse warp: +Z shifts visual dome DOWN)
+        if (sResp > 0.001) {
+          float respMask = smoothstep(42.0, -38.0, p.z);
+          pSample.z += respAmpZ * respMask;
+          pSample.y += respAmpY * respMask;
+        }
 
-    // 1. Outer thorax soft-tissue envelope (elliptical cylinder)
-    vec2 bodyN = vec2(p.x / 158.0, (p.y - 12.0) / 112.0);
-    float bodyD2 = dot(bodyN, bodyN);
-    if (bodyD2 > 1.05) continue;
-    float inBody = smoothstep(1.05, 0.88, bodyD2);
+        // 2. 4D systolic cardiac contraction inside real CT heart (inverse radial warp shrinks heart inward)
+        if (lvContract > 0.001) {
+          vec3 dH = pSample - hCtr;
+          vec3 dHn = dH * hInvRad;
+          float hD2 = dot(dHn, dHn);
+          if (hD2 < 1.32) {
+            float heartW = smoothstep(1.32, 0.18, hD2);
+            float shrink = 0.11 * lvContract * heartW;
+            pSample += dH * shrink;
+          }
+        }
 
-    // Base chest-wall soft tissue
-    float muSoft = 0.0046 * inBody;
-
-    // 2. Aerated lung cavities subtract soft tissue -> bright radiolucent lung fields!
-    vec3 dL = (p - lungL) / lungRad;
-    vec3 dR = (p - lungR) / lungRad;
-    float inLungL = smoothstep(1.06, 0.68, dot(dL, dL));
-    float inLungR = smoothstep(1.06, 0.68, dot(dR, dR));
-    float lungMask = max(inLungL, inLungR);
-    muSoft = mix(muSoft, 0.00125, lungMask * 0.84);
-
-    // Subtle bronchovascular pulmonary hilar markings radiating from mediastinum
-    float hilarDist = length(vec2(abs(p.x) - 34.0, p.z - 8.0)) + abs(p.y - 10.0) * 0.4;
-    float hilar = exp(-hilarDist * 0.038) * lungMask;
-    muSoft += 0.0014 * hilar;
-
-    // 3. Beating 4D Cardiac Silhouette (LV + RV + Mediastinum + Aortic Knob)
-    // Gentle anatomical oblique tilt toward LV apex (+X, -Y, -Z)
-    vec3 hp = p - heartCtr;
-    vec3 hRot = vec3(
-      hp.x * 0.90 + hp.z * 0.43,
-      hp.y,
-      -hp.x * 0.43 + hp.z * 0.90
-    );
-    float heartD2 = dot(hRot / heartRad, hRot / heartRad);
-    float inHeart = smoothstep(1.12, 0.72, heartD2);
-
-    // Ascending Aorta + Aortic Arch Knob (+Z superiorly, slightly left-posterior)
-    vec3 archP = (p - vec3(4.0, 2.0, 38.0 + respDz * 0.25)) / vec3(24.0, 22.0, 34.0);
-    float inArch = smoothstep(1.08, 0.62, dot(archP, archP));
-    // Descending thoracic aorta (left paraspinal band)
-    float descD = length(vec2(p.x - 16.0, p.y - 54.0));
-    float inDesc = smoothstep(17.0, 9.0, descD) * smoothstep(55.0, 25.0, p.z);
-    float cardioMask = max(inHeart, max(inArch * 0.82, inDesc * 0.65));
-    muSoft += 0.0044 * cardioMask;
-
-    // 4. Right & Left Breathing Hemidiaphragm Domes + Dense Subdiaphragmatic Liver/Abdomen
-    // Right dome sits ~10 mm higher than Left dome; posteriorly centered so CRAN lifts it visibly!
-    float domeBaseZ = -70.0 + respDz + (p.x < 0.0 ? 8.5 : -2.5);
-    float domeCurve = -0.0026 * pow(abs(p.x) - 42.0, 2.0) - 0.0032 * pow(p.y - 20.0, 2.0);
-    float diaphZ = domeBaseZ + domeCurve;
-    float belowDiaph = smoothstep(diaphZ + 9.0, diaphZ - 11.0, p.z);
-    muSoft += 0.0066 * belowDiaph * inBody;
-
-    // 5. Thoracic Vertebral Column (T4-T11 at posterior Y = +86 mm -> shifts RIGHT in LAO, LEFT in RAO!)
-    float spineX = (p.x + 4.0) / 18.5;
-    float spineY = (p.y - 84.0) / 17.5;
-    float spineR2 = spineX * spineX + spineY * spineY;
-    float inSpineBody = smoothstep(1.12, 0.52, spineR2);
-    if (inSpineBody > 0.005) {
-      // Intervertebral disc spaces every 26 mm along Z + crisp cortical endplates
-      float zMod = fract((p.z + 180.0) / 26.0);
-      float discGap = smoothstep(0.03, 0.12, zMod) * smoothstep(0.97, 0.88, zMod);
-      float endplate = (exp(-pow((zMod - 0.14) / 0.045, 2.0)) + exp(-pow((zMod - 0.86) / 0.045, 2.0))) * 0.45;
-      // Bilateral cortical pedicle rings + posterior spinous process
-      float pedicle = smoothstep(0.55, 0.18, length(vec2(abs(p.x + 4.0) - 13.5, (zMod - 0.5) * 26.0)) / 9.0)
-                    * smoothstep(14.0, 5.0, abs(p.y - 98.0));
-      tauBone += (0.0072 * inSpineBody * (0.28 + 0.72 * discGap + endplate) + 0.0034 * pedicle) * dt;
+        vec3 uvw = (pSample - uCtMinMm) * invSpan;
+        if (all(greaterThanEqual(uvw, vec3(0.0))) && all(lessThanEqual(uvw, vec3(1.0)))) {
+          vec2 ct = texture(uCtVol, uvw).rg;
+          tauSoft += ct.r * dt;
+          tauBone += ct.g * dt;
+        }
+      }
     }
 
-    // 6. 3D Curved Posterior & Anterior Rib Cage Arcs (sloping downward anteriorly)
-    vec2 ribN = vec2(p.x / ribCageXY.x, (p.y - 10.0) / ribCageXY.y);
-    float ribShell = abs(length(ribN) - 1.0);
-    if (ribShell < 0.095 && p.z > -115.0 && p.z < 120.0) {
-      float ribWall = smoothstep(0.095, 0.022, ribShell);
-      // Ribs slope downward anteriorly (-Y) and gently follow respiration
-      float slopeZ = p.z - respDz * 0.42 + (p.y - 10.0) * 0.24 - abs(p.x) * 0.05;
-      float ribPhase = fract((slopeZ + 220.0) / 25.5);
-      float ribBand = exp(-pow((ribPhase - 0.5) / 0.135, 2.0));
-      // Posterior ribs (+Y) are thicker & sharper; anterior ribs (-Y) softer; skip midline sternum gap
-      float sternalGap = smoothstep(12.0, 26.0, abs(p.x)) + smoothstep(-20.0, 20.0, p.y);
-      float postBoost = mix(0.52, 1.08, smoothstep(-75.0, 75.0, p.y));
-      tauBone += 0.0044 * ribWall * ribBand * postBoost * clamp(sternalGap, 0.2, 1.0) * dt;
+    // Polychromatic kVp-dependent attenuation & Philips ClarityIQ / Siemens OPTIQ AEC LUT
+    float kvHardening = mix(1.12, 0.84, kvNorm);
+    float atten = tauSoft * 0.0112 + tauBone * (0.056 * kvHardening);
+    float aecShift = kvNorm * 0.48;
+    float loAtten = 0.50 + aecShift * 0.40;
+    float hiAtten = 3.45 + aecShift * 1.15;
+    float normAtten = clamp((atten - loAtten) / max(0.5, hiAtten - loAtten), 0.0, 1.0);
+    // Textbook cath-lab dynamic range: aerated lungs ~0.77, ribs ~0.69, LV shadow ~0.45, spine ~0.27
+    lum = mix(0.87, 0.14, pow(normAtten, 0.90));
+  } else {
+    // =========================================================================
+    // Instant <300ms Procedural 4D Thorax Fallback (while real CT streams in)
+    // =========================================================================
+    float respDz = -7.8 * sResp;
+    float respDy = -2.0 * sResp;
+    float lvContract = sCont * (1.0 - 0.55 * clamp(uStemiAkinesia, 0.0, 1.0));
+
+    float tMid = dot(uIso - uSrc, rayDir);
+    const int STEPS = 30;
+    float slabHalf = 148.0;
+    float tStart = tMid - slabHalf;
+    float dt = (slabHalf * 2.0) / float(STEPS);
+
+    float tauSoft = 0.0;
+    float tauBone = 0.0;
+
+    vec3 heartCtr = vec3(19.0 - 3.6 * lvContract, -17.0 + respDy + 2.2 * lvContract, -27.0 + respDz + 2.5 * sCont);
+    vec3 heartRad = vec3(53.0 - 5.2 * lvContract, 44.0 - 3.5 * lvContract, 55.0 - 3.0 * sCont);
+    vec3 lungL = vec3(66.0, 8.0, 10.0 + respDz * 0.35);
+    vec3 lungR = vec3(-66.0, 8.0, 16.0 + respDz * 0.35);
+    vec3 lungRad = vec3(54.0, 74.0, 108.0);
+    vec2 ribCageXY = vec2(126.0, 96.0);
+
+    for (int i = 0; i < STEPS; i++) {
+      float t = tStart + (float(i) + 0.5) * dt;
+      vec3 p = uSrc + rayDir * t;
+
+      vec2 bodyN = vec2(p.x / 158.0, (p.y - 12.0) / 112.0);
+      float bodyD2 = dot(bodyN, bodyN);
+      if (bodyD2 > 1.05) continue;
+      float inBody = smoothstep(1.05, 0.88, bodyD2);
+      float muSoft = 0.0046 * inBody;
+
+      vec3 dL = (p - lungL) / lungRad;
+      vec3 dR = (p - lungR) / lungRad;
+      float inLungL = smoothstep(1.06, 0.68, dot(dL, dL));
+      float inLungR = smoothstep(1.06, 0.68, dot(dR, dR));
+      float lungMask = max(inLungL, inLungR);
+      muSoft = mix(muSoft, 0.00125, lungMask * 0.84);
+
+      float hilarDist = length(vec2(abs(p.x) - 34.0, p.z - 8.0)) + abs(p.y - 10.0) * 0.4;
+      float hilar = exp(-hilarDist * 0.038) * lungMask;
+      muSoft += 0.0014 * hilar;
+
+      vec3 hp = p - heartCtr;
+      vec3 hRot = vec3(
+        hp.x * 0.90 + hp.z * 0.43,
+        hp.y,
+        -hp.x * 0.43 + hp.z * 0.90
+      );
+      float heartD2 = dot(hRot / heartRad, hRot / heartRad);
+      float inHeart = smoothstep(1.12, 0.72, heartD2);
+
+      vec3 archP = (p - vec3(4.0, 2.0, 38.0 + respDz * 0.25)) / vec3(24.0, 22.0, 34.0);
+      float inArch = smoothstep(1.08, 0.62, dot(archP, archP));
+      float descD = length(vec2(p.x - 16.0, p.y - 54.0));
+      float inDesc = smoothstep(17.0, 9.0, descD) * smoothstep(55.0, 25.0, p.z);
+      float cardioMask = max(inHeart, max(inArch * 0.82, inDesc * 0.65));
+      muSoft += 0.0044 * cardioMask;
+
+      float domeBaseZ = -70.0 + respDz + (p.x < 0.0 ? 8.5 : -2.5);
+      float domeCurve = -0.0026 * pow(abs(p.x) - 42.0, 2.0) - 0.0032 * pow(p.y - 20.0, 2.0);
+      float diaphZ = domeBaseZ + domeCurve;
+      float belowDiaph = smoothstep(diaphZ + 9.0, diaphZ - 11.0, p.z);
+      muSoft += 0.0066 * belowDiaph * inBody;
+
+      float spineX = (p.x + 4.0) / 18.5;
+      float spineY = (p.y - 84.0) / 17.5;
+      float spineR2 = spineX * spineX + spineY * spineY;
+      float inSpineBody = smoothstep(1.12, 0.52, spineR2);
+      if (inSpineBody > 0.005) {
+        float zMod = fract((p.z + 180.0) / 26.0);
+        float discGap = smoothstep(0.03, 0.12, zMod) * smoothstep(0.97, 0.88, zMod);
+        float endplate = (exp(-pow((zMod - 0.14) / 0.045, 2.0)) + exp(-pow((zMod - 0.86) / 0.045, 2.0))) * 0.45;
+        float pedicle = smoothstep(0.55, 0.18, length(vec2(abs(p.x + 4.0) - 13.5, (zMod - 0.5) * 26.0)) / 9.0)
+                      * smoothstep(14.0, 5.0, abs(p.y - 98.0));
+        tauBone += (0.0072 * inSpineBody * (0.28 + 0.72 * discGap + endplate) + 0.0034 * pedicle) * dt;
+      }
+
+      vec2 ribN = vec2(p.x / ribCageXY.x, (p.y - 10.0) / ribCageXY.y);
+      float ribShell = abs(length(ribN) - 1.0);
+      if (ribShell < 0.095 && p.z > -115.0 && p.z < 120.0) {
+        float ribWall = smoothstep(0.095, 0.022, ribShell);
+        float slopeZ = p.z - respDz * 0.42 + (p.y - 10.0) * 0.24 - abs(p.x) * 0.05;
+        float ribPhase = fract((slopeZ + 220.0) / 25.5);
+        float ribBand = exp(-pow((ribPhase - 0.5) / 0.135, 2.0));
+        float sternalGap = smoothstep(12.0, 26.0, abs(p.x)) + smoothstep(-20.0, 20.0, p.y);
+        float postBoost = mix(0.52, 1.08, smoothstep(-75.0, 75.0, p.y));
+        tauBone += 0.0044 * ribWall * ribBand * postBoost * clamp(sternalGap, 0.2, 1.0) * dt;
+      }
+
+      tauSoft += muSoft * dt;
     }
 
-    tauSoft += muSoft * dt;
+    float kvHardening = mix(1.08, 0.86, kvNorm);
+    float atten = tauSoft * 0.88 + tauBone * (1.22 * kvHardening);
+    float trans = exp(-atten);
+    lum = pow(clamp(trans * 1.18, 0.04, 0.96), 0.74);
   }
 
-  // Polychromatic Beer-Lambert X-ray transmission (high kVp in steep Spider hardens bone contrast)
-  float kvHardening = mix(1.08, 0.86, clamp(uKvNorm, 0.0, 1.0));
-  float atten = tauSoft * 0.88 + tauBone * (1.22 * kvHardening);
-  float trans = exp(-atten);
-
-  // Authentic Siemens ARTIS / Philips Azurion LUT tone curve (aerated lungs ~0.80, LV ~0.46, spine ~0.24)
-  float lum = pow(clamp(trans * 1.18, 0.04, 0.96), 0.74);
-
-  // Subtle translucent lung-field wedge equalization (prevents lung corners blowing out white)
+  // Subtle translucent lung-field wedge equalization + anode heel effect
   vec2 centered = (pxTopDown / uRes) * 2.0 - 1.0;
   float r2 = dot(centered, centered);
-  float wedge = 1.0 - 0.11 * smoothstep(0.42, 1.25, r2);
-  // Subtle anode heel effect (slightly brighter on cathode / inferior side)
-  float heel = 1.0 - 0.03 * centered.y;
+  float wedge = 1.0 - 0.10 * smoothstep(0.42, 1.25, r2);
+  float heel = 1.0 - 0.028 * centered.y;
   lum = clamp(lum * wedge * heel, 0.07, 0.88);
 
   // Two-scale signal-dependent Poisson CsI quantum mottle
@@ -283,7 +354,6 @@ void main() {
   float nFine = hash12(floor(pxTopDown) + seedOff) - 0.5;
   float nCoarse = hash12(floor(pxTopDown * 0.5) + seedOff * 1.7) - 0.5;
   float doseNoise = mix(0.052, 0.017, uIsCine) * mix(0.55, 1.0, uLiveXray);
-  // Quantum noise scales inversely with sqrt(signal) so dark spine/diaphragm is grainier than bright lung
   float relNoise = doseNoise / sqrt(max(0.14, lum));
   lum = clamp(lum + (nFine * 0.65 + nCoarse * 0.35) * relNoise, 0.05, 0.90);
 
@@ -303,10 +373,52 @@ interface GlThoraxContext {
   program: WebGLProgram;
   vao: WebGLVertexArrayObject | null;
   uniforms: Record<string, WebGLUniformLocation | null>;
+  ctTex: WebGLTexture | null;
+  ctUploaded: boolean;
+  ctMinMm: [number, number, number];
+  ctMaxMm: [number, number, number];
 }
 
 let cachedGl: GlThoraxContext | null = null;
 let glInitAttempted = false;
+
+function maybeUploadRealCtTexture(ctx: GlThoraxContext): boolean {
+  if (ctx.ctUploaded) return true;
+  if (!ctx.ctTex) return false;
+  const vol = getRealThoraxCtVolume();
+  if (!vol) return false;
+
+  const { gl } = ctx;
+  const [w, h, d] = vol.meta.dims;
+  try {
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_3D, ctx.ctTex);
+    gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+    gl.texImage3D(
+      gl.TEXTURE_3D,
+      0,
+      gl.RG8,
+      w,
+      h,
+      d,
+      0,
+      gl.RG,
+      gl.UNSIGNED_BYTE,
+      vol.rg8
+    );
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+    gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+    ctx.ctMinMm = [vol.meta.minMm[0], vol.meta.minMm[1], vol.meta.minMm[2]];
+    ctx.ctMaxMm = [vol.meta.maxMm[0], vol.meta.maxMm[1], vol.meta.maxMm[2]];
+    ctx.ctUploaded = true;
+    return true;
+  } catch {
+    return false;
+  }
+}
 
 function initGlThorax(): GlThoraxContext | null {
   if (glInitAttempted) return cachedGl;
@@ -375,13 +487,56 @@ function initGlThorax(): GlThoraxContext | null {
       'uColX',
       'uColY',
       'uKvNorm',
+      'uCtVol',
+      'uHasRealCt',
+      'uCtMinMm',
+      'uCtMaxMm',
     ];
     const uniforms: Record<string, WebGLUniformLocation | null> = {};
     for (const name of uNames) {
       uniforms[name] = gl.getUniformLocation(program, name);
     }
 
-    cachedGl = { canvas, gl, program, vao, uniforms };
+    // Allocate a valid 1x1x1 dummy RG8 3D texture immediately so sampler3D is always complete
+    const ctTex = gl.createTexture();
+    if (ctTex) {
+      gl.activeTexture(gl.TEXTURE0);
+      gl.bindTexture(gl.TEXTURE_3D, ctTex);
+      gl.pixelStorei(gl.UNPACK_ALIGNMENT, 1);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_S, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+      gl.texParameteri(gl.TEXTURE_3D, gl.TEXTURE_WRAP_R, gl.CLAMP_TO_EDGE);
+      gl.texImage3D(
+        gl.TEXTURE_3D,
+        0,
+        gl.RG8,
+        1,
+        1,
+        1,
+        0,
+        gl.RG,
+        gl.UNSIGNED_BYTE,
+        new Uint8Array([0, 0])
+      );
+    }
+
+    cachedGl = {
+      canvas,
+      gl,
+      program,
+      vao,
+      uniforms,
+      ctTex,
+      ctUploaded: false,
+      ctMinMm: [-185, -150, -175],
+      ctMaxMm: [185, 165, 155],
+    };
+
+    // Kick off async background streaming of the real human thorax CT volume
+    ensureRealThoraxCtLoaded();
+    maybeUploadRealCtTexture(cachedGl);
     return cachedGl;
   } catch {
     return null;
@@ -390,6 +545,12 @@ function initGlThorax(): GlThoraxContext | null {
 
 export function isWebGlThoracicActive(): boolean {
   return initGlThorax() !== null;
+}
+
+export function isRealCtDrrActive(): boolean {
+  const glCtx = initGlThorax();
+  if (!glCtx) return false;
+  return maybeUploadRealCtTexture(glCtx);
 }
 
 // Reusable offscreen white-cleared canvas for liquid-ink 'darken' coronary iodine compositing
@@ -730,44 +891,113 @@ function drawCoronaryTreeAndContrast(
 
   // 4. Native Polychromatic Beer-Lambert Coronary Iodine Opacification
   //    2-pass 'darken' (min(dst, src)) on white iodineCanvas: penumbra pass -> dense core pass.
-  //    Zero joint dot-beading — seamless liquid-ink arterial silhouette!
-  //    Wide aneurysms (Kawasaki r <= 11 mm) & abrupt caliber transitions use smooth tapered tangent capsules.
-  const drawIodineSegment = (
-    x0: number,
-    y0: number,
+  //    C2-smooth Catmull-Rom cubic Bezier curves eliminate polygonal facets & joint dot-beading!
+  //    Wide aneurysms (Kawasaki r <= 11 mm) & abrupt caliber transitions use 3-substep tapered capsules.
+  const primaryChildIdx = new Int32Array(n).fill(-1);
+  for (let i = 0; i < n; i++) {
+    const node = graph.nodes[ids[i]];
+    if (!node || node.zone === 'aorta_root') continue;
+    let bestC = -1;
+    let bestR = -1;
+    for (let k = 0; k < node.childrenIds.length; k++) {
+      const cid = node.childrenIds[k];
+      const ci = nodeIndexMap.get(cid);
+      if (ci === undefined || !projVis[ci]) continue;
+      const cn = graph.nodes[cid];
+      if (!cn || cn.zone === 'aorta_root') continue;
+      if (cn.radius > bestR) {
+        bestR = cn.radius;
+        bestC = ci;
+      }
+    }
+    primaryChildIdx[i] = bestC;
+  }
+
+  const getSegmentNeighbors = (pIdx: number, cIdx: number) => {
+    const pNode = graph.nodes[ids[pIdx]];
+    let gpIdx = pIdx;
+    if (pNode && pNode.parentId) {
+      const cand = nodeIndexMap.get(pNode.parentId);
+      const gpNode = graph.nodes[pNode.parentId];
+      if (cand !== undefined && projVis[cand] && gpNode && gpNode.zone !== 'aorta_root') {
+        gpIdx = cand;
+      }
+    }
+    const gcIdx = primaryChildIdx[cIdx] >= 0 ? primaryChildIdx[cIdx] : cIdx;
+    return { gpIdx, gcIdx };
+  };
+
+  const drawSmoothIodineEdge = (
+    gpIdx: number,
+    pIdx: number,
+    cIdx: number,
+    gcIdx: number,
     r0: number,
-    x1: number,
-    y1: number,
     r1: number,
     color: string
   ) => {
+    const x0 = projX[gpIdx];
+    const y0 = projY[gpIdx];
+    const x1 = projX[pIdx];
+    const y1 = projY[pIdx];
+    const x2 = projX[cIdx];
+    const y2 = projY[cIdx];
+    const x3 = projX[gcIdx];
+    const y3 = projY[gcIdx];
+
+    const cp1x = x1 + (x2 - x0) / 6;
+    const cp1y = y1 + (y2 - y0) / 6;
+    const cp2x = x2 - (x3 - x1) / 6;
+    const cp2y = y2 - (y3 - y1) / 6;
+
     const maxR = Math.max(r0, r1);
-    if (maxR > 4.2 && Math.abs(r1 - r0) > 1.1) {
-      const dx = x1 - x0;
-      const dy = y1 - y0;
-      const dist = Math.hypot(dx, dy);
+    if (maxR > 4.2 && Math.abs(r1 - r0) > 1.0) {
+      // Smooth 3-substep tapered tangent capsules along the cubic Bezier curve for giant aneurysms
+      const steps = 3;
       ictx.fillStyle = color;
-      if (dist > 0.5) {
-        const nx = -dy / dist;
-        const ny = dx / dist;
+      let prevX = x1;
+      let prevY = y1;
+      let prevR = r0;
+      for (let s = 1; s <= steps; s++) {
+        const t = s / steps;
+        const u = 1 - t;
+        const u2 = u * u;
+        const t2 = t * t;
+        const cx = u2 * u * x1 + 3 * u2 * t * cp1x + 3 * u * t2 * cp2x + t2 * t * x2;
+        const cy = u2 * u * y1 + 3 * u2 * t * cp1y + 3 * u * t2 * cp2y + t2 * t * y2;
+        const cr = r0 + (r1 - r0) * t;
+        const dx = cx - prevX;
+        const dy = cy - prevY;
+        const dist = Math.hypot(dx, dy);
+        if (dist > 0.35) {
+          const nx = -dy / dist;
+          const ny = dx / dist;
+          ictx.beginPath();
+          ictx.moveTo(prevX + nx * prevR, prevY + ny * prevR);
+          ictx.lineTo(cx + nx * cr, cy + ny * cr);
+          ictx.lineTo(cx - nx * cr, cy - ny * cr);
+          ictx.lineTo(prevX - nx * prevR, prevY - ny * prevR);
+          ictx.closePath();
+          ictx.fill();
+        }
         ictx.beginPath();
-        ictx.moveTo(x0 + nx * r0, y0 + ny * r0);
-        ictx.lineTo(x1 + nx * r1, y1 + ny * r1);
-        ictx.lineTo(x1 - nx * r1, y1 - ny * r1);
-        ictx.lineTo(x0 - nx * r0, y0 - ny * r0);
-        ictx.closePath();
+        ictx.arc(prevX, prevY, prevR, 0, Math.PI * 2);
+        ictx.arc(cx, cy, cr, 0, Math.PI * 2);
         ictx.fill();
+        prevX = cx;
+        prevY = cy;
+        prevR = cr;
       }
-      ictx.beginPath();
-      ictx.arc(x0, y0, r0, 0, Math.PI * 2);
-      ictx.arc(x1, y1, r1, 0, Math.PI * 2);
-      ictx.fill();
     } else {
       ictx.strokeStyle = color;
       ictx.lineWidth = Math.max(0.95, r0 + r1);
       ictx.beginPath();
-      ictx.moveTo(x0, y0);
-      ictx.lineTo(x1, y1);
+      ictx.moveTo(x1, y1);
+      if (typeof ictx.bezierCurveTo === 'function') {
+        ictx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x2, y2);
+      } else {
+        ictx.lineTo(x2, y2);
+      }
       ictx.stroke();
     }
   };
@@ -802,12 +1032,13 @@ function drawCoronaryTreeAndContrast(
 
     const edgeGray = Math.round(clamp(transEdge, 0.22, 0.96) * 255);
     const color = `rgb(${edgeGray}, ${edgeGray}, ${Math.min(255, edgeGray + 4)})`;
-    drawIodineSegment(
-      projX[pIdx],
-      projY[pIdx],
+    const { gpIdx, gcIdx } = getSegmentNeighbors(pIdx, i);
+    drawSmoothIodineEdge(
+      gpIdx,
+      pIdx,
+      i,
+      gcIdx,
       Math.max(0.65, projR[pIdx] + 0.72),
-      projX[i],
-      projY[i],
       Math.max(0.65, projR[i] + 0.72),
       color
     );
@@ -837,12 +1068,13 @@ function drawCoronaryTreeAndContrast(
 
     const coreGray = Math.round(clamp(transCenter, 0.07, 0.92) * 255);
     const color = `rgb(${coreGray}, ${coreGray}, ${Math.min(255, coreGray + 3)})`;
-    drawIodineSegment(
-      projX[pIdx],
-      projY[pIdx],
+    const { gpIdx, gcIdx } = getSegmentNeighbors(pIdx, i);
+    drawSmoothIodineEdge(
+      gpIdx,
+      pIdx,
+      i,
+      gcIdx,
       Math.max(0.48, projR[pIdx] * 0.88),
-      projX[i],
-      projY[i],
       Math.max(0.48, projR[i] * 0.88),
       color
     );
@@ -907,11 +1139,10 @@ function drawCoronaryTreeAndContrast(
     ctx.restore();
   }
 
-  // 6. ECG-Gated Philips Dynamic Coronary Roadmap (DCR) — Moves live with the 4D beating heart!
-  if (sim.fluoroMode === 'roadmap') {
-    const rmMap = contrast.roadmapCaptured
-      ? contrast.roadmapConcentrations
-      : contrast.nodeConcentration;
+  // 6. ECG-Gated Philips Dynamic Coronary Roadmap (DCR) — Strictly gated on roadmapCaptured!
+  //    Never draws a phantom yellow ostial smudge before diagnostic cine captures a real roadmap.
+  if (sim.fluoroMode === 'roadmap' && contrast.roadmapCaptured) {
+    const rmMap = contrast.roadmapConcentrations;
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
@@ -922,22 +1153,40 @@ function drawCoronaryTreeAndContrast(
       if (pIdx === undefined || !projVis[i] || !projVis[pIdx]) continue;
       if (node.zone === 'aorta_root') continue;
 
-      const rc = Math.max(rmMap[ids[i]] ?? 0, rmMap[node.parentId] ?? 0, contrast.roadmapCaptured ? 0 : 0.28);
+      const rc = Math.max(rmMap[ids[i]] ?? 0, rmMap[node.parentId] ?? 0);
       if (rc <= 0.04) continue;
 
+      const { gpIdx, gcIdx } = getSegmentNeighbors(pIdx, i);
+      const x1 = projX[pIdx];
+      const y1 = projY[pIdx];
+      const x2 = projX[i];
+      const y2 = projY[i];
+      const cp1x = x1 + (x2 - projX[gpIdx]) / 6;
+      const cp1y = y1 + (y2 - projY[gpIdx]) / 6;
+      const cp2x = x2 - (projX[gcIdx] - x1) / 6;
+      const cp2y = y2 - (projY[gcIdx] - y1) / 6;
+
       const diaPx = Math.max(1.8, (projR[i] + projR[pIdx]) * 1.04);
-      ctx.strokeStyle = `rgba(217, 155, 38, ${(clamp(rc, 0.15, 1) * 0.24).toFixed(3)})`;
-      ctx.lineWidth = diaPx + 1.8;
+      ctx.strokeStyle = `rgba(217, 155, 38, ${(clamp(rc, 0.15, 1) * 0.22).toFixed(3)})`;
+      ctx.lineWidth = diaPx + 1.6;
       ctx.beginPath();
-      ctx.moveTo(projX[pIdx], projY[pIdx]);
-      ctx.lineTo(projX[i], projY[i]);
+      ctx.moveTo(x1, y1);
+      if (typeof ctx.bezierCurveTo === 'function') {
+        ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x2, y2);
+      } else {
+        ctx.lineTo(x2, y2);
+      }
       ctx.stroke();
 
-      ctx.strokeStyle = `rgba(248, 214, 134, ${(clamp(rc, 0.15, 1) * 0.34).toFixed(3)})`;
+      ctx.strokeStyle = `rgba(248, 214, 134, ${(clamp(rc, 0.15, 1) * 0.32).toFixed(3)})`;
       ctx.lineWidth = Math.max(1.2, diaPx * 0.72);
       ctx.beginPath();
-      ctx.moveTo(projX[pIdx], projY[pIdx]);
-      ctx.lineTo(projX[i], projY[i]);
+      ctx.moveTo(x1, y1);
+      if (typeof ctx.bezierCurveTo === 'function') {
+        ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, x2, y2);
+      } else {
+        ctx.lineTo(x2, y2);
+      }
       ctx.stroke();
     }
     ctx.restore();
@@ -963,15 +1212,50 @@ function drawCoronaryTreeAndContrast(
   }
 }
 
-function strokePolyline(
+/**
+ * C2-smooth Catmull-Rom -> cubic Bezier spline stroker (tension = 1/6).
+ * Eliminates angular polygonal bends and vertex joint dots across catheters, guidewires & stents.
+ */
+function strokeSmoothSpline(
   ctx: CanvasRenderingContext2D,
-  pts: Array<{ x: number; y: number }>
+  rawPts: Array<{ x: number; y: number }>
 ): void {
-  if (pts.length < 2) return;
+  if (rawPts.length < 2) return;
+  // Filter nearly coincident points so cubic handles stay well-conditioned
+  const pts: Array<{ x: number; y: number }> = [rawPts[0]];
+  for (let i = 1; i < rawPts.length; i++) {
+    const prev = pts[pts.length - 1];
+    const cur = rawPts[i];
+    const dx = cur.x - prev.x;
+    const dy = cur.y - prev.y;
+    if (dx * dx + dy * dy >= 0.04 || i === rawPts.length - 1) {
+      pts.push(cur);
+    }
+  }
+  const m = pts.length;
+  if (m < 2) return;
+
   ctx.beginPath();
   ctx.moveTo(pts[0].x, pts[0].y);
-  for (let i = 1; i < pts.length; i++) {
-    ctx.lineTo(pts[i].x, pts[i].y);
+  if (m === 2 || typeof ctx.bezierCurveTo !== 'function') {
+    for (let i = 1; i < m; i++) {
+      ctx.lineTo(pts[i].x, pts[i].y);
+    }
+    ctx.stroke();
+    return;
+  }
+
+  for (let i = 0; i < m - 1; i++) {
+    const p0 = pts[i > 0 ? i - 1 : 0];
+    const p1 = pts[i];
+    const p2 = pts[i + 1];
+    const p3 = pts[i + 2 < m ? i + 2 : m - 1];
+
+    const cp1x = p1.x + (p2.x - p0.x) / 6;
+    const cp1y = p1.y + (p2.y - p0.y) / 6;
+    const cp2x = p2.x - (p3.x - p1.x) / 6;
+    const cp2y = p2.y - (p3.y - p1.y) / 6;
+    ctx.bezierCurveTo(cp1x, cp1y, cp2x, cp2y, p2.x, p2.y);
   }
   ctx.stroke();
 }
@@ -993,35 +1277,64 @@ function drawPciDevices(
   cam: CardiacProjectionCamera,
   sim: CardiacSimulationState
 ): void {
-  const { devices, indeflator, deployedStent, activeDevice } = sim.coaxial;
+  const { devices, indeflator, deployedStent } = sim.coaxial;
 
-  // 1. 6F Guiding Catheter (EBU 3.5 / JL4 / JR4) — hollow double-contour radiopaque shaft + dark tip band
+  // 1. 6F Guiding Catheter (EBU 3.5 / JL4 / JR4) — single smooth C2 spline around real aortic arch
+  //    Outer dark braided wall + translucent hollow bore + crisp 3.2 mm distal Pt tip marker (zero joint dots!)
   const guide = devices.guide;
   if (guide && guide.inserted && guide.curvePoints.length >= 2) {
-    const pts = projectDeviceCurve(guide, cam);
+    // Extend proximal descending-aorta catheter shaft ~272 mm straight off the bottom detector edge
+    // so neither RAO Cranial nor steep Spider Caudal views ever show a floating catheter tail.
+    const p0 = guide.curvePoints[0].position;
+    const p1 = guide.curvePoints[Math.min(2, guide.curvePoints.length - 1)].position;
+    const backDir = normalize3({ x: p0.x - p1.x, y: p0.y - p1.y, z: p0.z - p1.z });
+    const descDir = normalize3({ x: backDir.x * 0.14, y: backDir.y * 0.14, z: -1 });
+    const extPts: Array<{ x: number; y: number; scale: number }> = [];
+    for (let s = 8; s >= 1; s--) {
+      const distMm = s * 34;
+      const w = Math.min(1, s / 3);
+      const dir = normalize3({
+        x: backDir.x * (1 - w) + descDir.x * w,
+        y: backDir.y * (1 - w) + descDir.y * w,
+        z: backDir.z * (1 - w) + descDir.z * w,
+      });
+      const pr = projectCardiac3DTo2D(
+        { x: p0.x + dir.x * distMm, y: p0.y + dir.y * distMm, z: p0.z + dir.z * distMm },
+        cam
+      );
+      if (pr.visible) extPts.push({ x: pr.x, y: pr.y, scale: pr.scalePxPerMm });
+    }
+    const pts = extPts.concat(projectDeviceCurve(guide, cam));
     if (pts.length >= 2) {
       ctx.save();
-      ctx.lineCap = 'round';
+      ctx.lineCap = 'butt';
       ctx.lineJoin = 'round';
-      const odPx = Math.max(3.2, guide.outerDiameterMm * cam.pxPerMmAtIso * 0.92);
+      const odPx = Math.max(3.0, guide.outerDiameterMm * cam.pxPerMmAtIso * 0.90);
       // Outer dark braided wall
-      ctx.strokeStyle = 'rgba(18, 22, 28, 0.82)';
+      ctx.strokeStyle = 'rgba(16, 20, 26, 0.78)';
       ctx.lineWidth = odPx;
-      strokePolyline(ctx, pts);
-      // Inner slightly radiolucent hollow catheter bore
-      ctx.strokeStyle = 'rgba(128, 136, 146, 0.42)';
-      ctx.lineWidth = Math.max(1.1, odPx * 0.44);
-      strokePolyline(ctx, pts);
-      // Pitch-black distal platinum tip marker band
+      strokeSmoothSpline(ctx, pts);
+      // Inner translucent hollow catheter bore
+      ctx.strokeStyle = 'rgba(148, 156, 166, 0.34)';
+      ctx.lineWidth = Math.max(1.0, odPx * 0.44);
+      strokeSmoothSpline(ctx, pts);
+      // Crisp dark distal platinum tip marker band (3.2 mm)
       const tip = pts[pts.length - 1];
-      const prev = pts[pts.length - 2];
+      let prev = pts[pts.length - 2];
+      for (let k = pts.length - 2; k >= 0; k--) {
+        if (Math.hypot(tip.x - pts[k].x, tip.y - pts[k].y) >= 1.2) {
+          prev = pts[k];
+          break;
+        }
+      }
       const dx = tip.x - prev.x;
       const dy = tip.y - prev.y;
       const len = Math.hypot(dx, dy) || 1;
-      ctx.strokeStyle = '#07090d';
-      ctx.lineWidth = odPx * 1.06;
+      const bandPx = clamp(3.2 * tip.scale, 3.2, 7.5);
+      ctx.strokeStyle = '#06080c';
+      ctx.lineWidth = odPx * 1.04;
       ctx.beginPath();
-      ctx.moveTo(tip.x - (dx / len) * 4.0, tip.y - (dy / len) * 4.0);
+      ctx.moveTo(tip.x - (dx / len) * bandPx, tip.y - (dy / len) * bandPx);
       ctx.lineTo(tip.x, tip.y);
       ctx.stroke();
       ctx.restore();
@@ -1059,7 +1372,7 @@ function drawPciDevices(
         up.push({ x: sp[i].x + nx * rPx, y: sp[i].y + ny * rPx });
         lo.push({ x: sp[i].x - nx * rPx, y: sp[i].y - ny * rPx });
       }
-      // Subtle metallic strut cross-hatching (realistic ~0.18 alpha on native fluoro)
+      // Subtle metallic strut cross-hatching (realistic ~0.22 alpha on native fluoro)
       ctx.strokeStyle = 'rgba(14, 18, 24, 0.22)';
       ctx.lineWidth = 0.8;
       ctx.beginPath();
@@ -1072,13 +1385,14 @@ function drawPciDevices(
       ctx.stroke();
       ctx.strokeStyle = 'rgba(16, 20, 28, 0.26)';
       ctx.lineWidth = 0.85;
-      strokePolyline(ctx, up);
-      strokePolyline(ctx, lo);
+      strokeSmoothSpline(ctx, up);
+      strokeSmoothSpline(ctx, lo);
       ctx.restore();
     }
   }
 
-  // 3. 0.014" Coronary Guidewire — faint stainless shaft, dark Pt-W distal 3 cm coil + unified lumen-safe J-tip
+  // 3. 0.014" Coronary Guidewire — pure monochrome photographic fluoroscopy
+  //    Faint steel shaft (0.85 px) + dark Pt-W distal 30 mm spring coil (1.45 px) + smooth curved J-tip (no color circles!)
   const wire = devices.wire;
   if (wire && wire.inserted && wire.curvePoints.length >= 2) {
     const pts = projectDeviceCurve(wire, cam);
@@ -1087,17 +1401,17 @@ function drawPciDevices(
       ctx.lineCap = 'round';
       ctx.lineJoin = 'round';
       // Faint stainless steel proximal shaft
-      ctx.strokeStyle = 'rgba(26, 32, 40, 0.44)';
-      ctx.lineWidth = 0.9;
-      strokePolyline(ctx, pts);
+      ctx.strokeStyle = 'rgba(24, 30, 38, 0.42)';
+      ctx.lineWidth = 0.85;
+      strokeSmoothSpline(ctx, pts);
 
       // Dark high-Z platinum-tungsten distal 30 mm spring coil
       const cp = wire.curvePoints;
-      const distalPts: Array<{ x: number; y: number }> = [];
+      const distalPtsRev: Array<{ x: number; y: number }> = [];
       let acc = 0;
       for (let i = cp.length - 1; i >= 0; i--) {
         const p = projectCardiac3DTo2D(cp[i].position, cam);
-        if (p.visible) distalPts.push({ x: p.x, y: p.y });
+        if (p.visible) distalPtsRev.push({ x: p.x, y: p.y });
         if (i > 0) {
           acc += Math.hypot(
             cp[i].position.x - cp[i - 1].position.x,
@@ -1107,10 +1421,11 @@ function drawPciDevices(
           if (acc >= 30) break;
         }
       }
-      if (distalPts.length >= 2) {
+      if (distalPtsRev.length >= 2) {
+        distalPtsRev.reverse();
         ctx.strokeStyle = 'rgba(8, 10, 14, 0.90)';
-        ctx.lineWidth = 1.5;
-        strokePolyline(ctx, distalPts);
+        ctx.lineWidth = 1.45;
+        strokeSmoothSpline(ctx, distalPtsRev);
       }
 
       // Single-source lumen-clamped elastic J-tip (`wire.jTipPoints`)
@@ -1121,7 +1436,6 @@ function drawPciDevices(
           if (pj.visible) j2d.push({ x: pj.x, y: pj.y });
         }
       } else {
-        // Tight lumen-clamped fallback when physics jTipPoints are absent
         const tipCp = cp[cp.length - 1];
         const prevCp = cp[cp.length - 2];
         const t = normalize3({
@@ -1157,20 +1471,13 @@ function drawPciDevices(
 
       if (j2d.length >= 2) {
         ctx.strokeStyle = '#06080c';
-        ctx.lineWidth = 1.75;
-        strokePolyline(ctx, j2d);
+        ctx.lineWidth = 1.6;
+        strokeSmoothSpline(ctx, j2d);
         const end = j2d[j2d.length - 1];
         ctx.fillStyle = '#04060a';
         ctx.beginPath();
-        ctx.arc(end.x, end.y, 1.35, 0, Math.PI * 2);
+        ctx.arc(end.x, end.y, 1.2, 0, Math.PI * 2);
         ctx.fill();
-        if (activeDevice === 'wire' && !sim.examMode) {
-          ctx.strokeStyle = 'rgba(217, 155, 38, 0.58)';
-          ctx.lineWidth = 0.9;
-          ctx.beginPath();
-          ctx.arc(end.x, end.y, 4.4, 0, Math.PI * 2);
-          ctx.stroke();
-        }
       }
       ctx.restore();
     }
@@ -1186,9 +1493,11 @@ function drawPciDevices(
     const pts = projectDeviceCurve(dev, cam);
     if (pts.length >= 2) {
       ctx.save();
-      ctx.strokeStyle = 'rgba(26, 32, 40, 0.34)';
-      ctx.lineWidth = 1.15;
-      strokePolyline(ctx, pts);
+      ctx.lineCap = 'round';
+      ctx.lineJoin = 'round';
+      ctx.strokeStyle = 'rgba(24, 30, 38, 0.32)';
+      ctx.lineWidth = 1.1;
+      strokeSmoothSpline(ctx, pts);
 
       // Twin radiopaque Pt-Ir balloon markers
       const proxPos = dev.markerProxPos ?? dev.curvePoints[Math.max(0, dev.curvePoints.length - 7)].position;
@@ -1477,10 +1786,14 @@ export function renderThoracicFluoroFrame(
   }
 
   let gpuActive = false;
+  let realCtActive = false;
   const glCtx = initGlThorax();
   if (glCtx) {
-    const { canvas, gl, program, vao, uniforms } = glCtx;
-    // Smart render scale (~0.72x capped at 680px) keeps real-time ray-marching silky 60 FPS even on SwiftShader!
+    const { canvas, gl, program, vao, uniforms, ctTex } = glCtx;
+    // Upload real human 3D CT texture once async download + gunzip completes
+    realCtActive = maybeUploadRealCtTexture(glCtx);
+
+    // Smart render scale (~0.72x capped at 680px) keeps 96-step 3D CT DRR silky 60 FPS even on SwiftShader!
     const rw = Math.min(680, Math.max(240, Math.round(safeW * 0.72)));
     const rh = Math.min(540, Math.max(200, Math.round(safeH * 0.72)));
     if (canvas.width !== rw || canvas.height !== rh) {
@@ -1495,6 +1808,13 @@ export function renderThoracicFluoroFrame(
     gl.viewport(0, 0, rw, rh);
     gl.useProgram(program);
     if (vao) gl.bindVertexArray(vao);
+
+    gl.activeTexture(gl.TEXTURE0);
+    gl.bindTexture(gl.TEXTURE_3D, ctTex);
+    gl.uniform1i(uniforms.uCtVol, 0);
+    gl.uniform1f(uniforms.uHasRealCt, realCtActive ? 1.0 : 0.0);
+    gl.uniform3f(uniforms.uCtMinMm, glCtx.ctMinMm[0], glCtx.ctMinMm[1], glCtx.ctMinMm[2]);
+    gl.uniform3f(uniforms.uCtMaxMm, glCtx.ctMaxMm[0], glCtx.ctMaxMm[1], glCtx.ctMaxMm[2]);
 
     gl.uniform2f(uniforms.uRes, rw, rh);
     gl.uniform3f(uniforms.uSrc, cam.sourcePos.x, cam.sourcePos.y, cam.sourcePos.z);
@@ -1549,5 +1869,6 @@ export function renderThoracicFluoroFrame(
     kVp: Math.round(aec.kVp),
     mA: Math.round(aec.mA),
     gpuActive,
+    realCtActive,
   };
 }

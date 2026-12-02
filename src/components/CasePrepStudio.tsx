@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Activity,
   ArrowRight,
@@ -6,13 +6,21 @@ import {
   CopyPlus,
   Download,
   HeartPulse,
+  Layers,
+  Loader2,
   MapPin,
   Pencil,
   Plus,
+  RotateCcw,
   Tag,
   Trash2,
 } from 'lucide-react';
 import type { CardiacCase } from '../types/coronary';
+import {
+  extractMprSlice,
+  parseNiftiBuffer,
+  type CardiacCtaVolume,
+} from '../engine/realCaseImporters';
 import { BeatingHeart3D } from './BeatingHeart3D';
 
 export interface CasePrepStudioProps {
@@ -28,10 +36,25 @@ export interface CasePrepStudioProps {
 }
 
 type WorklistFilter = 'all' | 'real' | 'upcoming';
+type CtWindowPreset = 'cta' | 'calcium' | 'lung';
+
+const CT_WINDOW_PRESETS: Record<
+  CtWindowPreset,
+  { label: string; shortLabel: string; ww: number; wl: number }
+> = {
+  cta: { label: 'CTA W800/L250', shortLabel: 'CTA 800/250', ww: 800, wl: 250 },
+  calcium: { label: 'Calcium W1200/L400', shortLabel: 'Ca 1200/400', ww: 1200, wl: 400 },
+  lung: { label: 'Lung W1500/L-500', shortLabel: 'Lung 1500/-500', ww: 1500, wl: -500 },
+};
+
+const realCtVolumeCache = new Map<string, CardiacCtaVolume>();
 
 function sourceBadge(c: CardiacCase): { label: string; cls: string } {
   if (c.isUpcomingCase) {
     return { label: 'UPCOMING', cls: 'border-[#3882d6]/70 text-[#93c5fd] bg-[#132942]' };
+  }
+  if (c.hasRealCtMpr) {
+    return { label: 'REAL 3D CT', cls: 'border-[#38bdf8]/70 text-[#bae6fd] bg-[#0e2638]' };
   }
   const kind = c.provenance?.sourceKind;
   if (kind === 'VMR_REAL_CTA') {
@@ -116,6 +139,200 @@ function buildPreviewEcgPath(stElevationMm: number, width: number, height: numbe
   return parts.join(' ');
 }
 
+interface RealCtMprPaneProps {
+  volume: CardiacCtaVolume;
+  axis: 'axial' | 'coronal' | 'sagittal';
+  slices: [number, number, number];
+  windowWidth: number;
+  windowCenter: number;
+  onChangeSlice: (axis: 'axial' | 'coronal' | 'sagittal', nextIdx: number) => void;
+  onCrosshairPick: (nextSlices: [number, number, number]) => void;
+}
+
+const RealCtMprPane: React.FC<RealCtMprPaneProps> = ({
+  volume,
+  axis,
+  slices,
+  windowWidth,
+  windowCenter,
+  onChangeSlice,
+  onCrosshairPick,
+}) => {
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const offscreenRef = useRef<HTMLCanvasElement | null>(null);
+
+  const [nx, ny, nz] = volume.dims;
+  const [sx, sy, sz] = volume.spacingMm;
+  const maxIndex = axis === 'axial' ? nz - 1 : axis === 'coronal' ? ny - 1 : nx - 1;
+  const index = axis === 'axial' ? slices[2] : axis === 'coronal' ? slices[1] : slices[0];
+
+  const physW = axis === 'sagittal' ? ny * sy : nx * sx;
+  const physH = axis === 'axial' ? ny * sy : nz * sz;
+  const aspect = Math.max(0.55, Math.min(1.85, physW / Math.max(1, physH)));
+
+  const sliceData = useMemo(
+    () => extractMprSlice(volume, axis, index, windowWidth, windowCenter),
+    [volume, axis, index, windowWidth, windowCenter]
+  );
+
+  // Compute orthogonal crosshair normalized position (0..1)
+  const crossU =
+    axis === 'sagittal'
+      ? slices[1] / Math.max(1, ny - 1)
+      : slices[0] / Math.max(1, nx - 1);
+  const crossV =
+    axis === 'axial'
+      ? slices[1] / Math.max(1, ny - 1)
+      : (nz - 1 - slices[2]) / Math.max(1, nz - 1);
+
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const renderW = 320;
+    const renderH = Math.max(140, Math.round(renderW / aspect));
+    if (canvas.width !== renderW || canvas.height !== renderH) {
+      canvas.width = renderW;
+      canvas.height = renderH;
+    }
+
+    if (!offscreenRef.current) {
+      offscreenRef.current = document.createElement('canvas');
+    }
+    const off = offscreenRef.current;
+    if (off.width !== sliceData.width || off.height !== sliceData.height) {
+      off.width = sliceData.width;
+      off.height = sliceData.height;
+    }
+    const offCtx = off.getContext('2d');
+    const ctx = canvas.getContext('2d');
+    if (!offCtx || !ctx) return;
+
+    const imgData = new ImageData(
+      new Uint8ClampedArray(sliceData.rgba),
+      sliceData.width,
+      sliceData.height
+    );
+    offCtx.putImageData(imgData, 0, 0);
+
+    ctx.fillStyle = '#000000';
+    ctx.fillRect(0, 0, renderW, renderH);
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(off, 0, 0, renderW, renderH);
+
+    // Subtle radiology orthogonal reference crosshairs
+    const cx = Math.round(crossU * renderW) + 0.5;
+    const cy = Math.round(crossV * renderH) + 0.5;
+    const gap = 8;
+    ctx.save();
+    ctx.lineWidth = 1;
+    ctx.setLineDash([3, 3]);
+    ctx.strokeStyle =
+      axis === 'axial'
+        ? 'rgba(56, 189, 248, 0.55)'
+        : axis === 'coronal'
+          ? 'rgba(52, 211, 153, 0.55)'
+          : 'rgba(245, 206, 122, 0.55)';
+    ctx.beginPath();
+    ctx.moveTo(cx, 0);
+    ctx.lineTo(cx, Math.max(0, cy - gap));
+    ctx.moveTo(cx, Math.min(renderH, cy + gap));
+    ctx.lineTo(cx, renderH);
+    ctx.moveTo(0, cy);
+    ctx.lineTo(Math.max(0, cx - gap), cy);
+    ctx.moveTo(Math.min(renderW, cx + gap), cy);
+    ctx.lineTo(renderW, cy);
+    ctx.stroke();
+    ctx.restore();
+  }, [sliceData, aspect, crossU, crossV, axis]);
+
+  const markers =
+    axis === 'axial'
+      ? { top: 'A', bottom: 'P', left: 'R', right: 'L', title: 'AXIAL', coord: 'Z', accent: 'text-[#38bdf8]' }
+      : axis === 'coronal'
+        ? { top: 'S', bottom: 'I', left: 'R', right: 'L', title: 'CORONAL', coord: 'Y', accent: 'text-[#34d399]' }
+        : { top: 'S', bottom: 'I', left: 'A', right: 'P', title: 'SAGITTAL', coord: 'X', accent: 'text-[#f5ce7a]' };
+
+  const handleWheel: React.WheelEventHandler<HTMLDivElement> = (e) => {
+    const dir = e.deltaY > 0 ? 1 : -1;
+    const next = Math.max(0, Math.min(maxIndex, index + dir));
+    if (next !== index) onChangeSlice(axis, next);
+  };
+
+  const handleCanvasClick: React.MouseEventHandler<HTMLCanvasElement> = (e) => {
+    const rect = e.currentTarget.getBoundingClientRect();
+    if (rect.width <= 0 || rect.height <= 0) return;
+    const u = Math.max(0, Math.min(1, (e.clientX - rect.left) / rect.width));
+    const v = Math.max(0, Math.min(1, (e.clientY - rect.top) / rect.height));
+    const next: [number, number, number] = [...slices];
+    if (axis === 'axial') {
+      next[0] = Math.round(u * (nx - 1));
+      next[1] = Math.round(v * (ny - 1));
+    } else if (axis === 'coronal') {
+      next[0] = Math.round(u * (nx - 1));
+      next[2] = Math.round((1 - v) * (nz - 1));
+    } else {
+      next[1] = Math.round(u * (ny - 1));
+      next[2] = Math.round((1 - v) * (nz - 1));
+    }
+    onCrosshairPick(next);
+  };
+
+  return (
+    <div
+      onWheel={handleWheel}
+      className="min-w-0 min-h-0 flex flex-col rounded-md bg-[#05070b] border border-[#243041] overflow-hidden"
+    >
+      <div className="h-6 px-2 bg-[#0d121a] border-b border-[#1f2937] flex items-center justify-between gap-1 font-mono text-[10px] shrink-0">
+        <span className={`font-semibold tracking-wider ${markers.accent}`}>{markers.title}</span>
+        <span className="text-slate-300 tabular-nums">
+          {markers.coord} {index + 1}/{maxIndex + 1}
+          <span className="text-slate-500 ml-1">
+            ({sliceData.sliceMm >= 0 ? '+' : ''}
+            {sliceData.sliceMm.toFixed(0)} mm)
+          </span>
+        </span>
+      </div>
+
+      <div className="relative flex-1 min-h-0 bg-black flex items-center justify-center p-1 overflow-hidden">
+        <canvas
+          ref={canvasRef}
+          onClick={handleCanvasClick}
+          title="Click to reposition 3-plane crosshairs · Scroll wheel to scrub slices"
+          style={{ aspectRatio: `${physW} / ${physH}` }}
+          className="max-w-full max-h-full w-auto h-auto object-contain cursor-crosshair block"
+        />
+        {/* DICOM LPS Orientation Markers */}
+        <span className="pointer-events-none absolute top-1 left-1/2 -translate-x-1/2 font-mono text-[9.5px] font-bold text-slate-300/80">
+          {markers.top}
+        </span>
+        <span className="pointer-events-none absolute bottom-1 left-1/2 -translate-x-1/2 font-mono text-[9.5px] font-bold text-slate-300/80">
+          {markers.bottom}
+        </span>
+        <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 font-mono text-[9.5px] font-bold text-slate-300/80">
+          {markers.left}
+        </span>
+        <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 font-mono text-[9.5px] font-bold text-slate-300/80">
+          {markers.right}
+        </span>
+      </div>
+
+      <div className="h-6 px-2 bg-[#0b0f17] border-t border-[#1f2937] flex items-center gap-2 shrink-0">
+        <input
+          type="range"
+          min={0}
+          max={maxIndex}
+          step={1}
+          value={index}
+          onChange={(e) => onChangeSlice(axis, Number(e.target.value))}
+          aria-label={`${markers.title} slice index`}
+          className="w-full h-1.5 accent-[#3882d6] cursor-pointer"
+        />
+      </div>
+    </div>
+  );
+};
+
 export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
   cases,
   activeCase,
@@ -130,8 +347,76 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
   const [examMode, setExamMode] = useState(false);
   const [filter, setFilter] = useState<WorklistFilter>('all');
   const [dossierTab, setDossierTab] = useState<'dossier' | 'qca'>('dossier');
+  const [previewMode, setPreviewMode] = useState<'heart3d' | 'ct_mpr'>('heart3d');
   const [showScctLabels, setShowScctLabels] = useState(true);
   const [showCalloutPins, setShowCalloutPins] = useState(true);
+
+  const [ctVolume, setCtVolume] = useState<CardiacCtaVolume | null>(null);
+  const [ctLoading, setCtLoading] = useState(false);
+  const [ctError, setCtError] = useState<string | null>(null);
+  const [ctPreset, setCtPreset] = useState<CtWindowPreset>('cta');
+  const [ctSlices, setCtSlices] = useState<[number, number, number]>([48, 48, 36]);
+
+  const hasCtMpr = Boolean(activeCase.ctMprUrl);
+  const effectivePreviewMode: 'heart3d' | 'ct_mpr' =
+    hasCtMpr && !examMode && previewMode === 'ct_mpr' ? 'ct_mpr' : 'heart3d';
+
+  // Snap back to 3D Heart if switching to a case without a paired full-volume CT MPR
+  useEffect(() => {
+    if (!activeCase.ctMprUrl) {
+      setPreviewMode('heart3d');
+    }
+  }, [activeCase.id, activeCase.ctMprUrl]);
+
+  // Fetch & cache real patient NIfTI-1 Cardiac CT volume when Real CT MPR mode is open
+  useEffect(() => {
+    const url = activeCase.ctMprUrl;
+    if (effectivePreviewMode !== 'ct_mpr' || !url) return;
+
+    const cached = realCtVolumeCache.get(url);
+    if (cached) {
+      setCtVolume(cached);
+      setCtError(null);
+      setCtLoading(false);
+      setCtSlices([
+        Math.floor(cached.dims[0] / 2),
+        Math.floor(cached.dims[1] / 2),
+        Math.floor(cached.dims[2] / 2),
+      ]);
+      return;
+    }
+
+    let cancelled = false;
+    setCtLoading(true);
+    setCtError(null);
+
+    fetch(url)
+      .then((res) => {
+        if (!res.ok) throw new Error(`HTTP ${res.status} fetching real CT volume`);
+        return res.arrayBuffer();
+      })
+      .then((buf) => parseNiftiBuffer(buf, url))
+      .then((vol) => {
+        if (cancelled) return;
+        realCtVolumeCache.set(url, vol);
+        setCtVolume(vol);
+        setCtSlices([
+          Math.floor(vol.dims[0] / 2),
+          Math.floor(vol.dims[1] / 2),
+          Math.floor(vol.dims[2] / 2),
+        ]);
+        setCtLoading(false);
+      })
+      .catch((err) => {
+        if (cancelled) return;
+        setCtError(err instanceof Error ? err.message : 'Unable to load real CT volume');
+        setCtLoading(false);
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [effectivePreviewMode, activeCase.ctMprUrl]);
 
   const realCount = useMemo(
     () => cases.filter((c) => !c.isUpcomingCase && c.provenance?.isRealHumanAnatomy).length,
@@ -636,66 +921,193 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
           </div>
         </div>
 
-        {/* 3D Beating Heart Interactive Pre-Op Preview (~68–70% height, zero scroll!) */}
+        {/* 3D Beating Heart / Real Human Cardiac CT 3-Plane MPR Pre-Op Preview (zero scroll!) */}
         <div className="flex-1 min-h-0 hosp-panel flex flex-col overflow-hidden">
-          <div className="h-7 px-2.5 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between gap-2 shrink-0">
-            <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-200 min-w-0 truncate">
-              <HeartPulse className="w-3.5 h-3.5 text-[#5299d3] shrink-0" />
-              <span className="truncate">
-                3D Beating Coronary Anatomy — {activeCase.targetVesselLabel}
-              </span>
-              {prov?.sourceSubjectId && (
-                <span className="hidden xl:inline text-[10px] font-mono text-slate-400 font-normal shrink-0">
-                  ({prov.sourceSubjectId})
-                </span>
+          <div className="h-8 px-2.5 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between gap-2 shrink-0">
+            <div className="flex items-center gap-2 min-w-0">
+              {hasCtMpr && !examMode && (
+                <div className="flex items-center bg-[#080c12] border border-[#243041] rounded p-0.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('heart3d')}
+                    className={`h-5 px-2 rounded-[3px] text-[10.5px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
+                      effectivePreviewMode === 'heart3d'
+                        ? 'bg-[#2166b8] text-white'
+                        : 'text-slate-400 hover:text-slate-100'
+                    }`}
+                  >
+                    <HeartPulse className="w-3 h-3" />
+                    <span>3D Heart</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setPreviewMode('ct_mpr')}
+                    className={`h-5 px-2 rounded-[3px] text-[10.5px] font-semibold transition-colors inline-flex items-center gap-1 whitespace-nowrap ${
+                      effectivePreviewMode === 'ct_mpr'
+                        ? 'bg-[#2166b8] text-white'
+                        : 'text-[#bae6fd] hover:text-white'
+                    }`}
+                  >
+                    <Layers className="w-3 h-3" />
+                    <span>Real CT MPR</span>
+                  </button>
+                </div>
               )}
-            </span>
 
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                disabled={examMode}
-                onClick={() => setShowScctLabels((v) => !v)}
-                title={
-                  examMode
-                    ? 'SCCT segment labels are hidden in Blind Exam Mode'
-                    : 'Toggle SCCT 1–18 anatomical segment labels on the 3D beating heart'
-                }
-                className={`hosp-btn h-5 px-2 text-[10px] ${
-                  !examMode && showScctLabels ? 'hosp-btn-active' : ''
-                }`}
-              >
-                <Tag className="w-2.5 h-2.5" />
-                <span>Seg 1–18 Labels</span>
-              </button>
-              <button
-                type="button"
-                disabled={examMode}
-                onClick={() => setShowCalloutPins((v) => !v)}
-                title={
-                  examMode
-                    ? 'Anatomical callout pins are hidden in Blind Exam Mode'
-                    : 'Toggle 4D-anchored landing zone & hazard callout pins'
-                }
-                className={`hosp-btn h-5 px-2 text-[10px] ${
-                  !examMode && showCalloutPins ? 'hosp-btn-active' : ''
-                }`}
-              >
-                <MapPin className="w-2.5 h-2.5" />
-                <span>Callout Pins ({pinsCount})</span>
-              </button>
+              <span className="flex items-center gap-1.5 text-[11.5px] font-semibold text-slate-200 min-w-0 truncate">
+                {(!hasCtMpr || examMode) && (
+                  <HeartPulse className="w-3.5 h-3.5 text-[#5299d3] shrink-0" />
+                )}
+                <span className="truncate">
+                  {effectivePreviewMode === 'ct_mpr'
+                    ? activeCase.ctMprLabel ?? 'Real Human Cardiac CTA (3-Plane MPR)'
+                    : `3D Beating Coronary Anatomy — ${activeCase.targetVesselLabel}`}
+                </span>
+                {effectivePreviewMode === 'heart3d' && prov?.sourceSubjectId && (
+                  <span className="hidden xl:inline text-[10px] font-mono text-slate-400 font-normal shrink-0">
+                    ({prov.sourceSubjectId})
+                  </span>
+                )}
+              </span>
             </div>
+
+            {effectivePreviewMode === 'ct_mpr' ? (
+              <div className="flex items-center gap-1 shrink-0">
+                {(['cta', 'calcium', 'lung'] as const).map((presetKey) => {
+                  const p = CT_WINDOW_PRESETS[presetKey];
+                  return (
+                    <button
+                      key={presetKey}
+                      type="button"
+                      onClick={() => setCtPreset(presetKey)}
+                      className={`hosp-btn h-5 px-2 text-[10px] font-mono ${
+                        ctPreset === presetKey ? 'hosp-btn-active' : ''
+                      }`}
+                    >
+                      <span className="hidden xl:inline">{p.label}</span>
+                      <span className="xl:hidden">{p.shortLabel}</span>
+                    </button>
+                  );
+                })}
+                {ctVolume && (
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setCtSlices([
+                        Math.floor(ctVolume.dims[0] / 2),
+                        Math.floor(ctVolume.dims[1] / 2),
+                        Math.floor(ctVolume.dims[2] / 2),
+                      ])
+                    }
+                    title="Reset 3-plane slices to aortic annulus center"
+                    className="hosp-btn h-5 px-1.5 text-[10px]"
+                  >
+                    <RotateCcw className="w-2.5 h-2.5" />
+                  </button>
+                )}
+              </div>
+            ) : (
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  disabled={examMode}
+                  onClick={() => setShowScctLabels((v) => !v)}
+                  title={
+                    examMode
+                      ? 'SCCT segment labels are hidden in Blind Exam Mode'
+                      : 'Toggle SCCT 1–18 anatomical segment labels on the 3D beating heart'
+                  }
+                  className={`hosp-btn h-5 px-2 text-[10px] ${
+                    !examMode && showScctLabels ? 'hosp-btn-active' : ''
+                  }`}
+                >
+                  <Tag className="w-2.5 h-2.5" />
+                  <span>Seg 1–18 Labels</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={examMode}
+                  onClick={() => setShowCalloutPins((v) => !v)}
+                  title={
+                    examMode
+                      ? 'Anatomical callout pins are hidden in Blind Exam Mode'
+                      : 'Toggle 4D-anchored landing zone & hazard callout pins'
+                  }
+                  className={`hosp-btn h-5 px-2 text-[10px] ${
+                    !examMode && showCalloutPins ? 'hosp-btn-active' : ''
+                  }`}
+                >
+                  <MapPin className="w-2.5 h-2.5" />
+                  <span>Callout Pins ({pinsCount})</span>
+                </button>
+              </div>
+            )}
           </div>
-          <div className="flex-1 min-h-0 relative bg-[#070a0f]">
-            <BeatingHeart3D
-              cardiacCase={activeCase}
-              calloutPins={activeCase.calloutPins}
-              lesionAnnotation={activeCase.lesionAnnotation}
-              showScctLabels={!examMode && showScctLabels}
-              showCalloutPins={!examMode && showCalloutPins}
-              examMode={examMode}
-              className="w-full h-full"
-            />
+
+          <div className="flex-1 min-h-0 relative bg-[#070a0f] overflow-hidden">
+            {effectivePreviewMode === 'ct_mpr' ? (
+              <div className="w-full h-full flex flex-col p-2 gap-1.5 overflow-hidden">
+                {ctLoading ? (
+                  <div className="flex-1 flex flex-col items-center justify-center gap-2 text-slate-300">
+                    <Loader2 className="w-5 h-5 animate-spin text-[#5299d3]" />
+                    <span className="text-[12px] font-mono">
+                      Loading Real Human Cardiac CT Volume (NIfTI-1)…
+                    </span>
+                  </div>
+                ) : ctError ? (
+                  <div className="flex-1 flex flex-col items-center justify-center gap-1.5 text-[#fca5a5]">
+                    <span className="text-[12px] font-semibold">Unable to decode CT volume</span>
+                    <span className="text-[11px] font-mono text-slate-400">{ctError}</span>
+                  </div>
+                ) : ctVolume ? (
+                  <>
+                    <div className="flex-1 min-h-0 grid grid-cols-3 gap-2 overflow-hidden">
+                      {(['axial', 'coronal', 'sagittal'] as const).map((axis) => (
+                        <RealCtMprPane
+                          key={axis}
+                          volume={ctVolume}
+                          axis={axis}
+                          slices={ctSlices}
+                          windowWidth={CT_WINDOW_PRESETS[ctPreset].ww}
+                          windowCenter={CT_WINDOW_PRESETS[ctPreset].wl}
+                          onChangeSlice={(ax, nextIdx) =>
+                            setCtSlices(([x, y, z]) =>
+                              ax === 'axial'
+                                ? [x, y, nextIdx]
+                                : ax === 'coronal'
+                                  ? [x, nextIdx, z]
+                                  : [nextIdx, y, z]
+                            )
+                          }
+                          onCrosshairPick={setCtSlices}
+                        />
+                      ))}
+                    </div>
+
+                    <div className="h-5 shrink-0 px-2 rounded bg-[#0c1118] border border-[#243041] flex items-center justify-between gap-2 font-mono text-[10px] text-slate-400 overflow-hidden">
+                      <span className="truncate text-slate-300">
+                        {activeCase.ctMprLabel ?? prov?.repositoryLabel ?? 'Real Human Cardiac CTA'}
+                        {' · '}
+                        {ctVolume.dims.join('×')} ({ctVolume.spacingMm.map((s) => s.toFixed(1)).join('×')} mm)
+                      </span>
+                      <span className="shrink-0 text-slate-400">
+                        {CT_WINDOW_PRESETS[ctPreset].label} · Wheel/Click Crosshair · DICOM LPS
+                      </span>
+                    </div>
+                  </>
+                ) : null}
+              </div>
+            ) : (
+              <BeatingHeart3D
+                cardiacCase={activeCase}
+                calloutPins={activeCase.calloutPins}
+                lesionAnnotation={activeCase.lesionAnnotation}
+                showScctLabels={!examMode && showScctLabels}
+                showCalloutPins={!examMode && showCalloutPins}
+                examMode={examMode}
+                className="w-full h-full"
+              />
+            )}
           </div>
         </div>
       </main>

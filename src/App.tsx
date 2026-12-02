@@ -12,7 +12,7 @@ import {
   createInitialCardiacSimState,
 } from './engine/cardiacMetrics';
 import { createCardiacCathAudio } from './engine/cathLabSoundscape';
-import { isWebGlThoracicActive } from './engine/webglThoracicEngine';
+import * as thoracicEngine from './engine/webglThoracicEngine';
 import {
   cloneCaseForRehearsal,
   deleteUpcomingCase,
@@ -88,14 +88,20 @@ export default function App() {
     }
   }, [stage, audioEnabled, audioEngine]);
 
-  // Poll live WebGL2 thoracic engine capability cleanly
+  // Poll live WebGL2 Real-CT DRR thoracic engine capability cleanly
   useEffect(() => {
     const check = () => {
-      setGpuStatus(
-        isWebGlThoracicActive()
-          ? 'GPU (WebGL2 4D Thoracic Cine)'
-          : 'Canvas2D Fallback (4D Thoracic)'
-      );
+      const maybeRealCt = (
+        thoracicEngine as { isRealCtDrrActive?: () => boolean }
+      ).isRealCtDrrActive;
+      const realCtActive = typeof maybeRealCt === 'function' && maybeRealCt();
+      if (realCtActive) {
+        setGpuStatus('GPU (WebGL2 Real Human CT DRR)');
+      } else if (thoracicEngine.isWebGlThoracicActive()) {
+        setGpuStatus('GPU (WebGL2 4D Thoracic Cine)');
+      } else {
+        setGpuStatus('Canvas2D Fallback (4D Thoracic)');
+      }
     };
     check();
     const id = window.setInterval(check, 1500);

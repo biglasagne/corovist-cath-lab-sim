@@ -1035,6 +1035,11 @@ void main() {
 const MYOCARDIUM_FRAG = /* glsl */ `
 uniform float uIschemiaFactor;
 uniform float uTargetRca;
+uniform vec3 uBaseColor;
+uniform vec3 uRimColor;
+uniform float uInteriorAlpha;
+uniform float uRimAlpha;
+uniform float uIschemiaStrength;
 varying vec3 vNormalView;
 varying vec3 vViewDir;
 varying vec3 vLocalPos;
@@ -1042,21 +1047,56 @@ void main() {
   vec3 N = normalize(vNormalView);
   vec3 V = normalize(vViewDir);
   float ndv = clamp(dot(N, V), 0.0, 1.0);
-  float fresnel = pow(1.0 - ndv, 2.0);
+  float fresnel = pow(1.0 - ndv, 2.15);
 
-  vec3 healthy = vec3(0.46, 0.14, 0.19);
-  vec3 ischemic = vec3(0.22, 0.34, 0.52);
-
+  vec3 ischemic = vec3(0.20, 0.36, 0.56);
   // Subtle territorial ischemic wall blush (anterior LV for LAD vs inferior-right wall for RCA)
   float anteriorMask = smoothstep(-0.2, 0.7, vLocalPos.z) * smoothstep(0.6, -0.5, vLocalPos.y);
   float inferiorMask = smoothstep(0.3, -0.7, vLocalPos.y) * smoothstep(0.4, -0.5, vLocalPos.x);
   float regionMask = mix(anteriorMask, inferiorMask, uTargetRca);
-  vec3 base = mix(healthy, ischemic, clamp(uIschemiaFactor * regionMask, 0.0, 0.85));
+  vec3 base = mix(uBaseColor, ischemic, clamp(uIschemiaFactor * uIschemiaStrength * regionMask, 0.0, 0.82));
 
-  vec3 L = normalize(vec3(0.45, 0.7, 0.55));
-  float diff = 0.42 + 0.58 * max(dot(N, L), 0.0);
-  vec3 col = base * diff + vec3(0.55, 0.26, 0.32) * (fresnel * 0.42);
-  float alpha = mix(0.08, 0.34, fresnel);
+  vec3 L1 = normalize(vec3(0.45, 0.72, 0.54));
+  vec3 L2 = normalize(vec3(-0.55, -0.25, 0.78));
+  float diff = 0.38 + 0.52 * max(dot(N, L1), 0.0) + 0.16 * max(dot(N, L2), 0.0);
+  float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), 42.0) * 0.24;
+  vec3 col = base * diff + uRimColor * (fresnel * 0.48) + vec3(0.85, 0.90, 0.96) * spec;
+  float alpha = clamp(mix(uInteriorAlpha, uRimAlpha, fresnel) + spec * 0.25, 0.0, 0.58);
+  gl_FragColor = vec4(col, alpha);
+}
+`;
+
+const GREAT_VESSEL_VERT = /* glsl */ `
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+void main() {
+  vec4 mvPos = modelViewMatrix * vec4(position, 1.0);
+  vNormalView = normalize(normalMatrix * normal);
+  vViewDir = normalize(-mvPos.xyz);
+  gl_Position = projectionMatrix * mvPos;
+}
+`;
+
+const GREAT_VESSEL_FRAG = /* glsl */ `
+uniform vec3 uColor;
+uniform vec3 uRimColor;
+uniform float uInteriorAlpha;
+uniform float uRimAlpha;
+varying vec3 vNormalView;
+varying vec3 vViewDir;
+void main() {
+  vec3 N = normalize(vNormalView);
+  vec3 V = normalize(vViewDir);
+  float ndv = clamp(dot(N, V), 0.0, 1.0);
+  float fresnel = pow(1.0 - ndv, 2.05);
+
+  vec3 L1 = normalize(vec3(0.46, 0.75, 0.48));
+  vec3 L2 = normalize(vec3(-0.52, -0.20, 0.82));
+  float diff = 0.40 + 0.48 * max(dot(N, L1), 0.0) + 0.18 * max(dot(N, L2), 0.0);
+  float spec = pow(max(dot(N, normalize(L1 + V)), 0.0), 56.0) * 0.42;
+
+  vec3 col = uColor * diff + uRimColor * (fresnel * 0.58) + vec3(0.92, 0.95, 1.0) * spec;
+  float alpha = clamp(mix(uInteriorAlpha, uRimAlpha, fresnel) + spec * 0.28, 0.0, 0.62);
   gl_FragColor = vec4(col, alpha);
 }
 `;
@@ -1425,38 +1465,200 @@ function buildDesStentMeshGeometry(
 }
 
 /**
- * Translucent sculpted myocardium shell + 3-lobed Sinuses of Valsalva & Ascending Aorta.
+ * Extract the real patient VMR aortic arch + ascending aorta spine (`ao_*` nodes)
+ * from the coronary graph, or synthesize a canonical anatomical arch fallback.
  */
-function buildHeartShellGroup(): {
+function extractAorticArchSpine(graph: CoronaryGraph): Array<{ pos: THREE.Vector3; radius: number }> {
+  const spine: Array<{ pos: THREE.Vector3; radius: number }> = [];
+  const rootId = graph.rootNodeId;
+  let curId: string | undefined =
+    rootId && graph.nodes[rootId] && rootId.startsWith('ao_')
+      ? rootId
+      : graph.orderedNodeIds.find((id) => id.startsWith('ao_') && !graph.nodes[id]?.parentId);
+
+  const visited = new Set<string>();
+  while (curId && !visited.has(curId)) {
+    visited.add(curId);
+    const n = graph.nodes[curId];
+    if (!n) break;
+    const v = lpsToThree(n.position);
+    if (spine.length === 0 || spine[spine.length - 1].pos.distanceToSquared(v) > 0.25) {
+      spine.push({ pos: v, radius: clamp(n.radius, 9.8, 17.6) });
+    }
+    curId = n.childrenIds.find((cid) => cid.startsWith('ao_'));
+  }
+
+  if (spine.length >= 6) {
+    return spine;
+  }
+
+  // Canonical human descending-arch -> arch-crest -> ascending-aorta -> aortic-annulus fallback
+  const fallback: Array<[number, number, number, number]> = [
+    [-2.6, 64.5, -49.5, 10.8],
+    [0.2, 75.5, -42.0, 11.0],
+    [-1.2, 83.8, -31.0, 11.2],
+    [-6.0, 84.8, -18.5, 11.8],
+    [-12.5, 78.2, -5.5, 13.4],
+    [-17.8, 65.5, 6.2, 15.2],
+    [-20.4, 51.0, 12.6, 16.4],
+    [-18.6, 35.0, 13.6, 16.0],
+    [-10.2, 16.5, 7.6, 14.8],
+    [0.0, 0.0, 0.0, 12.0],
+  ];
+  return fallback.map(([x, y, z, r]) => ({ pos: new THREE.Vector3(x, y, z), radius: r }));
+}
+
+/**
+ * Smooth variable-radius parallel-transport tube for the real Ascending Aorta + Aortic Arch
+ * with authentic 3-lobed trefoil Sinuses of Valsalva flaring near the aortic annulus!
+ */
+function buildRealAorticArchGeometry(
+  spine: Array<{ pos: THREE.Vector3; radius: number }>
+): { geometry: THREE.BufferGeometry; curve: THREE.CatmullRomCurve3 } {
+  const pts = spine.map((s) => s.pos);
+  const rads = spine.map((s) => s.radius);
+  const curve = new THREE.CatmullRomCurve3(pts, false, 'centripetal', 0.3);
+  const tubularSegs = 68;
+  const radialSegs = 28;
+
+  const centers: THREE.Vector3[] = [];
+  const tangents: THREE.Vector3[] = [];
+  const radii: number[] = [];
+  const distToEnd: number[] = new Array(tubularSegs + 1).fill(0);
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const u = i / tubularSegs;
+    centers.push(curve.getPointAt(u));
+    tangents.push(curve.getTangentAt(u).normalize());
+    // Smoothly interpolate real CT aortic radius along the spine
+    const rf = u * (rads.length - 1);
+    const r0 = Math.floor(rf);
+    const r1 = Math.min(rads.length - 1, r0 + 1);
+    const frac = rf - r0;
+    radii.push(rads[r0] * (1 - frac) + rads[r1] * frac);
+  }
+  for (let i = tubularSegs - 1; i >= 0; i--) {
+    distToEnd[i] = distToEnd[i + 1] + centers[i].distanceTo(centers[i + 1]);
+  }
+
+  // Twist-free parallel-transport Bishop frames
+  const frameU: THREE.Vector3[] = [];
+  const frameV: THREE.Vector3[] = [];
+  const initRef = Math.abs(tangents[0].y) < 0.9 ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+  let curU = new THREE.Vector3().crossVectors(tangents[0], initRef).normalize();
+  const rotAxis = new THREE.Vector3();
+  const rotQ = new THREE.Quaternion();
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const T = tangents[i];
+    if (i > 0) {
+      const prevT = tangents[i - 1];
+      rotAxis.crossVectors(prevT, T);
+      const sinA = rotAxis.length();
+      if (sinA > 1e-5) {
+        rotAxis.divideScalar(sinA);
+        const angle = Math.atan2(sinA, clamp(prevT.dot(T), -1, 1));
+        rotQ.setFromAxisAngle(rotAxis, angle);
+        curU = curU.clone().applyQuaternion(rotQ);
+      }
+    }
+    curU.addScaledVector(T, -curU.dot(T)).normalize();
+    const curV = new THREE.Vector3().crossVectors(T, curU).normalize();
+    frameU.push(curU.clone());
+    frameV.push(curV);
+  }
+
+  const positions: number[] = [];
+  const normals: number[] = [];
+  const indices: number[] = [];
+
+  for (let i = 0; i <= tubularSegs; i++) {
+    const c = centers[i];
+    const U = frameU[i];
+    const V = frameV[i];
+    const baseR = radii[i];
+    const dAnn = distToEnd[i];
+    // Authentic 3-lobed Sinuses of Valsalva bulge spanning 2..22 mm above the aortic annulus
+    const sinusBell = dAnn >= 1.5 && dAnn <= 22.5 ? Math.sin(((dAnn - 1.5) / 21.0) * Math.PI) : 0;
+
+    for (let s = 0; s < radialSegs; s++) {
+      const ang = (s / radialSegs) * Math.PI * 2;
+      const ca = Math.cos(ang);
+      const sa = Math.sin(ang);
+      const nx = U.x * ca + V.x * sa;
+      const ny = U.y * ca + V.y * sa;
+      const nz = U.z * ca + V.z * sa;
+      const trefoil = 1 + sinusBell * (0.12 + 0.085 * Math.cos(3 * ang + 0.4));
+      const r = baseR * trefoil;
+      positions.push(c.x + nx * r, c.y + ny * r, c.z + nz * r);
+      normals.push(nx, ny, nz);
+    }
+  }
+
+  for (let i = 0; i < tubularSegs; i++) {
+    const b0 = i * radialSegs;
+    const b1 = (i + 1) * radialSegs;
+    for (let s = 0; s < radialSegs; s++) {
+      const sNext = (s + 1) % radialSegs;
+      indices.push(b0 + s, b0 + sNext, b1 + s, b0 + sNext, b1 + sNext, b1 + s);
+    }
+  }
+
+  const geometry = new THREE.BufferGeometry();
+  geometry.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geometry.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geometry.setIndex(indices);
+  geometry.computeVertexNormals();
+  return { geometry, curve };
+}
+
+/**
+ * Translucent sculpted 4-chamber anatomical heart (LV + RV/RVOT + LA + RA/SVC)
+ * + Pulmonary Artery Trunk + Real Translucent Ascending Aorta & Aortic Arch
+ * aligned precisely to the real CT coronary grooves and `ao_*` arch centerline!
+ */
+function buildHeartShellGroup(graph: CoronaryGraph): {
   group: THREE.Group;
-  myoMesh: THREE.Mesh;
-  myoMat: THREE.ShaderMaterial;
+  ventriclesGroup: THREE.Group;
+  atriaGroup: THREE.Group;
+  lvMat: THREE.ShaderMaterial;
+  rvMat: THREE.ShaderMaterial;
 } {
   const group = new THREE.Group();
+  const ventriclesGroup = new THREE.Group();
+  const atriaGroup = new THREE.Group();
+  group.add(ventriclesGroup, atriaGroup);
 
-  // Sculpted LV/RV heart ellipsoid tilted toward LV apex (+X, -Y_lps -> +Z_three, -Z_lps -> -Y_three)
-  const myoGeo = new THREE.SphereGeometry(1, 36, 26);
-  const pos = myoGeo.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < pos.count; i++) {
-    let x = pos.getX(i);
-    let y = pos.getY(i);
-    let z = pos.getZ(i);
-    // Taper smoothly toward inferior apex (y < 0)
-    const apexTaper = y < 0 ? 1 - 0.36 * (-y) : 1 - 0.08 * y;
-    x *= 42 * apexTaper;
-    y *= 52;
-    z *= 36 * apexTaper;
-    // Slight anatomical interventricular indentation
-    const ivGroove = Math.exp(-Math.pow(x / 10, 2)) * (z > 0 ? 1 : 0);
-    z -= ivGroove * 2.2;
-    pos.setXYZ(i, x, y, z);
+  // 1. Sculpted Left Ventricle (LV) — muscular conical bullet aligned to real CT LV base-to-apex axis
+  const lvGeo = new THREE.SphereGeometry(1, 40, 28);
+  const lvPos = lvGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < lvPos.count; i++) {
+    let x = lvPos.getX(i);
+    let y = lvPos.getY(i);
+    let z = lvPos.getZ(i);
+    // Smooth conical apex taper (y = -1 -> apex, y = +1 -> mitral/aortic base)
+    const apexTaper = y < 0 ? 1 - 0.39 * (-y) : 1 - 0.12 * y;
+    x *= 27.5 * apexTaper;
+    y *= 41.0;
+    z *= 26.5 * apexTaper;
+    // Gentle anterior interventricular sulcus indentation beneath LAD course
+    if (z > 0 && x < 4) {
+      const ivGroove = Math.exp(-Math.pow((x + 8) / 11, 2)) * clamp(z / 24, 0, 1);
+      z -= ivGroove * 2.6;
+    }
+    lvPos.setXYZ(i, x, y, z);
   }
-  myoGeo.computeVertexNormals();
+  lvGeo.computeVertexNormals();
 
-  const myoMat = new THREE.ShaderMaterial({
+  const lvMat = new THREE.ShaderMaterial({
     uniforms: {
       uIschemiaFactor: { value: 0 },
       uTargetRca: { value: 0 },
+      uBaseColor: { value: new THREE.Vector3(0.50, 0.14, 0.20) },
+      uRimColor: { value: new THREE.Vector3(0.68, 0.26, 0.34) },
+      uInteriorAlpha: { value: 0.075 },
+      uRimAlpha: { value: 0.34 },
+      uIschemiaStrength: { value: 1.0 },
     },
     vertexShader: MYOCARDIUM_VERT,
     fragmentShader: MYOCARDIUM_FRAG,
@@ -1465,54 +1667,186 @@ function buildHeartShellGroup(): {
     side: THREE.FrontSide,
   });
 
-  const myoMesh = new THREE.Mesh(myoGeo, myoMat);
-  // Center beneath Aortic Annulus along LV axis
-  myoMesh.position.set(16, -34, 16);
-  myoMesh.rotation.set(0.32, -0.22, 0.44);
-  myoMesh.renderOrder = 1;
-  group.add(myoMesh);
+  const lvBase = new THREE.Vector3(15, -3, -12);
+  const lvApex = new THREE.Vector3(56, -38, 26);
+  const lvCenter = new THREE.Vector3().addVectors(lvBase, lvApex).multiplyScalar(0.5);
+  const lvAxisToBase = new THREE.Vector3().subVectors(lvBase, lvApex).normalize();
+  const lvMesh = new THREE.Mesh(lvGeo, lvMat);
+  lvMesh.position.copy(lvCenter);
+  lvMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), lvAxisToBase);
+  lvMesh.renderOrder = 1;
+  ventriclesGroup.add(lvMesh);
 
-  // Aortic Root + 3-Lobed Sinuses of Valsalva + Ascending Aorta Shell
-  const aortaLathePts: THREE.Vector2[] = [
-    new THREE.Vector2(11.5, -4), // Annulus
-    new THREE.Vector2(16.2, 6), // Sinuses of Valsalva bulge
-    new THREE.Vector2(16.6, 13), // Coronary ostia plane (LMCA +14, RCA +15)
-    new THREE.Vector2(13.8, 21), // Sinotubular Junction (STJ)
-    new THREE.Vector2(14.6, 36), // Mid Ascending Aorta
-    new THREE.Vector2(14.2, 54), // High Ascending Aorta
-  ];
-  const aortaGeo = new THREE.LatheGeometry(aortaLathePts, 28);
-  // Subtle 3-lobed trefoil modulation across Sinus height
-  const aPos = aortaGeo.getAttribute('position') as THREE.BufferAttribute;
-  for (let i = 0; i < aPos.count; i++) {
-    const ax = aPos.getX(i);
-    const ay = aPos.getY(i);
-    const az = aPos.getZ(i);
-    if (ay > -1 && ay < 20) {
-      const ang = Math.atan2(az, ax);
-      const sinusBell = Math.sin(((ay + 1) / 21) * Math.PI);
-      const lobe = 1 + 0.085 * sinusBell * Math.cos(3 * ang + 0.4);
-      aPos.setX(i, ax * lobe);
-      aPos.setZ(i, az * lobe);
-    }
+  // 2. Sculpted Right Ventricle (RV) + Conical RVOT Infundibulum hugging anterior-right LV wall
+  const rvGeo = new THREE.SphereGeometry(1, 36, 24);
+  const rvPos = rvGeo.getAttribute('position') as THREE.BufferAttribute;
+  for (let i = 0; i < rvPos.count; i++) {
+    let x = rvPos.getX(i);
+    let y = rvPos.getY(i);
+    let z = rvPos.getZ(i);
+    const rvTaper = y < 0 ? 1 - 0.34 * (-y) : 1 - 0.18 * y;
+    x *= 25.0 * rvTaper;
+    y *= 30.0;
+    z *= 18.0 * rvTaper;
+    // Crescentic flattening along posterior-left septal side so RV hugs the LV smoothly
+    if (z < 0) z *= 0.68;
+    // Slight inferior acute-margin sweep right-anteriorly
+    x += (1 - Math.abs(y) / 30) * 3.0;
+    rvPos.setXYZ(i, x, y, z);
   }
-  aortaGeo.computeVertexNormals();
+  rvGeo.computeVertexNormals();
 
-  const aortaMat = new THREE.MeshPhongMaterial({
-    color: 0x9f3b49,
-    emissive: 0x2d0d16,
-    emissiveIntensity: 0.35,
-    shininess: 85,
+  const rvMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uIschemiaFactor: { value: 0 },
+      uTargetRca: { value: 0 },
+      uBaseColor: { value: new THREE.Vector3(0.40, 0.16, 0.24) },
+      uRimColor: { value: new THREE.Vector3(0.56, 0.28, 0.38) },
+      uInteriorAlpha: { value: 0.06 },
+      uRimAlpha: { value: 0.28 },
+      uIschemiaStrength: { value: 0.55 },
+    },
+    vertexShader: MYOCARDIUM_VERT,
+    fragmentShader: MYOCARDIUM_FRAG,
     transparent: true,
-    opacity: 0.22,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+
+  const rvMesh = new THREE.Mesh(rvGeo, rvMat);
+  rvMesh.position.set(8, -19, 17);
+  rvMesh.rotation.set(0.26, -0.44, 0.56);
+  rvMesh.renderOrder = 1;
+  ventriclesGroup.add(rvMesh);
+
+  // Smooth RVOT cone bridging anterior RV superiorly to the pulmonic valve
+  const rvotCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-4, -8, 18),
+    new THREE.Vector3(2, 3, 21),
+    new THREE.Vector3(7, 13, 19),
+  ]);
+  const rvotMesh = new THREE.Mesh(new THREE.TubeGeometry(rvotCurve, 14, 11.2, 18, false), rvMat);
+  rvotMesh.renderOrder = 1;
+  ventriclesGroup.add(rvotMesh);
+
+  // 3. Left Atrium (LA) & Right Atrium (RA) Basal Silhouettes
+  const atriaMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uIschemiaFactor: { value: 0 },
+      uTargetRca: { value: 0 },
+      uBaseColor: { value: new THREE.Vector3(0.36, 0.14, 0.24) },
+      uRimColor: { value: new THREE.Vector3(0.52, 0.24, 0.36) },
+      uInteriorAlpha: { value: 0.055 },
+      uRimAlpha: { value: 0.24 },
+      uIschemiaStrength: { value: 0.0 },
+    },
+    vertexShader: MYOCARDIUM_VERT,
+    fragmentShader: MYOCARDIUM_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+
+  // Left Atrium dome posterior-superior to LCx AV groove
+  const laMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), atriaMat);
+  laMesh.scale.set(19.5, 14.5, 16.5);
+  laMesh.position.set(21, 11, -26);
+  laMesh.renderOrder = 1;
+  atriaGroup.add(laMesh);
+
+  // Right Atrium rounded chamber right-basal beside proximal RCA + ascending aorta
+  const raMesh = new THREE.Mesh(new THREE.SphereGeometry(1, 24, 18), atriaMat);
+  raMesh.scale.set(16.5, 18.5, 15.5);
+  raMesh.position.set(-19, 4, -7);
+  raMesh.renderOrder = 1;
+  atriaGroup.add(raMesh);
+
+  // Subtle Superior Vena Cava (SVC) venous inflow cuff entering RA roof
+  const svcCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(-21, 16, -9),
+    new THREE.Vector3(-23, 30, -12),
+    new THREE.Vector3(-24, 44, -14),
+  ]);
+  const paMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Vector3(0.26, 0.38, 0.56) },
+      uRimColor: { value: new THREE.Vector3(0.46, 0.64, 0.84) },
+      uInteriorAlpha: { value: 0.055 },
+      uRimAlpha: { value: 0.28 },
+    },
+    vertexShader: GREAT_VESSEL_VERT,
+    fragmentShader: GREAT_VESSEL_FRAG,
+    transparent: true,
+    depthWrite: false,
+    side: THREE.FrontSide,
+  });
+  const svcMesh = new THREE.Mesh(new THREE.TubeGeometry(svcCurve, 12, 7.6, 16, false), paMat);
+  svcMesh.renderOrder = 2;
+  atriaGroup.add(svcMesh);
+
+  // 4. Pulmonary Artery Trunk (MPA + LPA/RPA bifurcation curving cleanly beneath the Aortic Arch!)
+  const mpaLpaCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(7, 12, 19),
+    new THREE.Vector3(12, 29, 16),
+    new THREE.Vector3(11, 46, -1),
+    new THREE.Vector3(28, 48, -17),
+  ]);
+  const paTrunkMesh = new THREE.Mesh(new THREE.TubeGeometry(mpaLpaCurve, 28, 10.2, 20, false), paMat);
+  paTrunkMesh.renderOrder = 2;
+  group.add(paTrunkMesh);
+
+  const rpaCurve = new THREE.CatmullRomCurve3([
+    new THREE.Vector3(10, 45, -2),
+    new THREE.Vector3(-3, 45, -8),
+    new THREE.Vector3(-17, 45, -13),
+  ]);
+  const rpaMesh = new THREE.Mesh(new THREE.TubeGeometry(rpaCurve, 14, 8.2, 16, false), paMat);
+  rpaMesh.renderOrder = 2;
+  group.add(rpaMesh);
+
+  // 5. Real Translucent Ascending Aorta + Aortic Arch + 3-Lobed Sinuses of Valsalva
+  //    Swept directly along the case's real VMR `ao_*` centerline so the 6F Guide rides INSIDE it!
+  const archSpine = extractAorticArchSpine(graph);
+  const { geometry: aortaGeo, curve: archCurve } = buildRealAorticArchGeometry(archSpine);
+  const aortaMat = new THREE.ShaderMaterial({
+    uniforms: {
+      uColor: { value: new THREE.Vector3(0.62, 0.20, 0.27) },
+      uRimColor: { value: new THREE.Vector3(0.88, 0.42, 0.50) },
+      uInteriorAlpha: { value: 0.075 },
+      uRimAlpha: { value: 0.36 },
+    },
+    vertexShader: GREAT_VESSEL_VERT,
+    fragmentShader: GREAT_VESSEL_FRAG,
+    transparent: true,
     depthWrite: false,
     side: THREE.FrontSide,
   });
   const aortaMesh = new THREE.Mesh(aortaGeo, aortaMat);
-  aortaMesh.renderOrder = 2;
+  aortaMesh.renderOrder = 3;
   group.add(aortaMesh);
 
-  return { group, myoMesh, myoMat };
+  // Subtle supra-aortic arch branch collars (Brachiocephalic, L Carotid, L Subclavian) on full arch
+  const crestPt = archCurve.getPointAt(0.28);
+  if (crestPt.y >= 68) {
+    const branchSpecs: Array<{ u: number; r: number; dir: [number, number, number] }> = [
+      { u: 0.39, r: 4.8, dir: [-5, 16, 2] }, // Brachiocephalic trunk
+      { u: 0.29, r: 3.6, dir: [-1, 16, -2] }, // Left common carotid
+      { u: 0.20, r: 3.9, dir: [3, 15, -6] }, // Left subclavian
+    ];
+    for (const bs of branchSpecs) {
+      const origin = archCurve.getPointAt(bs.u);
+      const mid = origin.clone().add(new THREE.Vector3(bs.dir[0] * 0.5, bs.dir[1] * 0.55, bs.dir[2] * 0.5));
+      const tip = origin.clone().add(new THREE.Vector3(bs.dir[0], bs.dir[1], bs.dir[2]));
+      const bMesh = new THREE.Mesh(
+        new THREE.TubeGeometry(new THREE.CatmullRomCurve3([origin, mid, tip]), 10, bs.r, 14, false),
+        aortaMat
+      );
+      bMesh.renderOrder = 3;
+      group.add(bMesh);
+    }
+  }
+
+  return { group, ventriclesGroup, atriaGroup, lvMat, rvMat };
 }
 
 function disposeObject3D(obj: THREE.Object3D): void {
@@ -1702,9 +2036,11 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
     orb.desiredTheta = orb.defaultTheta;
     orb.desiredPhi = orb.defaultPhi;
 
-    // 1. Beating Myocardium + Sinuses of Valsalva Shell
-    const heartShell = buildHeartShellGroup();
-    heartShell.myoMat.uniforms.uTargetRca.value = graph.targetSystem === 'RCA' ? 1 : 0;
+    // 1. Beating 4-Chamber Heart + Real Translucent Ascending Aorta & Aortic Arch
+    const heartShell = buildHeartShellGroup(graph);
+    const targetRcaVal = graph.targetSystem === 'RCA' ? 1 : 0;
+    heartShell.lvMat.uniforms.uTargetRca.value = targetRcaVal;
+    heartShell.rvMat.uniforms.uTargetRca.value = targetRcaVal;
     scene.add(heartShell.group);
 
     // 2. Seamless 16-Sided Welded Coronary Tree (Two-Pass Depth-Prepass Fresnel Glass!)
@@ -2036,7 +2372,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
       const sResp = breathHold ? 0 : respEnvelope(respPhase);
       const respDz = -6.5 * sResp;
 
-      // Animate Myocardium Shell contraction & ischemia tint
+      // Animate 4-Chamber Heart Shell contraction, subtle atrial kick & respiratory glide
       heartShell.group.visible = showMyoRef.current;
       if (showMyoRef.current) {
         const ischemiaAmt = sim
@@ -2046,11 +2382,17 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
           : cardiacCase.clinicalSyndrome === 'STEMI'
           ? 0.82
           : 0.28;
-        heartShell.myoMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
-        const lvScale = 1 - 0.075 * sCont * (1 - ischemiaAmt * 0.45);
-        heartShell.myoMesh.scale.set(lvScale, 1 - 0.045 * sCont, lvScale);
-        heartShell.myoMesh.position.set(16 - 2.2 * sCont, -34 + respDz + 2.0 * sCont, 16 - 1.5 * sCont);
-        heartShell.myoMesh.rotation.y = -0.22 + 0.14 * sCont;
+        heartShell.lvMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
+        heartShell.rvMat.uniforms.uIschemiaFactor.value = ischemiaAmt;
+
+        const lvScale = 1 - 0.072 * sCont * (1 - ischemiaAmt * 0.45);
+        heartShell.ventriclesGroup.scale.set(lvScale, 1 - 0.044 * sCont, lvScale);
+        heartShell.ventriclesGroup.position.set(-2.0 * sCont, 2.0 * sCont, -1.4 * sCont);
+        heartShell.ventriclesGroup.rotation.y = 0.08 * sCont;
+
+        const atrialKick = 0.032 * Math.exp(-Math.pow((cardiacPhase - 0.90) / 0.06, 2));
+        heartShell.atriaGroup.scale.setScalar(1 - atrialKick + 0.018 * sCont);
+        heartShell.group.position.set(0, respDz * 0.65, 0);
       }
 
       let activePos: Float32Array;

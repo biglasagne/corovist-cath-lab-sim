@@ -197,9 +197,9 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
     !lesion.stented;
 
   return (
-    <section className="h-full grid grid-cols-[23fr_31fr_22fr_24fr] gap-1.5 select-none">
+    <section className="h-full grid grid-cols-[23fr_31fr_22fr_24fr] gap-1.5 select-none overflow-hidden">
       {/* ZONE 1 — PCI DEVICE STACK (1–5) */}
-      <div className="hosp-zone p-1.5 flex flex-col gap-[2px] min-h-0">
+      <div className="hosp-zone p-1.5 flex flex-col gap-[2px] min-h-0 min-w-0 overflow-hidden">
         <div className="flex items-center justify-between px-0.5 pb-0.5 shrink-0">
           <span className="hosp-zone-label">PCI Stack</span>
           <span className="text-[9.5px] font-mono text-slate-600">1–5</span>
@@ -258,28 +258,28 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
       </div>
 
       {/* ZONE 2 — DRIVE & TORQUE */}
-      <div className="hosp-zone p-1.5 flex flex-col gap-1 min-h-0">
-        <div className="flex items-center justify-between px-0.5 shrink-0">
-          <span className="hosp-zone-label">Drive &amp; Torque</span>
-          <span className="px-1.5 py-[1px] rounded bg-[#14283d] border border-[#2a4d70] text-[9.5px] font-semibold text-[#93c5fd] leading-tight truncate max-w-[145px]">
+      <div className="hosp-zone p-1.5 flex flex-col gap-1 min-h-0 min-w-0 overflow-hidden">
+        <div className="flex items-center justify-between gap-1 px-0.5 shrink-0 min-w-0">
+          <span className="hosp-zone-label truncate">Drive &amp; Torque</span>
+          <span className="px-1.5 py-[1px] rounded bg-[#14283d] border border-[#2a4d70] text-[9.5px] font-semibold text-[#93c5fd] leading-tight truncate max-w-[130px] xl:max-w-[145px]">
             {activeDev.modelName}
           </span>
         </div>
 
-        <div className="flex-1 min-h-0 flex items-stretch gap-2">
+        <div className="flex-1 min-h-0 flex items-stretch gap-1.5 xl:gap-2 min-w-0">
           <div className="flex-1 min-w-0 flex flex-col justify-between gap-1">
-            <div className="grid grid-cols-2 gap-1">
+            <div className="grid grid-cols-2 gap-1 min-w-0">
               <button
                 type="button"
                 onPointerDown={() => onSetAdvanceSpeed(-18)}
                 onPointerUp={() => onSetAdvanceSpeed(0)}
                 onPointerLeave={() => onSetAdvanceSpeed(0)}
                 onPointerCancel={() => onSetAdvanceSpeed(0)}
-                className="hosp-btn h-7 text-[12px]"
+                className="hosp-btn h-7 px-1 text-[11px] xl:text-[12px] min-w-0"
               >
-                <ArrowDown className="w-3.5 h-3.5 text-slate-400" />
-                <span>Retract</span>
-                <span className="text-[9.5px] font-mono text-slate-500">S</span>
+                <ArrowDown className="w-3.5 h-3.5 text-slate-400 shrink-0" />
+                <span className="truncate">Retract</span>
+                <span className="hidden lg:inline text-[9.5px] font-mono text-slate-500">S</span>
               </button>
               <button
                 type="button"
@@ -287,11 +287,11 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                 onPointerUp={() => onSetAdvanceSpeed(0)}
                 onPointerLeave={() => onSetAdvanceSpeed(0)}
                 onPointerCancel={() => onSetAdvanceSpeed(0)}
-                className="hosp-btn hosp-btn-active h-7 text-[12px]"
+                className="hosp-btn hosp-btn-active h-7 px-1 text-[11px] xl:text-[12px] min-w-0"
               >
-                <ArrowUp className="w-3.5 h-3.5" />
-                <span>Advance</span>
-                <span className="text-[9.5px] font-mono text-slate-300/80">W</span>
+                <ArrowUp className="w-3.5 h-3.5 shrink-0" />
+                <span className="truncate">Advance</span>
+                <span className="hidden lg:inline text-[9.5px] font-mono text-slate-300/80">W</span>
               </button>
             </div>
 
@@ -382,8 +382,8 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
 
           {/* Rotary 360° J-Tip Torque Dial */}
           <div
-            className={`w-[86px] shrink-0 flex flex-col items-center justify-between transition-opacity ${
-              wireActive ? 'opacity-100' : 'opacity-65'
+            className={`w-[74px] xl:w-[86px] shrink-0 flex flex-col items-center justify-between transition-opacity ${
+              wireActive ? 'opacity-100' : 'opacity-60'
             }`}
           >
             <svg
@@ -409,7 +409,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
               onPointerCancel={() => {
                 lastDialAngleRef.current = null;
               }}
-              className="w-[66px] h-[66px] cursor-grab active:cursor-grabbing touch-none"
+              className="w-[58px] h-[58px] xl:w-[66px] xl:h-[66px] cursor-grab active:cursor-grabbing touch-none"
             >
               <title>
                 {wireActive
@@ -495,10 +495,10 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
       </div>
 
       {/* ZONE 3 — X-RAY & CINE */}
-      <div className="hosp-zone p-1.5 flex flex-col gap-1 min-h-0">
-        <div className="flex items-center justify-between px-0.5 shrink-0">
-          <span className="hosp-zone-label">X-Ray &amp; Cine</span>
-          <span className="text-[9.5px] font-mono text-slate-500 uppercase">
+      <div className="hosp-zone p-1.5 flex flex-col gap-1 min-h-0 min-w-0 overflow-hidden">
+        <div className="flex items-center justify-between gap-1 px-0.5 shrink-0 min-w-0">
+          <span className="hosp-zone-label truncate">X-Ray &amp; Cine</span>
+          <span className="text-[9.5px] font-mono text-slate-500 uppercase shrink-0">
             {simState.fluoroMode === 'cine'
               ? '15f Cine'
               : simState.fluoroMode === 'roadmap'
@@ -506,7 +506,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                 : '7.5f Fluoro'}
           </span>
         </div>
-        <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-[1fr_1fr_24px] gap-1">
+        <div className="flex-1 min-h-0 grid grid-cols-2 grid-rows-[1fr_1fr_24px] gap-1 min-w-0">
           <button
             type="button"
             onPointerDown={() => onPedalChange(true)}
@@ -514,11 +514,11 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
             onPointerLeave={() => onPedalChange(false)}
             onPointerCancel={() => onPedalChange(false)}
             title="Hold for 7.5 fps low-dose fluoroscopy (Space)"
-            className={`hosp-btn text-[11.5px] ${
+            className={`hosp-btn min-w-0 px-1 text-[10.5px] xl:text-[11.5px] ${
               simState.fluoroPedalDown ? 'hosp-btn-xray animate-alert-blink' : ''
             }`}
           >
-            <span>Fluoro 7.5f</span>
+            <span className="truncate">Fluoro 7.5f</span>
             <span className="hidden xl:inline text-[9.5px] font-mono opacity-60">Space</span>
           </button>
 
@@ -529,51 +529,51 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
             onPointerLeave={() => onSetInjecting(false)}
             onPointerCancel={() => onSetInjecting(false)}
             title="Hold to hand-inject iodinated contrast (C)"
-            className={`hosp-btn text-[11.5px] ${contrast.injecting ? 'hosp-btn-active' : ''}`}
+            className={`hosp-btn min-w-0 px-1 text-[10.5px] xl:text-[11.5px] ${contrast.injecting ? 'hosp-btn-active' : ''}`}
           >
-            <Droplets className="w-3.5 h-3.5" />
-            <span>Inject</span>
-            <span className="text-[9.5px] font-mono opacity-60">C</span>
+            <Droplets className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Inject</span>
+            <span className="hidden lg:inline text-[9.5px] font-mono opacity-60">C</span>
           </button>
 
           <button
             type="button"
             onClick={onTriggerCine}
             title="Acquire 15 fps diagnostic coronary cine loop with contrast (X)"
-            className={`hosp-btn text-[11.5px] ${
+            className={`hosp-btn min-w-0 px-1 text-[10.5px] xl:text-[11.5px] ${
               contrast.cineActive || simState.fluoroMode === 'cine' ? 'hosp-btn-active' : ''
             }`}
           >
-            <Film className="w-3.5 h-3.5" />
-            <span>Cine 15f</span>
-            <span className="text-[9.5px] font-mono opacity-60">X</span>
+            <Film className="w-3.5 h-3.5 shrink-0" />
+            <span className="truncate">Cine 15f</span>
+            <span className="hidden lg:inline text-[9.5px] font-mono opacity-60">X</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleRoadmap}
             title="Toggle ECG-gated Dynamic Coronary Roadmap (R)"
-            className={`hosp-btn text-[11.5px] ${
+            className={`hosp-btn min-w-0 px-1 text-[10.5px] xl:text-[11.5px] ${
               simState.fluoroMode === 'roadmap' ? 'hosp-btn-active' : ''
             }`}
           >
-            <span>Roadmap</span>
-            <span className="text-[9.5px] font-mono opacity-60">R</span>
+            <span className="truncate">Roadmap</span>
+            <span className="hidden lg:inline text-[9.5px] font-mono opacity-60">R</span>
           </button>
 
           <button
             type="button"
             onClick={onToggleCArm}
-            className={`hosp-btn col-span-2 text-[11px] ${cArmOpen ? 'hosp-btn-active' : ''}`}
+            className={`hosp-btn col-span-2 min-w-0 px-1 text-[10.5px] xl:text-[11px] ${cArmOpen ? 'hosp-btn-active' : ''}`}
           >
-            <span>C-Arm &amp; Views</span>
-            <ChevronUp className={`w-3.5 h-3.5 transition-transform ${cArmOpen ? 'rotate-180' : ''}`} />
+            <span className="truncate">C-Arm &amp; Views</span>
+            <ChevronUp className={`w-3.5 h-3.5 shrink-0 transition-transform ${cArmOpen ? 'rotate-180' : ''}`} />
           </button>
         </div>
       </div>
 
       {/* ZONE 4 — INDEFLATOR & DRUGS (Strict Progressive Disclosure!) */}
-      <div className="hosp-zone p-1.5 flex flex-col gap-1 min-h-0">
+      <div className="hosp-zone p-1.5 flex flex-col gap-1 min-h-0 min-w-0 overflow-hidden">
         {balloonOrStentActive ? (
           <>
             <div className="flex items-center justify-between px-0.5 shrink-0">
@@ -589,10 +589,10 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
             <div className="flex-1 min-h-0 flex flex-col justify-between gap-1">
               {/* Live ATM & Diameter readout */}
               <div className="rounded bg-[#090d13] border border-[#243041] px-2 py-1 flex flex-col gap-1">
-                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums leading-none">
-                  <div className="flex items-baseline gap-1">
+                <div className="flex items-baseline justify-between gap-1 font-mono tabular-nums leading-none min-w-0">
+                  <div className="flex items-baseline gap-0.5 shrink-0">
                     <span
-                      className={`text-[17px] font-bold ${
+                      className={`text-[15px] xl:text-[17px] font-bold ${
                         overRbp
                           ? 'text-[#fca5a5]'
                           : ind.pressureAtm > 0.5
@@ -602,14 +602,14 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                     >
                       {ind.pressureAtm.toFixed(1)}
                     </span>
-                    <span className="text-[10px] text-slate-500">ATM</span>
+                    <span className="text-[9.5px] text-slate-500">ATM</span>
                   </div>
-                  <div className="text-[10.5px] text-slate-300">
+                  <div className="text-[10px] xl:text-[10.5px] text-slate-300 truncate">
                     {ind.inflatedDiameterMm > 0.4
                       ? `${ind.inflatedDiameterMm.toFixed(2)} mm`
                       : `${(activeDev.nominalDiameterMm ?? 3.0).toFixed(2)} mm`}
                   </div>
-                  <div className="text-[10px] font-semibold">
+                  <div className="text-[9.5px] xl:text-[10px] font-semibold shrink-0">
                     {overRbp ? (
                       <span className="text-[#fca5a5] animate-alert-blink">RBP!</span>
                     ) : ind.dogBoning > 0.28 ? (
@@ -714,16 +714,16 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                 type="button"
                 onClick={onEqualizeWire}
                 title="Equalize Pd/Pa pressure wire at ostium & measure resting iFR (E)"
-                className={`hosp-btn flex-1 min-h-0 px-2 justify-between text-[11.5px] ${
+                className={`hosp-btn flex-1 min-h-0 min-w-0 px-1.5 xl:px-2 justify-between text-[10.5px] xl:text-[11.5px] ${
                   hemo.wireEqualized ? 'hosp-btn-active' : ''
                 }`}
               >
-                <span className="flex items-center gap-1.5 whitespace-nowrap">
-                  <Activity className="w-3.5 h-3.5 text-[#8cc0ea]" />
-                  <span>Equalize / iFR</span>
-                  <span className="text-[9.5px] font-mono opacity-60">E</span>
+                <span className="flex items-center gap-1 min-w-0 truncate">
+                  <Activity className="w-3.5 h-3.5 text-[#8cc0ea] shrink-0" />
+                  <span className="truncate">Equalize / iFR</span>
+                  <span className="hidden lg:inline text-[9.5px] font-mono opacity-60 shrink-0">E</span>
                 </span>
-                <span className="text-[10.5px] font-mono tabular-nums text-slate-300">
+                <span className="text-[10px] xl:text-[10.5px] font-mono tabular-nums text-slate-300 shrink-0">
                   {hemo.pressureWireDistal
                     ? `iFR ${hemo.ifrValue.toFixed(2)}`
                     : hemo.wireEqualized
@@ -736,7 +736,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                 type="button"
                 onClick={() => onAdministerDrug('adenosine')}
                 title="Administer intracoronary Adenosine for hyperemic FFR or No-Reflow rescue (F)"
-                className={`hosp-btn flex-1 min-h-0 px-2 justify-between text-[11.5px] ${
+                className={`hosp-btn flex-1 min-h-0 min-w-0 px-1.5 xl:px-2 justify-between text-[10.5px] xl:text-[11.5px] ${
                   hemo.hyperemiaActiveSec > 0
                     ? 'hosp-btn-active'
                     : complications.noReflow.active
@@ -744,12 +744,12 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                       : ''
                 }`}
               >
-                <span className="flex items-center gap-1.5 whitespace-nowrap">
-                  <Syringe className="w-3.5 h-3.5 text-[#93c5fd]" />
-                  <span>IC Adenosine</span>
-                  <span className="text-[9.5px] font-mono opacity-60">F</span>
+                <span className="flex items-center gap-1 min-w-0 truncate">
+                  <Syringe className="w-3.5 h-3.5 text-[#93c5fd] shrink-0" />
+                  <span className="truncate">IC Adenosine</span>
+                  <span className="hidden lg:inline text-[9.5px] font-mono opacity-60 shrink-0">F</span>
                 </span>
-                <span className="text-[10.5px] font-mono tabular-nums text-slate-300">
+                <span className="text-[10px] xl:text-[10.5px] font-mono tabular-nums text-slate-300 shrink-0">
                   {hemo.hyperemiaActiveSec > 0
                     ? `FFR ${hemo.ffrValue.toFixed(2)}`
                     : complications.noReflow.active
@@ -758,12 +758,12 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                 </span>
               </button>
 
-              <div className="flex-1 min-h-0 flex items-stretch gap-1">
+              <div className="flex-1 min-h-0 flex items-stretch gap-1 min-w-0">
                 <button
                   type="button"
                   onClick={() => onAdministerDrug('ntg')}
                   title="Administer intracoronary Nitroglycerin 200 µg for vasospasm (N)"
-                  className={`hosp-btn flex-1 min-w-0 px-2 justify-between text-[11.5px] ${
+                  className={`hosp-btn flex-1 min-w-0 px-1.5 xl:px-2 justify-between text-[10.5px] xl:text-[11.5px] ${
                     complications.vasospasm.active
                       ? 'hosp-btn-xray animate-alert-blink'
                       : complications.vasospasm.ntgActiveSec > 0
@@ -771,10 +771,10 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                         : ''
                   }`}
                 >
-                  <span className="whitespace-nowrap">
-                    IC Nitro <span className="text-[9.5px] font-mono opacity-60">N</span>
+                  <span className="truncate">
+                    IC Nitro <span className="hidden lg:inline text-[9.5px] font-mono opacity-60">N</span>
                   </span>
-                  <span className="text-[10.5px] font-mono text-slate-300 truncate">
+                  <span className="text-[10px] xl:text-[10.5px] font-mono text-slate-300 shrink-0">
                     {complications.vasospasm.active
                       ? 'Spasm!'
                       : complications.vasospasm.ntgDosesMcg > 0

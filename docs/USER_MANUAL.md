@@ -1,9 +1,9 @@
-# CoroVIST v2.0 — Complete Illustrated Cardiac Cath Lab User Manual
+# CoroVIST v3.0 — Complete Illustrated Cardiac Cath Lab User Manual
 
 > **Live Simulator App:** [https://biglasagne.github.io/corovist-cath-lab-sim/](https://biglasagne.github.io/corovist-cath-lab-sim/)  
-> **Interactive Web Manual (17 screenshots, search, light/dark toggle & click-to-zoom):** [https://biglasagne.github.io/corovist-cath-lab-sim/docs/](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)
+> **Interactive Web Manual (20 screenshots, search, light/dark toggle & click-to-zoom):** [https://biglasagne.github.io/corovist-cath-lab-sim/docs/](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)
 
-Welcome to **CoroVIST v2.0**, a hospital-grade browser simulator for **coronary angiography, coronary physiology (`iFR`/`FFR`), intravascular imaging (`HD-IVUS` & `FD-OCT`), *StentBoost Live*, and percutaneous coronary intervention (PCI)** — now powered by **12 audited real human patient CT coronary anatomies** (*ImageCAS-X v3* CC BY 4.0 & *SimVascular VMR*) and a **100% browser-local Upcoming Case Rehearsal Studio**.
+Welcome to **CoroVIST v3.0**, a hospital-grade browser simulator for **coronary angiography, coronary physiology (`iFR`/`FFR`), intravascular imaging (`HD-IVUS` & `FD-OCT`), *StentBoost Live*, and percutaneous coronary intervention (PCI)** — powered by a **WebGL2 `TEXTURE_3D` Real Human CT DRR engine**, **13 audited real human patient CT coronary anatomies** (including **3 paired full-volume Real 3D Cardiac CTA MPR cases**), a **sculpted translucent 4-chamber beating heart + real aortic arch**, and a **100% browser-local Upcoming Case Rehearsal Studio**.
 
 ---
 

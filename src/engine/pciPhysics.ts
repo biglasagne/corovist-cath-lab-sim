@@ -171,6 +171,25 @@ function classifyGuideSeating(
   return 'ventricularized';
 }
 
+export function getGuideInsertionBounds(graph: CoronaryGraph): {
+  ostiumArcMm: number;
+  minArcMm: number;
+  coaxialArcMm: number;
+  maxArcMm: number;
+} {
+  const ostiumNode: CoronaryNode =
+    graph.nodes[graph.targetOstiumNodeId] ?? graph.nodes[graph.rootNodeId];
+  const ostiumArcMm = Number.isFinite(ostiumNode.arcLengthFromRoot)
+    ? ostiumNode.arcLengthFromRoot
+    : 0;
+  return {
+    ostiumArcMm,
+    minArcMm: Math.max(0, ostiumArcMm - 14.0),
+    coaxialArcMm: ostiumArcMm + 2.0,
+    maxArcMm: ostiumArcMm + 12.2,
+  };
+}
+
 // ----------------------------------------------------------------------------
 // Initial PCI Coaxial Stack Constructor
 // ----------------------------------------------------------------------------
@@ -207,25 +226,25 @@ export function createInitialPciCoaxial(
   const targetPath = buildExtendedTargetPath(graph, cardiacCase.initialLesion.anchorNodeId);
   const ostiumNode: CoronaryNode =
     graph.nodes[graph.targetOstiumNodeId] ?? graph.nodes[graph.rootNodeId];
-  const ostiumArcMm = Number.isFinite(ostiumNode.arcLengthFromRoot)
-    ? ostiumNode.arcLengthFromRoot
-    : 0;
+  const guideBounds = getGuideInsertionBounds(graph);
+  const ostiumArcMm = guideBounds.ostiumArcMm;
   const lesionStartArc =
     cardiacCase.initialLesion.centerArcMm - cardiacCase.initialLesion.lengthMm * 0.5;
   const maxTargetArc =
     graph.nodes[targetPath[targetPath.length - 1]]?.arcLengthFromRoot ?? ostiumArcMm + 40;
 
-  // Coaxial guide engagement just inside the ostium (~2.5 mm) so baseline cine works crisply,
-  // while pushing +5 mm deep demonstrates authentic ostial damping -> ventricularization!
+  // Coaxial guide engagement seated smoothly ~2.0 mm inside the coronary ostium with full
+  // proximal shaft filling the real VMR aortic arch + ascending aorta — zero kink, zero premature damping!
   const guideInsertMm = clamp(
-    ostiumArcMm + 2.5,
-    0,
-    Math.max(ostiumArcMm + 1.5, maxTargetArc - 6),
+    guideBounds.coaxialArcMm,
+    guideBounds.minArcMm,
+    Math.max(ostiumArcMm + 1.2, maxTargetArc - 6),
   );
+  // Workhorse 0.014" wire starts cleanly 0.5-4.0 mm past the coaxial guide tip, proximal to lesion
   const wireInsertMm = clamp(
-    Math.min(ostiumArcMm + 6.5, lesionStartArc - 5.0),
-    ostiumArcMm + 2.0,
-    Math.max(ostiumArcMm + 2.5, Math.min(maxTargetArc - 4, lesionStartArc - 2.0)),
+    Math.min(ostiumArcMm + 6.0, lesionStartArc - 3.0),
+    guideInsertMm + 0.5,
+    Math.max(guideInsertMm + 0.5, Math.min(maxTargetArc - 4, lesionStartArc - 1.5)),
   );
 
   // Prefix path covering up to ~18 mm past ostium for guide seating depth
@@ -369,7 +388,7 @@ export function createInitialPciCoaxial(
     guideSeating: {
       status: 'coaxial',
       backupSupportN: getGuideBackupSupportN(cardiacCase.recommendedGuide),
-      ostialDepthMm: 2.5,
+      ostialDepthMm: Number((guideInsertMm - ostiumArcMm).toFixed(2)),
     },
     indeflator: {
       connectedDevice: null,
@@ -598,9 +617,9 @@ export function projectDevicesOntoLiveKinematics(
           )
         : dev.torqueDeg;
 
-    const sampleSpacingMm = id === 'wire' ? 2.4 : 2.8;
+    const sampleSpacingMm = id === 'wire' ? 2.0 : 2.2;
     const totalLen = Math.max(0.5, endArc - startArc);
-    const numSamples = clamp(Math.ceil(totalLen / sampleSpacingMm) + 1, 6, 90);
+    const numSamples = clamp(Math.ceil(totalLen / sampleSpacingMm) + 1, 8, 160);
     const curvePoints: PciDeviceCurvePoint[] = [];
 
     const clampMargin =
@@ -608,26 +627,83 @@ export function projectDevicesOntoLiveKinematics(
         ? WIRE_CLAMP_MARGIN_MM
         : Math.max(0.20, Math.min(dev.outerDiameterMm * 0.42, 0.45));
 
+    const samples: LivePathSample[] = [];
+    const positions: Vec3[] = [];
+    const contactRatios: number[] = [];
+
     for (let s = 0; s < numSamples; s++) {
       const frac = numSamples > 1 ? s / (numSamples - 1) : 1;
       const arc = startArc + totalLen * frac;
       const samp = sampleLivePolyline(poly, arc);
+      samples.push(samp);
 
-      // Realistic outer-curve catheter bias on vessel bends, strictly lumen-clamped
+      // Smooth outer-curve catheter bias inside coronaries (avoid inflection flips in wide aorta!)
       const desiredOffsetMag =
-        id === 'guide'
-          ? samp.curvature * 1.4
-          : id === 'wire'
-            ? samp.curvature * 2.2
-            : samp.curvature * 1.2;
+        samp.radius >= 4.5
+          ? 0
+          : id === 'guide'
+            ? samp.curvature * 1.1
+            : id === 'wire'
+              ? samp.curvature * 1.8
+              : samp.curvature * 1.0;
 
       const radialDir = samp.bendOutDir;
       const maxAllowed = Math.max(0, samp.radius - clampMargin);
-      const actualMag = Math.min(desiredOffsetMag, maxAllowed * 0.85);
-      const pos = vec3Add(samp.pos, vec3Scale(radialDir, actualMag));
+      const actualMag = Math.min(desiredOffsetMag, maxAllowed * 0.8);
+      positions.push(vec3Add(samp.pos, vec3Scale(radialDir, actualMag)));
 
       const contactRatio =
         maxAllowed > 0.05 ? clamp(desiredOffsetMag / Math.max(0.12, maxAllowed), 0, 1) : 0;
+      contactRatios.push(contactRatio);
+    }
+
+    // Elastic catheter bending-stiffness smoothing pass (eliminates sharp arch/ostial/SVG kinks
+    // while strictly re-enforcing lumen containment at every single sample point!)
+    const smoothPasses = id === 'guide' ? 6 : 2;
+    const smoothAlpha = id === 'guide' ? 0.48 : 0.28;
+    for (let pass = 0; pass < smoothPasses; pass++) {
+      const nextPos: Vec3[] = [positions[0]];
+      for (let s = 1; s < numSamples - 1; s++) {
+        const samp = samples[s];
+        const avg: Vec3 = {
+          x: 0.5 * (positions[s - 1].x + positions[s + 1].x),
+          y: 0.5 * (positions[s - 1].y + positions[s + 1].y),
+          z: 0.5 * (positions[s - 1].z + positions[s + 1].z),
+        };
+        const cand = vec3Lerp(positions[s], avg, smoothAlpha);
+        const maxAllowed = Math.max(0, samp.radius - clampMargin);
+
+        if (samp.radius >= 3.0) {
+          // Wide aortic arch / Sinus of Valsalva / giant aneurysm: spherical containment inside wall
+          const d = vec3Sub(cand, samp.pos);
+          const dLen = vec3Len(d);
+          nextPos.push(
+            dLen > maxAllowed && dLen > 1e-6
+              ? vec3Add(samp.pos, vec3Scale(d, maxAllowed / dLen))
+              : cand,
+          );
+        } else {
+          // Coronary vessel: strict perpendicular containment at samp.pos -> ZERO wall escape!
+          const d = vec3Sub(cand, samp.pos);
+          const perp = vec3Sub(d, vec3Scale(samp.tangent, vec3Dot(d, samp.tangent)));
+          const pLen = vec3Len(perp);
+          const clampedPerp =
+            pLen > maxAllowed && pLen > 1e-6
+              ? vec3Scale(perp, maxAllowed / pLen)
+              : perp;
+          nextPos.push(vec3Add(samp.pos, clampedPerp));
+        }
+      }
+      nextPos.push(positions[numSamples - 1]);
+      for (let s = 1; s < numSamples - 1; s++) {
+        positions[s] = nextPos[s];
+      }
+    }
+
+    for (let s = 0; s < numSamples; s++) {
+      const samp = samples[s];
+      const pos = positions[s];
+      const contactRatio = contactRatios[s];
       if (contactRatio > maxWallStress) maxWallStress = contactRatio;
 
       curvePoints.push({
@@ -644,8 +720,10 @@ export function projectDevicesOntoLiveKinematics(
         (id === 'wire' || id === 'guide') &&
         s > numSamples * 0.55 &&
         contactRatio > 0.52 &&
-        samp.radius > 0.45
+        samp.radius > 0.45 &&
+        samp.radius < 4.5
       ) {
+        const radialDir = samp.bendOutDir;
         const bulgeMm = clamp(
           (contactRatio - 0.45) * 0.48 + dev.tipForceN * 0.16,
           0.08,
@@ -1840,10 +1918,9 @@ export function stepCardiacSimulation(
       let nextInsert = devNow.insertionMm + requestedDelta;
 
       if (activeId === 'guide') {
-        const minGuideArc = Math.max(0, ostiumArcMm - 10);
-        const maxGuideArc = ostiumArcMm + 12.2;
-        nextInsert = clamp(nextInsert, minGuideArc, maxGuideArc);
-        const ostialDepth = nextInsert - ostiumArcMm;
+        const gBounds = getGuideInsertionBounds(graph);
+        nextInsert = clamp(nextInsert, gBounds.minArcMm, gBounds.maxArcMm);
+        const ostialDepth = nextInsert - gBounds.ostiumArcMm;
         const prevStatus = coaxial.guideSeating.status;
         const nextStatus = classifyGuideSeating(ostialDepth, false);
         coaxial.guideSeating = {

@@ -1,15 +1,15 @@
 # CoroVIST — Cardiac Cath Lab Angiography, Physiology & PCI Simulator
 
-Medical-grade, browser-based **interventional cardiology cath lab simulator** powered by **12 audited real human CT coronary anatomies** (*ImageCAS-X v3* CC BY 4.0 & *SimVascular VMR*), **100% browser-local Upcoming Case Rehearsal** (`.vtp`/`.vtk`/`.stl`/`.obj`, `.nii.gz`/`.dcm` 3-plane Cardiac CTA MPR tracer, 2D diagnostic angiogram 6F QCA caliper unprojector, and 60-Second Case Builder), **WebGL2 4D beating thoracic cineangiography**, **real-time GE Mac-Lab hemodynamics (`ECG`, `Ao`, `Pd`, `iFR`, `FFR`)**, **`40 MHz HD-IVUS` & `1310 nm FD-OCT`**, ***StentBoost Live***, and a tactile **`0–22 ATM` Indeflator**.
+Medical-grade, browser-based **interventional cardiology cath lab simulator** powered by a **WebGL2 `TEXTURE_3D` Real Human CT DRR engine** (*3D Slicer CT-chest*), **13 audited real human CT coronary anatomies** (including **3 genuine full-volume Cardiac CTA 3-plane MPR cases** from *3D Slicer CTA-cardio* and *SimVascular VMR* alongside *ImageCAS-X v3* CC BY 4.0), a **sculpted translucent 4-chamber beating heart + real aortic arch**, **100% browser-local Upcoming Case Rehearsal** (`.vtp`/`.vtk`/`.stl`/`.obj`, `.nii.gz`/`.dcm` 3-plane Cardiac CTA MPR tracer, 2D angiogram 6F QCA caliper unprojector, and 60-Second Case Builder), **real-time GE Mac-Lab hemodynamics (`ECG`, `Ao`, `Pd`, `iFR`, `FFR`)**, **`40 MHz HD-IVUS` & `1310 nm FD-OCT`**, ***StentBoost Live***, and a tactile **`0–22 ATM` Indeflator**.
 
-![CoroVIST v2.0 Case and Pre-Op Studio showing the 12-case real human coronary library, SYNTAX I / Fujino / QCA / eGFR scores, Lead II ECG, and 4D beating coronary tree with SCCT 1-18 labels and callout pins](public/docs/screenshots/01-case-prep-preop.png)
+![CoroVIST v3.0 Cath Lab showing WebGL2 Real Human CT 3D-Texture DRR, C2-smooth real aortic-arch 6F guide catheter, photographic monochrome wire, liquid-ink cine coronaries, docked GE Mac-Lab strip, and sculpted 4-chamber 3D heart](public/docs/screenshots/02-cath-lab-cine-maclab.png)
 
 ---
 
 ## Live App & Public User Manual
 
 - **Live Cardiac Cath Lab Simulator:** [**https://biglasagne.github.io/corovist-cath-lab-sim/**](https://biglasagne.github.io/corovist-cath-lab-sim/)
-- **Interactive Illustrated User Manual (Web, 17 screenshots):** [**https://biglasagne.github.io/corovist-cath-lab-sim/docs/**](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)
+- **Interactive Illustrated User Manual (Web, 20 screenshots):** [**https://biglasagne.github.io/corovist-cath-lab-sim/docs/**](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)
 - **In-Repo User Manual (Markdown):** [**`docs/USER_MANUAL.md`**](docs/USER_MANUAL.md)
 
 ---

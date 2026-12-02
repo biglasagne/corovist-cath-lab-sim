@@ -740,6 +740,35 @@ export function getCardiacCases(): CardiacCase[] {
   ]);
 
   // --------------------------------------------------------------------------
+  // 1b. cta-cardio-real-lad — Real Full-Thorax 3D Cardiac CTA (3D Slicer BSD + ICX #16)
+  // --------------------------------------------------------------------------
+  const gCtaReal = buildGraphFromRealTree('icx_16', 'LCA', {
+    targetTerritory: 'LAD',
+    anatomyTemplateId: 'right_dom',
+  });
+  const lCtaReal = buildLesionAtRelArc(gCtaReal, 'lad', 42, {
+    lengthMm: 20,
+    referenceDiameterMm: 3.25,
+    percentDiameterStenosis: 84,
+    initialStenosisPct: 84,
+    calcificationArcDeg: 165,
+    calcificationThicknessMm: 0.62,
+    calciumFractured: false,
+    thrombusBurden: 0.24,
+    morphology: 'fibro_lipid',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+  });
+  const annCtaReal = buildLesionAnnotation(gCtaReal, lCtaReal, {
+    scctSegment: 7,
+    dominance: 'right',
+  });
+  const pinsCtaReal = autoGenerateCalloutPins(gCtaReal, lCtaReal, annCtaReal);
+
+  // --------------------------------------------------------------------------
   // 2. calcific_lad_mid — ImageCAS-X #3 (R-Dom CAD · Calcific Mid-LAD Seg 7, Fujino 4)
   // --------------------------------------------------------------------------
   const g2 = buildGraphFromRealTree('icx_3', 'LCA', {
@@ -1152,6 +1181,57 @@ export function getCardiacCases(): CardiacCase[] {
       calloutPins: pins1,
     },
     {
+      id: 'cta-cardio-real-lad',
+      title: 'Real 3D Cardiac CTA — Severe Prox-Mid LAD (3D Slicer Full-Thorax CT)',
+      shortTitle: 'Real 3D Cardiac CTA · LAD',
+      clinicalSyndrome: 'NSTE-ACS',
+      urgencyTag: 'COMPLEX',
+      patientAge: 65,
+      patientSex: 'M',
+      presentation:
+        '65M with NSTE-ACS and paired genuine full-thorax contrast-enhanced 3D Cardiac CTA (3D Slicer CTA-cardio · 512×512×321 4-chamber heart, Mercedes-Benz aortic valve & coronary ostia) for live 3-plane MPR pre-op planning.',
+      ecgSummary: 'Sinus Rhythm 74 bpm · Anterior ST-T depression V2–V4',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 410 ng/L ↑',
+      lvefPct: 54,
+      accessRoute: 'Right Radial (6F)',
+      recommendedGuide: '6F EBU 3.5',
+      recommendedStentLabel: '3.25×24 mm DES',
+      targetVesselLabel: 'Prox-Mid LAD (Seg 7 · Real 3D CT)',
+      shouldDeferPci: false,
+      defaultView: pickOptimalWorkingView(7),
+      graph: gCtaReal,
+      initialLesion: lCtaReal,
+      preOpHighlights: [
+        'Inspect live Axial / Coronal / Sagittal 3D Cardiac CTA MPR slices (aortic valve, LV & ribs)',
+        'Severe 84% Prox-Mid LAD fibrocalcific stenosis (165° calcium, 20 mm length, RVD 3.25 mm)',
+        'Use 6F EBU 3.5 coaxial arch support, confirm IVUS/OCT apposition & keep contrast <192 mL',
+      ],
+      provenance: {
+        sourceKind: 'IMAGECAS_X_REAL_CTA',
+        isRealHumanAnatomy: true,
+        repositoryLabel: '3D Slicer Real Cardiac CTA + ImageCAS-X',
+        sourceSubjectId: 'CTA-cardio + ICX #16',
+        licenseLabel: 'BSD + CC BY 4.0',
+        attributionUrl: 'https://github.com/Slicer/SlicerTestingData',
+        geometrySummary: `Real 3D Cardiac CTA MPR + ${gCtaReal.orderedNodeIds.length}-node coronary tree`,
+      },
+      patientProfile: makePatientProfile(
+        'CTA-001',
+        'right',
+        74,
+        132,
+        78,
+        64,
+        'Review paired 3-plane real 3D Cardiac CTA MPR before wiring; target 3.25×24 mm DES.'
+      ),
+      lesionAnnotation: annCtaReal,
+      calloutPins: pinsCtaReal,
+      ctMprUrl: './ct-volumes/cta_cardio_real.nii.gz',
+      ctMprLabel: 'Real Full-Thorax Cardiac CTA (3D Slicer · BSD)',
+      hasRealCtMpr: true,
+    },
+    {
       id: 'calcific_lad_mid',
       title: 'Stable Angina — Mid-LAD 86% Severe Calcific Stenosis',
       shortTitle: 'Calcific Mid-LAD (270° Ca²⁺)',
@@ -1447,6 +1527,9 @@ export function getCardiacCases(): CardiacCase[] {
       patientProfile: makePatientProfile('VMR-0076', 'right', 78, 132, 74, 49, 'Degenerated SVG body PCI: avoid oversizing or high-pressure post-dil (>14 ATM).'),
       lesionAnnotation: ann10,
       calloutPins: pins10,
+      ctMprUrl: './ct-volumes/vmr_0076_cabg_cta.nii.gz',
+      ctMprLabel: 'Real 72F Post-CABG Sub-mm Cardiac CTA (VMR 0076)',
+      hasRealCtMpr: true,
     },
     {
       id: 'kawasaki-giant-aneurysm',
@@ -1511,6 +1594,9 @@ export function getCardiacCases(): CardiacCase[] {
       patientProfile: makePatientProfile('VMR-0066', 'right', 66, 122, 74, 82, 'Diagnostic & physiology training case: verify iFR/FFR > 0.80 and defer stenting.'),
       lesionAnnotation: ann12,
       calloutPins: pins12,
+      ctMprUrl: './ct-volumes/vmr_0066_coro_cta.nii.gz',
+      ctMprLabel: 'Real 63F Full-Aorta Sub-mm Coronary CTA (VMR 0066)',
+      hasRealCtMpr: true,
     },
   ];
 

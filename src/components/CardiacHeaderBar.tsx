@@ -26,11 +26,20 @@ function syndromeBadge(c: CardiacCase): { label: string; cls: string } {
   if (c.clinicalSyndrome === 'STEMI') {
     return { label: 'STEMI', cls: 'border-[#cf4a4a]/70 text-[#fca5a5] bg-[#2c1216]' };
   }
+  if (c.clinicalSyndrome === 'CTO PCI') {
+    return { label: 'CTO', cls: 'border-[#cf4a4a]/70 text-[#fca5a5] bg-[#2c1216]' };
+  }
   if (c.shouldDeferPci || c.urgencyTag === 'PHYSIOLOGY') {
     return { label: 'PHYSIOLOGY', cls: 'border-[#2f6ea8]/70 text-[#93c5fd] bg-[#122437]' };
   }
   if (c.initialLesion.calcificationArcDeg >= 180) {
     return { label: 'CALCIFIC', cls: 'border-[#d99b26]/70 text-[#f5ce7a] bg-[#281f0d]' };
+  }
+  if (c.clinicalSyndrome === 'Bypass Graft PCI') {
+    return { label: 'CABG SVG', cls: 'border-[#d99b26]/70 text-[#f5ce7a] bg-[#281f0d]' };
+  }
+  if (c.clinicalSyndrome === 'Aneurysm / Diagnostic') {
+    return { label: 'KAWASAKI', cls: 'border-[#7c6cb8]/70 text-[#c4b5fd] bg-[#19162b]' };
   }
   if (c.clinicalSyndrome === 'Bifurcation PCI') {
     return { label: 'COMPLEX', cls: 'border-[#7c6cb8]/70 text-[#c4b5fd] bg-[#19162b]' };
@@ -79,21 +88,21 @@ export const CardiacHeaderBar: React.FC<CardiacHeaderBarProps> = ({
         : 'border-[#d99b26]/70 text-[#f5ce7a] bg-[#261d0c]';
 
   return (
-    <header className="h-10 shrink-0 bg-[#11161f] border-b border-[#252f3f] px-2.5 flex items-center gap-2.5 select-none z-30">
+    <header className="h-10 shrink-0 bg-[#11161f] border-b border-[#252f3f] px-2.5 flex items-center gap-2 select-none overflow-hidden z-30">
       {/* Brand mark + 2-stage workflow switch */}
-      <div className="flex items-center gap-2.5 shrink-0">
+      <div className="flex items-center gap-2 shrink-0">
         <div className="text-[15px] font-bold tracking-tight text-slate-100 leading-none">
           Coro<span className="text-[#5299d3]">VIST</span>
         </div>
         <div className="flex items-center bg-[#090d13] border border-[#252f3f] rounded-md p-0.5">
           <button type="button" onClick={() => onChangeStage('prep')} className={segBtn(!inCathLab)}>
-            <span className={`font-mono text-[10px] ${!inCathLab ? 'text-white/85' : 'text-slate-500'}`}>
+            <span className={`font-mono text-[10px] ${!inCathLab ? 'text-white/80' : 'text-slate-500'}`}>
               1
             </span>
             <span>Case &amp; Pre-Op</span>
           </button>
           <button type="button" onClick={() => onChangeStage('cathlab')} className={segBtn(inCathLab)}>
-            <span className={`font-mono text-[10px] ${inCathLab ? 'text-white/85' : 'text-slate-500'}`}>
+            <span className={`font-mono text-[10px] ${inCathLab ? 'text-white/80' : 'text-slate-500'}`}>
               2
             </span>
             <span>Cath Lab</span>
@@ -102,7 +111,12 @@ export const CardiacHeaderBar: React.FC<CardiacHeaderBarProps> = ({
       </div>
 
       {/* Active case clinical ribbon */}
-      <div className="min-w-0 flex-1 flex items-center gap-1.5 text-[12px]">
+      <div className="min-w-0 flex-1 flex items-center gap-1.5 text-[12px] overflow-hidden">
+        {activeCase.hasRealCtMpr && !examMode && (
+          <span className="hidden lg:inline shrink-0 px-1.5 py-[1px] rounded border border-[#38bdf8]/70 bg-[#0e2638] text-[#bae6fd] text-[9px] font-mono font-semibold tracking-wide">
+            3D CT
+          </span>
+        )}
         <span
           className={`shrink-0 px-1.5 py-[1px] rounded border text-[9.5px] font-mono font-semibold tracking-wide ${badge.cls}`}
         >
@@ -210,10 +224,10 @@ export const CardiacHeaderBar: React.FC<CardiacHeaderBarProps> = ({
           type="button"
           onClick={onOpenHelp}
           title="Controls & clinical workflow guide (?)"
-          className="hosp-btn h-[28px] px-2.5 text-[11.5px]"
+          className="hosp-btn h-[28px] px-2 lg:px-2.5 text-[11.5px]"
         >
           <HelpCircle className="w-3.5 h-3.5 text-slate-400" />
-          <span>Controls</span>
+          <span className="hidden md:inline">Controls</span>
         </button>
 
         {inCathLab && (

@@ -465,7 +465,7 @@
             </svg>
           </span>
           <span>CoroVIST</span>
-          <span class="brand-pill">User Manual · v2.0</span>
+          <span class="brand-pill">User Manual · v3.0</span>
         </a>
       </div>
       <div class="topbar-actions">
@@ -511,16 +511,17 @@
 
       <main class="content">
         <div class="hero" id="overview">
-          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology · v2.0</div>
+          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology · v3.0</div>
           <h1>CoroVIST Cardiac Cath Lab User Manual</h1>
           <p>
             <strong>CoroVIST</strong> is a medical-grade browser simulator for <strong>coronary angiography, coronary physiology,
-            intravascular imaging, and percutaneous coronary intervention (PCI)</strong> — modeled on modern hospital cath labs
-            (Philips <em>Azurion</em>, Siemens <em>ARTIS icono</em>, GE <em>Mac-Lab</em>, Abbott <em>OPTIS</em>, and Mentice <em>Case-It</em>).
-            Train across <strong>12 real human patient coronary anatomies</strong> (sourced from peer-reviewed open-access <strong>ImageCAS-X v3</strong>
-            and <strong>SimVascular VMR</strong> cardiac CT datasets) with full <strong>SCCT 18-segment labels, SYNTAX I, Fujino Ca²⁺, J-CTO,
-            QCA landing zones, and <code>3× eGFR</code> renal contrast stewardship</strong> — or import/build your own
-            <strong>upcoming patient case</strong> 100% locally in your browser.
+            intravascular imaging, and percutaneous coronary intervention (PCI)</strong> — powered by a <strong>WebGL2 3D-Texture
+            Real Human CT DRR engine</strong> (ray-marching genuine human thoracic CT ribs, spine, lungs &amp; diaphragm),
+            <strong>13 audited real human coronary cases</strong> (including <strong>3 full-volume Real 3D Cardiac CTA MPR cases</strong>
+            from <em>3D Slicer</em> and <em>SimVascular VMR</em> alongside <em>ImageCAS-X v3</em>), a sculpted <strong>4-chamber
+            translucent 3D beating heart + real aortic arch</strong>, live <code>ECG / Ao / Pd / iFR / FFR</code>,
+            <code>40 MHz HD-IVUS</code> &amp; <code>1310 nm FD-OCT</code>, <em>StentBoost Live</em>, and a <strong>100% browser-local
+            Upcoming Case Rehearsal Studio</strong>.
           </p>
           <div class="hero-cta-row">
             <a href="../" class="btn btn-primary">Open CoroVIST Cath Lab →</a>
@@ -529,14 +530,14 @@
             <a href="#shortcuts" class="btn">Keyboard Shortcuts</a>
           </div>
           <div class="pill-row">
-            <span class="chip">12 Real Human CT Coronary Cases</span>
+            <span class="chip">WebGL2 Real Human CT DRR</span>
+            <span class="chip">13 Real Human CT Cases (3 Full MPR)</span>
+            <span class="chip">Sculpted 4-Chamber Heart &amp; Real Arch</span>
             <span class="chip">SCCT 18-Seg · SYNTAX I · Fujino · J-CTO</span>
             <span class="chip">Upcoming Case Rehearsal (Local Only)</span>
-            <span class="chip">WebGL2 4D Beating Thoracic Cine</span>
             <span class="chip">GE Mac-Lab iFR / FFR</span>
             <span class="chip">40 MHz IVUS &amp; 1310 nm OCT</span>
-            <span class="chip">StentBoost Live 3×</span>
-            <span class="chip">3× eGFR &amp; ALARA Dose Guard</span>
+            <span class="chip">StentBoost Live 3× &amp; 3× eGFR Guard</span>
           </div>
         </div>
 
@@ -582,9 +583,25 @@
             4D-anchored clinical hazard pins, and Mehran <strong><code>3× eGFR</code> renal contrast ceilings</strong>.
           </p>
           <figure class="shot">
-            <img src="./screenshots/01-case-prep-preop.png" alt="CoroVIST Case and Pre-Op Studio showing the 12-case real human coronary library, All/Real/Upcoming filter tabs, QCA and SYNTAX I/Fujino/eGFR scores, Lead II ECG, and 3D Beating Heart with SCCT 1-18 labels and callout pins" loading="lazy" />
+            <img src="./screenshots/01-case-prep-preop.png" alt="CoroVIST v3.0 Case and Pre-Op Studio showing the 13-case real human coronary library, sculpted 4-chamber translucent beating heart with real ascending aorta and Sinuses of Valsalva, and zero-overlap SCCT 1-18 labels" loading="lazy" />
             <figcaption>
-              <span><strong>Real 12-Case Annotated Worklist &amp; Pre-Op Deck:</strong> Filterable <code>All | Real | Upcoming</code> worklist, <code>QCA &amp; Scores</code> tab (SYNTAX I, Fujino Ca²⁺, iFR/FFR, Landing Zones, <code>3× eGFR</code> ceiling), <code>Clone &amp; Modify</code>, and zero-overlap 4D SCCT labels + glowing Landing Zone rings.</span>
+              <span><strong>Real 13-Case Annotated Worklist &amp; Sculpted 4-Chamber 3D Heart:</strong> Filterable <code>All | Real | Upcoming</code> worklist (highlighting 3 <code>REAL 3D CT</code> full-volume cases), sculpted LV/RV/LA/RA + Pulmonary Trunk + Real Aortic Arch, and 4D SCCT labels + glowing Landing Zone rings.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/19-real-ct-mpr-case-prep.png" alt="CoroVIST Case Prep Studio switched to Real CT MPR showing genuine 3D Slicer CTA-cardio 3-plane Axial aortic valve, Coronal 4-chamber heart, and Sagittal aortic arch and spine slices" loading="lazy" />
+            <figcaption>
+              <span><strong>Live Full-Volume Real Human Cardiac CTA MPR (<code>CTA-001</code>):</strong> Toggle <code>Real CT MPR</code> to scrub authentic Axial (Mercedes-Benz aortic valve), Coronal (4-chamber heart), and Sagittal (aortic arch &amp; spine) slices with <code>CTA</code>, <code>Calcium</code>, and <code>Lung</code> windows.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/21-post-cabg-real-ct-mpr.png" alt="Real 72-year-old female VMR 0076 Post-CABG sub-millimeter 3-plane Cardiac CTA MPR showing sternotomy wires and contrast-filled chambers" loading="lazy" />
+            <figcaption>
+              <span><strong>Patient-Matched Real Post-CABG Sub-mm CT MPR (<code>VMR-0076</code>):</strong> Genuine 72F sub-millimeter CT showing anterior sternotomy wires and contrast chambers voxel-aligned to her real LIMA &amp; SVG coronary tree.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
@@ -721,9 +738,17 @@
             (red), and <code>Pd</code> distal wire pressure (amber) at <code>25 mm/s</code>.
           </p>
           <figure class="shot">
-            <img src="./screenshots/02-cath-lab-cine-maclab.png" alt="CoroVIST Cath Lab showing native 15 fps WebGL2 beating thoracic cineangiogram with TIMI 0 proximal LAD cutoff, docked GE Mac-Lab ECG and Ao waveform strip, smooth 3D Beating Heart, and 4-zone tableside console" loading="lazy" />
+            <img src="./screenshots/02-cath-lab-cine-maclab.png" alt="CoroVIST v3.0 Cath Lab showing WebGL2 Real Human CT 3D-Texture DRR, smooth curved 6F EBU 3.5 arch guide catheter, monochrome 0.014 inch guidewire, liquid-ink cine coronaries, docked GE Mac-Lab strip, and sculpted 4-chamber 3D heart" loading="lazy" />
             <figcaption>
-              <span><strong>Cath Lab Workspace:</strong> Native <code>15 f/s</code> beating thoracic cineangiography (TIMI 0 prox-LAD cutoff), docked GE Mac-Lab strip (<code>ST +3.5 mm</code>), switchable right pane (<code>3D Heart | IVUS | OCT | StentBoost</code>), and calm 4-zone console.</span>
+              <span><strong>Real Human CT WebGL2 DRR &amp; Photorealistic Cath Lab:</strong> 96-step polychromatic <code>sampler3D</code> ray-marching of genuine human thoracic CT (<code>REAL CT</code>), C2-smooth braided 6F guide sweeping around the real aortic arch, monochrome wire, and sculpted 4-chamber 3D Heart.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/20-real-ct-drr-spider.png" alt="Real Human CT DRR in steep Spider LAO 45 CAUD 30 view showing thoracic spine shifting right, continuous smooth descending-aorta guide catheter, and open LMCA bifurcation cine" loading="lazy" />
+            <figcaption>
+              <span><strong>Real CT DRR in Steep Spider (<code>LAO 45° CAUD 30°</code>):</strong> Authentic real-CT spine shift to patient right, AEC boost (<code>108 kV</code>), and continuous smooth arch guide catheter exiting cleanly off-detector.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
@@ -919,7 +944,7 @@
           </div>
 
           <footer class="doc-footer">
-            <span>CoroVIST v2.0 · Real Annotated Coronary Datasets &amp; Patient-Specific PCI Rehearsal</span>
+            <span>CoroVIST v3.0 · WebGL2 Real Human CT DRR, 13 Real Annotated Cases &amp; Patient-Specific PCI Rehearsal</span>
             <span><a href="../">Launch Cath Lab →</a> · <a href="#overview">Back to top ↑</a></span>
           </footer>
         </section>

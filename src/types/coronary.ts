@@ -573,6 +573,10 @@ export interface CardiacCase {
   calloutPins?: AnatomicalCalloutPin[];
   isUpcomingCase?: boolean;
   referenceAngioImageUrl?: string;
+  /** Optional bundled real human 3D Cardiac CTA volume (.nii.gz) for live 3-plane MPR */
+  ctMprUrl?: string;
+  ctMprLabel?: string;
+  hasRealCtMpr?: boolean;
 }
 
 /** Portable versioned schema for localStorage ("corovist_upcoming_cases_v1") & .corovist.json export */
