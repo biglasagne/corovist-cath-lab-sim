@@ -2,6 +2,7 @@ node_modules/
 dist/
 *.tsbuildinfo
 *.mp4
+!public/media/*.mp4
 *.webm
 *.log
 .DS_Store

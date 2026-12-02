@@ -3,62 +3,74 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>CoroVIST — Cardiac Cath Lab User Manual &amp; PCI Workflow Guide</title>
+    <title>Vasa — Cardiac Cath Lab User Manual &amp; PCI Guide</title>
     <meta
       name="description"
-      content="Complete illustrated user manual for CoroVIST: 4D beating coronary angiography, 15 fps WebGL2 thoracic cine, GE Mac-Lab ECG/Ao/Pd hemodynamics, iFR/FFR physiology, HD-IVUS & FD-OCT, StentBoost Live, Indeflator PCI mechanics, complications rescue, and ALARA dose stewardship."
+      content="Complete illustrated user manual for Vasa: quiet Nordic cardiac cath lab simulator with real human Cardiac CT & AI segmentation audit, 15 fps WebGL2 Real-CT DRR cine, GE Mac-Lab ECG/Ao/Pd hemodynamics, iFR/FFR physiology, HD-IVUS & FD-OCT, StentBoost Live, 0–22 ATM balloon mechanics, and serverless GPU CT auto-segmentation."
     />
-    <link
-      rel="icon"
-      type="image/svg+xml"
-      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%230a0f17'/%3E%3Cpath d='M16 26C10 21 6 16.5 6 12a5.5 5.5 0 0 1 10-3.2A5.5 5.5 0 0 1 26 12c0 4.5-4 9-10 14Z' fill='none' stroke='%23ef4444' stroke-width='2.1'/%3E%3Cpath d='M9 15h4l2-4 2.5 7 2-3H23' fill='none' stroke='%2322c55e' stroke-width='2.1' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"
-    />
+    <link rel="icon" type="image/svg+xml" href="../brand/vasa-favicon.svg" />
     <style>
+      @font-face {
+        font-family: 'Outfit';
+        src: url('./fonts/outfit.woff2') format('woff2-variations');
+        font-weight: 100 900;
+        font-display: swap;
+      }
+      @font-face {
+        font-family: 'Geist Mono';
+        src: url('./fonts/geist-mono.woff2') format('woff2-variations');
+        font-weight: 100 900;
+        font-display: swap;
+      }
+
+      /* Vasa Nordic Palette — Ice (#eef3f6), Midnight (#0b1d33), Glacier (#7fc8e8), Slate (#5b6b7c), Platinum (#d7dde3) */
       :root {
-        --bg: #f7f9fc;
+        --bg: #eef3f6;
         --bg-elev: #ffffff;
-        --bg-soft: #eef3f9;
-        --bg-code: #e8eff7;
-        --border: #d7e1ec;
-        --border-strong: #bccadd;
-        --text: #0f172a;
-        --text-muted: #475569;
-        --text-soft: #64748b;
-        --accent: #0f62fe;
-        --accent-soft: #e6f0ff;
-        --accent-text: #0b49c4;
+        --bg-soft: #e3ecf1;
+        --bg-code: #e4edf3;
+        --border: #d7dde3;
+        --border-strong: #bcc8d4;
+        --text: #0b1d33;
+        --text-muted: #465769;
+        --text-soft: #5b6b7c;
+        --accent: #187ea8;
+        --accent-glacier: #7fc8e8;
+        --accent-soft: #dff1fa;
+        --accent-text: #126284;
         --ok: #0d7a53;
-        --ok-soft: #e6f7f0;
-        --warn: #a15c07;
-        --warn-soft: #fef6e4;
+        --ok-soft: #e6f6ef;
+        --warn: #9b5c08;
+        --warn-soft: #fef5e3;
         --danger: #b42318;
         --danger-soft: #feeceb;
-        --shadow: 0 1px 2px rgba(15, 23, 42, 0.05), 0 6px 20px rgba(15, 23, 42, 0.04);
-        --sidebar-w: 280px;
-        --header-h: 60px;
-        --radius: 10px;
+        --shadow: 0 1px 2px rgba(11, 29, 51, 0.05), 0 8px 24px rgba(11, 29, 51, 0.05);
+        --sidebar-w: 276px;
+        --header-h: 62px;
+        --radius: 12px;
       }
 
       html[data-theme='dark'] {
-        --bg: #080c12;
-        --bg-elev: #11161f;
-        --bg-soft: #161e2c;
-        --bg-code: #1b2536;
-        --border: #243043;
-        --border-strong: #32425a;
-        --text: #e6edf6;
-        --text-muted: #a6b5c9;
-        --text-soft: #7b8da6;
-        --accent: #4c9aff;
-        --accent-soft: rgba(76, 154, 255, 0.14);
-        --accent-text: #84bbff;
-        --ok: #38c996;
-        --ok-soft: rgba(56, 201, 150, 0.13);
-        --warn: #f0b44c;
-        --warn-soft: rgba(240, 180, 76, 0.14);
-        --danger: #f57c7c;
-        --danger-soft: rgba(245, 124, 124, 0.14);
-        --shadow: 0 2px 10px rgba(0, 0, 0, 0.35);
+        --bg: #071321;
+        --bg-elev: #0b1d33;
+        --bg-soft: #112844;
+        --bg-code: #153152;
+        --border: #1e3b5c;
+        --border-strong: #2d517a;
+        --text: #eef3f6;
+        --text-muted: #adc0d3;
+        --text-soft: #859db6;
+        --accent: #7fc8e8;
+        --accent-glacier: #7fc8e8;
+        --accent-soft: rgba(127, 200, 232, 0.14);
+        --accent-text: #99d5ef;
+        --ok: #4ad2a3;
+        --ok-soft: rgba(74, 210, 163, 0.14);
+        --warn: #f2bd57;
+        --warn-soft: rgba(242, 189, 87, 0.15);
+        --danger: #f5807a;
+        --danger-soft: rgba(245, 128, 122, 0.15);
+        --shadow: 0 4px 18px rgba(3, 9, 18, 0.45);
       }
 
       * { box-sizing: border-box; }
@@ -67,7 +79,7 @@
         margin: 0;
         background: var(--bg);
         color: var(--text);
-        font-family: -apple-system, BlinkMacSystemFont, 'Inter', 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+        font-family: 'Outfit', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
         font-size: 15.5px;
         line-height: 1.65;
         -webkit-font-smoothing: antialiased;
@@ -85,59 +97,70 @@
         display: flex;
         align-items: center;
         justify-content: space-between;
-        padding: 0 20px;
+        padding: 0 22px;
         gap: 14px;
       }
       .brand {
         display: flex;
         align-items: center;
-        gap: 10px;
-        font-weight: 700;
-        font-size: 16px;
+        gap: 11px;
         color: var(--text);
         text-decoration: none !important;
       }
-      .brand-mark {
-        width: 30px;
-        height: 30px;
-        border-radius: 8px;
-        background: #0a0f17;
-        display: inline-flex;
-        align-items: center;
-        justify-content: center;
-        border: 1px solid #26354d;
-        flex-shrink: 0;
+      .brand-wordmark {
+        font-family: 'Outfit', sans-serif;
+        font-weight: 300;
+        font-size: 23px;
+        letter-spacing: 0.02em;
+        line-height: 1;
+      }
+      .brand-sep {
+        width: 1px;
+        height: 18px;
+        background: var(--border-strong);
+      }
+      .brand-tagline {
+        font-size: 13px;
+        color: var(--text-soft);
+        font-weight: 400;
       }
       .brand-pill {
-        font-size: 11px;
+        font-size: 11.5px;
         font-weight: 600;
-        padding: 2px 8px;
+        padding: 3px 10px;
         border-radius: 999px;
         background: var(--accent-soft);
         color: var(--accent-text);
-        letter-spacing: 0.02em;
+        letter-spacing: 0.01em;
       }
       .topbar-actions { display: flex; align-items: center; gap: 8px; }
       .btn {
         display: inline-flex;
         align-items: center;
         gap: 6px;
-        height: 34px;
-        padding: 0 13px;
-        border-radius: 8px;
+        height: 36px;
+        padding: 0 14px;
+        border-radius: 10px;
         border: 1px solid var(--border);
         background: var(--bg-elev);
         color: var(--text);
-        font-size: 13px;
-        font-weight: 600;
+        font-family: inherit;
+        font-size: 13.5px;
+        font-weight: 500;
         cursor: pointer;
         text-decoration: none !important;
         white-space: nowrap;
         transition: background 0.14s, border-color 0.14s;
       }
       .btn:hover { background: var(--bg-soft); border-color: var(--border-strong); }
-      .btn-primary { background: var(--accent); border-color: var(--accent); color: #ffffff !important; }
-      .btn-primary:hover { filter: brightness(1.07); background: var(--accent); border-color: var(--accent); }
+      .btn-primary {
+        background: var(--accent);
+        border-color: var(--accent);
+        color: #ffffff !important;
+        font-weight: 600;
+      }
+      html[data-theme='dark'] .btn-primary { color: #071a2d !important; }
+      .btn-primary:hover { filter: brightness(1.06); }
       .menu-toggle { display: none; }
 
       .layout {
@@ -153,20 +176,21 @@
         top: var(--header-h);
         height: calc(100vh - var(--header-h));
         overflow-y: auto;
-        padding: 20px 16px 32px;
+        padding: 22px 16px 32px;
         border-right: 1px solid var(--border);
         background: var(--bg);
       }
-      .search-box { position: relative; margin-bottom: 16px; }
+      .search-box { position: relative; margin-bottom: 18px; }
       .search-input {
         width: 100%;
-        height: 36px;
-        padding: 0 32px 0 11px;
-        border-radius: 8px;
+        height: 38px;
+        padding: 0 32px 0 12px;
+        border-radius: 10px;
         border: 1px solid var(--border);
         background: var(--bg-elev);
         color: var(--text);
-        font-size: 13px;
+        font-family: inherit;
+        font-size: 13.5px;
         outline: none;
       }
       .search-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
@@ -184,10 +208,10 @@
         padding: 2px 6px;
       }
       .search-clear.visible { display: block; }
-      .nav-group { margin-bottom: 18px; }
+      .nav-group { margin-bottom: 20px; }
       .nav-group-label {
         font-size: 11px;
-        font-weight: 700;
+        font-weight: 600;
         text-transform: uppercase;
         letter-spacing: 0.08em;
         color: var(--text-soft);
@@ -195,8 +219,8 @@
       }
       .nav-link {
         display: block;
-        padding: 6px 10px;
-        border-radius: 7px;
+        padding: 7px 11px;
+        border-radius: 9px;
         font-size: 13.5px;
         font-weight: 500;
         color: var(--text-muted);
@@ -212,30 +236,38 @@
       .hero {
         background: var(--bg-elev);
         border: 1px solid var(--border);
-        border-radius: 14px;
-        padding: 28px 30px;
+        border-radius: 16px;
+        padding: 30px 34px;
         box-shadow: var(--shadow);
         margin-bottom: 36px;
       }
-      .hero-eyebrow {
-        display: inline-flex;
+      .hero-lockup {
+        display: flex;
         align-items: center;
-        gap: 8px;
-        font-size: 12px;
-        font-weight: 700;
-        text-transform: uppercase;
-        letter-spacing: 0.08em;
-        color: var(--accent-text);
-        margin-bottom: 10px;
+        gap: 14px;
+        margin-bottom: 12px;
       }
-      .hero h1 { margin: 0 0 12px; font-size: 31px; line-height: 1.2; letter-spacing: -0.02em; }
+      .hero-eyebrow {
+        font-size: 12.5px;
+        font-weight: 600;
+        letter-spacing: 0.06em;
+        text-transform: uppercase;
+        color: var(--accent-text);
+      }
+      .hero h1 {
+        margin: 0 0 12px;
+        font-size: 34px;
+        font-weight: 600;
+        line-height: 1.15;
+        letter-spacing: -0.02em;
+      }
       .hero p { margin: 0 0 18px; color: var(--text-muted); font-size: 16px; }
-      .hero-cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+      .hero-cta-row { display: flex; flex-wrap: wrap; gap: 10px; margin-bottom: 20px; }
       .pill-row { display: flex; flex-wrap: wrap; gap: 8px; }
       .chip {
-        font-size: 12px;
-        font-weight: 600;
-        padding: 4px 10px;
+        font-size: 12.5px;
+        font-weight: 500;
+        padding: 4px 11px;
         border-radius: 999px;
         background: var(--bg-soft);
         border: 1px solid var(--border);
@@ -251,26 +283,27 @@
       h2 {
         margin: 0 0 12px;
         font-size: 24px;
-        line-height: 1.28;
+        font-weight: 600;
+        line-height: 1.25;
         letter-spacing: -0.015em;
         display: flex;
         align-items: center;
-        gap: 10px;
+        gap: 11px;
       }
       .sec-num {
         display: inline-flex;
         align-items: center;
         justify-content: center;
-        width: 28px;
-        height: 28px;
-        border-radius: 8px;
+        width: 30px;
+        height: 30px;
+        border-radius: 9px;
         background: var(--accent-soft);
         color: var(--accent-text);
-        font-size: 13px;
-        font-weight: 700;
+        font-size: 13.5px;
+        font-weight: 600;
         flex-shrink: 0;
       }
-      h3 { margin: 24px 0 8px; font-size: 17.5px; line-height: 1.35; }
+      h3 { margin: 24px 0 8px; font-size: 18px; font-weight: 600; line-height: 1.35; }
       p { margin: 0 0 14px; }
       ul, ol { margin: 0 0 16px; padding-left: 22px; }
       li { margin-bottom: 7px; }
@@ -278,23 +311,49 @@
       kbd {
         display: inline-block;
         padding: 1px 6px;
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        font-family: 'Geist Mono', ui-monospace, monospace;
         font-size: 12px;
-        font-weight: 700;
+        font-weight: 600;
         line-height: 1.5;
         color: var(--text);
         background: var(--bg-code);
         border: 1px solid var(--border-strong);
         border-bottom-width: 2px;
-        border-radius: 5px;
+        border-radius: 6px;
       }
       code {
-        font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        font-size: 0.88em;
-        padding: 2px 5px;
-        border-radius: 5px;
+        font-family: 'Geist Mono', ui-monospace, monospace;
+        font-size: 0.87em;
+        padding: 2px 6px;
+        border-radius: 6px;
         background: var(--bg-code);
         color: var(--text);
+      }
+
+      .video-card {
+        margin: 22px 0;
+        background: var(--bg-elev);
+        border: 1px solid var(--border);
+        border-radius: 14px;
+        overflow: hidden;
+        box-shadow: var(--shadow);
+      }
+      .video-card video {
+        display: block;
+        width: 100%;
+        height: auto;
+        background: #060d18;
+      }
+      .video-card .video-cap {
+        padding: 12px 16px;
+        border-top: 1px solid var(--border);
+        font-size: 13.5px;
+        color: var(--text-muted);
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        flex-wrap: wrap;
       }
 
       .callout {
@@ -305,11 +364,9 @@
         border-left: 4px solid var(--accent);
         background: var(--bg-elev);
       }
-      .callout-title { font-weight: 700; font-size: 13.5px; margin-bottom: 4px; color: var(--accent-text); }
+      .callout-title { font-weight: 600; font-size: 14px; margin-bottom: 4px; color: var(--accent-text); }
       .callout.ok { border-left-color: var(--ok); background: var(--ok-soft); }
       .callout.ok .callout-title { color: var(--ok); }
-      .callout.warn { border-left-color: var(--warn); background: var(--warn-soft); }
-      .callout.warn .callout-title { color: var(--warn); }
       .callout p:last-child { margin-bottom: 0; }
 
       .card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 14px; margin: 18px 0; }
@@ -317,11 +374,11 @@
         background: var(--bg-elev);
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        padding: 16px;
+        padding: 16px 18px;
         box-shadow: var(--shadow);
       }
-      .card-kicker { font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-text); margin-bottom: 4px; }
-      .card h4 { margin: 0 0 6px; font-size: 15px; }
+      .card-kicker { font-size: 11px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.08em; color: var(--accent-text); margin-bottom: 4px; }
+      .card h4 { margin: 0 0 6px; font-size: 15.5px; font-weight: 600; }
       .card p { margin: 0; font-size: 13.5px; color: var(--text-muted); }
 
       .steps { list-style: none; padding: 0; margin: 18px 0; display: grid; gap: 10px; }
@@ -333,7 +390,7 @@
         background: var(--bg-elev);
         border: 1px solid var(--border);
         border-radius: var(--radius);
-        padding: 13px 15px;
+        padding: 14px 16px;
       }
       .step-badge {
         width: 28px;
@@ -342,20 +399,21 @@
         background: var(--accent);
         color: #ffffff;
         font-size: 13px;
-        font-weight: 700;
+        font-weight: 600;
         display: inline-flex;
         align-items: center;
         justify-content: center;
         margin-top: 1px;
       }
-      .step-item > div > strong { display: block; margin-bottom: 2px; }
+      html[data-theme='dark'] .step-badge { color: #071a2d; }
+      .step-item > div > strong { display: block; margin-bottom: 2px; font-weight: 600; }
       .step-item p { margin: 0; font-size: 14px; color: var(--text-muted); }
 
       figure.shot {
         margin: 22px 0;
         background: var(--bg-elev);
         border: 1px solid var(--border);
-        border-radius: 12px;
+        border-radius: 14px;
         overflow: hidden;
         box-shadow: var(--shadow);
       }
@@ -364,34 +422,34 @@
         width: 100%;
         height: auto;
         cursor: zoom-in;
-        background: #080c12;
+        background: #060d18;
         transition: opacity 0.15s;
       }
       figure.shot img:hover { opacity: 0.96; }
       figure.shot figcaption {
-        padding: 11px 16px;
+        padding: 12px 16px;
         border-top: 1px solid var(--border);
-        font-size: 13px;
+        font-size: 13.5px;
         color: var(--text-muted);
         display: flex;
         align-items: baseline;
         justify-content: space-between;
         gap: 12px;
       }
-      figure.shot figcaption strong { color: var(--text); }
-      .zoom-hint { font-size: 11.5px; color: var(--text-soft); white-space: nowrap; flex-shrink: 0; }
+      figure.shot figcaption strong { color: var(--text); font-weight: 600; }
+      .zoom-hint { font-size: 12px; color: var(--text-soft); white-space: nowrap; flex-shrink: 0; }
 
       .table-wrap { overflow-x: auto; margin: 18px 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--bg-elev); }
       table { width: 100%; border-collapse: collapse; font-size: 14px; }
       th, td { text-align: left; padding: 10px 14px; border-bottom: 1px solid var(--border); vertical-align: top; }
-      th { background: var(--bg-soft); font-size: 12px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
+      th { background: var(--bg-soft); font-size: 12px; font-weight: 600; text-transform: uppercase; letter-spacing: 0.05em; color: var(--text-muted); }
       tr:last-child td { border-bottom: none; }
 
       .lightbox {
         position: fixed;
         inset: 0;
         z-index: 100;
-        background: rgba(5, 8, 14, 0.92);
+        background: rgba(7, 19, 33, 0.92);
         display: none;
         flex-direction: column;
         align-items: center;
@@ -399,19 +457,20 @@
         padding: 24px;
       }
       .lightbox.open { display: flex; }
-      .lightbox img { max-width: 96vw; max-height: 84vh; border-radius: 10px; border: 1px solid #334155; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); }
-      .lightbox-caption { margin-top: 12px; color: #e2e8f0; font-size: 14px; text-align: center; max-width: 900px; }
+      .lightbox img { max-width: 96vw; max-height: 84vh; border-radius: 12px; border: 1px solid #2d517a; box-shadow: 0 24px 60px rgba(0, 0, 0, 0.65); }
+      .lightbox-caption { margin-top: 12px; color: #eef3f6; font-size: 14px; text-align: center; max-width: 900px; }
       .lightbox-close {
         position: fixed;
         top: 18px;
         right: 22px;
-        background: rgba(255, 255, 255, 0.12);
+        background: rgba(255, 255, 255, 0.14);
         color: #ffffff;
         border: 1px solid rgba(255, 255, 255, 0.25);
-        border-radius: 8px;
-        padding: 6px 12px;
+        border-radius: 9px;
+        padding: 6px 14px;
+        font-family: inherit;
         font-size: 13px;
-        font-weight: 600;
+        font-weight: 500;
         cursor: pointer;
       }
 
@@ -429,6 +488,7 @@
 
       @media (max-width: 960px) {
         .menu-toggle { display: inline-flex; }
+        .brand-sep, .brand-tagline { display: none; }
         .layout { grid-template-columns: 1fr; }
         .sidebar {
           position: fixed;
@@ -439,11 +499,11 @@
           z-index: 35;
           transform: translateX(-100%);
           transition: transform 0.2s ease;
-          box-shadow: 12px 0 32px rgba(0, 0, 0, 0.25);
+          box-shadow: 12px 0 32px rgba(11, 29, 51, 0.25);
         }
         .sidebar.open { transform: translateX(0); }
         .content { padding: 24px 18px 72px; }
-        .hero h1 { font-size: 24px; }
+        .hero h1 { font-size: 26px; }
       }
       @media print {
         .topbar, .sidebar, .zoom-hint, .hero-cta-row { display: none !important; }
@@ -458,181 +518,166 @@
       <div style="display: flex; align-items: center; gap: 10px;">
         <button type="button" class="btn menu-toggle" id="menuToggle" aria-label="Toggle navigation">☰ Menu</button>
         <a href="#overview" class="brand">
-          <span class="brand-mark" aria-hidden="true">
-            <svg width="20" height="20" viewBox="0 0 32 32" fill="none">
-              <path d="M16 26C10 21 6 16.5 6 12a5.5 5.5 0 0 1 10-3.2A5.5 5.5 0 0 1 26 12c0 4.5-4 9-10 14Z" stroke="#ef4444" stroke-width="2.2" />
-              <path d="M9 15h4l2-4 2.5 7 2-3H23" stroke="#22c55e" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" />
-            </svg>
-          </span>
-          <span>CoroVIST</span>
-          <span class="brand-pill">User Manual · v5.0</span>
+          <svg width="28" height="28" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+            <path d="M14 12 L32 52 L50 12 M41.5 31 L54 26" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+            <circle cx="54" cy="26" r="3.8" fill="#7fc8e8" />
+          </svg>
+          <span class="brand-wordmark">Vasa</span>
+          <span class="brand-sep" aria-hidden="true"></span>
+          <span class="brand-tagline">Quiet hands. Clear vessels.</span>
+          <span class="brand-pill">Operator Manual</span>
         </a>
       </div>
       <div class="topbar-actions">
-        <a href="https://github.com/biglasagne/corovist-cath-lab-sim" target="_blank" rel="noopener noreferrer" class="btn">GitHub ↗</a>
-        <button type="button" class="btn" id="themeToggle" title="Switch light / dark reading mode">◐ Theme</button>
+        <a href="https://github.com/biglasagne/vasa" target="_blank" rel="noopener noreferrer" class="btn">GitHub ↗</a>
+        <button type="button" class="btn" id="themeToggle" title="Switch Vasa Ice (light) / Vasa Midnight (dark)">◐ Ice / Midnight</button>
         <button type="button" class="btn" onclick="window.print()" title="Print or save manual as PDF">Print / PDF</button>
-        <a href="../" class="btn btn-primary">Launch Cath Lab →</a>
+        <a href="../" class="btn btn-primary">Launch Vasa →</a>
       </div>
     </header>
 
     <div class="layout">
       <aside class="sidebar" id="sidebar" aria-label="Documentation Navigation">
         <div class="search-box">
-          <input type="search" id="navSearch" class="search-input" placeholder="Filter topics (e.g. SCCT, VTP, FFR, MPR)..." aria-label="Filter manual sections" />
+          <input type="search" id="navSearch" class="search-input" placeholder="Filter topics (e.g. CT, FFR, IVUS, Stent)..." aria-label="Filter manual sections" />
           <button type="button" id="navSearchClear" class="search-clear" aria-label="Clear filter">×</button>
         </div>
         <nav id="tocNav">
           <div class="nav-group">
-            <div class="nav-group-label">Getting Started &amp; Real Data</div>
-            <a class="nav-link active" href="#overview">Overview &amp; Quick Start</a>
-            <a class="nav-link" href="#case-prep">1. Real 13-Case Library &amp; CT Seg Audit</a>
-            <a class="nav-link" href="#upcoming-rehearsal">2. Auto-Segment Your Own CT Scan</a>
+            <div class="nav-group-label">Getting Started</div>
+            <a class="nav-link active" href="#overview">Overview &amp; 90s Walkthrough</a>
+            <a class="nav-link" href="#quick-start">60-Second Quick Start</a>
+            <a class="nav-link" href="#case-prep">1. Vasa Cases &amp; CT Seg Audit</a>
+            <a class="nav-link" href="#upcoming-rehearsal">2. Import &amp; Auto-Segment CT</a>
           </div>
           <div class="nav-group">
-            <div class="nav-group-label">Cath Lab &amp; Angiography</div>
-            <a class="nav-link" href="#cath-lab">3. Cath Lab, 15f Cine &amp; Mac-Lab</a>
-            <a class="nav-link" href="#carm-dcr">4. Working Views &amp; Dynamic Roadmap</a>
-            <a class="nav-link" href="#heart-3d">5. Smooth 4D Beating Heart &amp; Wire Physics</a>
-          </div>
-          <div class="nav-group">
-            <div class="nav-group-label">Physiology &amp; PCI</div>
-            <a class="nav-link" href="#ffr-ivus">6. iFR / FFR Physiology &amp; HD-IVUS</a>
-            <a class="nav-link" href="#oct-stent">7. FD-OCT, Indeflator &amp; StentBoost Live</a>
+            <div class="nav-group-label">Cath Lab Workflow</div>
+            <a class="nav-link" href="#cath-lab">3. Cath Lab, Coach &amp; Themes</a>
+            <a class="nav-link" href="#carm-dcr">4. Working Views &amp; Roadmap</a>
+            <a class="nav-link" href="#ffr-ivus">5. iFR / FFR &amp; 40 MHz IVUS</a>
+            <a class="nav-link" href="#oct-stent">6. OCT, Balloon ATM &amp; StentBoost</a>
           </div>
           <div class="nav-group">
             <div class="nav-group-label">Safety &amp; Assessment</div>
-            <a class="nav-link" href="#complications">8. Cath-Lab Complications &amp; Rescue</a>
-            <a class="nav-link" href="#debrief-exam">9. Debrief, ALARA PSD &amp; Blind Exam</a>
-            <a class="nav-link" href="#shortcuts">10. Complete Keyboard &amp; Mouse Map</a>
+            <a class="nav-link" href="#complications">7. Emergencies &amp; Rescues</a>
+            <a class="nav-link" href="#debrief-exam">8. Vasa Debrief &amp; Vasa Exam</a>
+            <a class="nav-link" href="#shortcuts">9. Shortcuts &amp; Glossary</a>
           </div>
         </nav>
       </aside>
 
       <main class="content">
         <div class="hero" id="overview">
-          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology · v5.0</div>
-          <h1>CoroVIST Cardiac Cath Lab User Manual</h1>
+          <div class="hero-lockup">
+            <svg width="34" height="34" viewBox="0 0 64 64" fill="none" aria-hidden="true">
+              <path d="M14 12 L32 52 L50 12 M41.5 31 L54 26" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round" />
+              <circle cx="54" cy="26" r="3.8" fill="#7fc8e8" />
+            </svg>
+            <span class="hero-eyebrow">Vasa Labs · Cardiac Cath Lab Training Manual</span>
+          </div>
+          <h1>Vasa — Quiet hands. Clear vessels.</h1>
           <p>
-            <strong>CoroVIST v5.0</strong> is a calm, cardiology-first browser simulator built specifically for
-            <strong>interventional cardiology trainees, fellows, and newcomers</strong> — pairing plain-English clinical coaching
-            (live <strong>Cardiology Coach Bar</strong>, 3-group Control Dock, slide-over <strong>More</strong> drawer, 3 visual themes including
-            <em>Cath Lab Dark</em> &amp; <em>Bright Clinic</em>, and a searchable <strong>22-term Cardiology Glossary</strong>) with
-            <strong>voxel-exact AI CT segmentation audit</strong>, <strong>genuine CT-extracted 5-part 3D heart meshes</strong>,
-            a <strong>live serverless GCP Cloud Run NVIDIA L4 auto-segmentation API</strong>, a <strong>WebGL2 Real Human CT DRR engine</strong>,
-            <strong>13 audited real human coronary cases</strong>, live <code>ECG / Ao / Pd / iFR / FFR</code>, <code>40 MHz HD-IVUS</code> &amp;
-            <code>1310 nm FD-OCT</code>, and <em>StentBoost Live</em>.
+            <strong>Vasa</strong> (Latin for <em>vessels</em>) is a calm, cardiology-first simulator for
+            <strong>coronary angiography, physiology (<code>iFR / FFR</code>), intravascular imaging (<code>IVUS / OCT</code>),
+            and stenting (PCI)</strong> — built for cardiology trainees, fellows, and first-time users. Every case runs on
+            <strong>real anonymized human cardiac CT anatomy</strong>, pairing voxel-exact <strong>TotalSegmentator v2 + nnU-Net</strong>
+            CT segmentation overlays, genuine <strong>CT-extracted 5-part 3D heart meshes</strong>, a <strong>WebGL2 Real Human CT DRR engine</strong>,
+            live <strong>Cardiology Coach guidance</strong>, and a live <strong>serverless GPU CT auto-segmentation pipeline</strong>.
           </p>
           <div class="hero-cta-row">
-            <a href="../" class="btn btn-primary">Open CoroVIST Cath Lab →</a>
-            <a href="#upcoming-rehearsal" class="btn">Auto-Segment Your Own CT Scan</a>
-            <a href="#quick-start" class="btn">60-Second Quick Start</a>
-            <a href="#shortcuts" class="btn">Keyboard Shortcuts &amp; Glossary</a>
+            <a href="../" class="btn btn-primary">Launch Vasa Cath Lab →</a>
+            <a href="#walkthrough-video" class="btn">Watch 90s Walkthrough</a>
+            <a href="#upcoming-rehearsal" class="btn">Auto-Segment Your Own CT</a>
+            <a href="#shortcuts" class="btn">Shortcuts &amp; Glossary</a>
           </div>
           <div class="pill-row">
+            <span class="chip">Vasa Ice &amp; Vasa Midnight Themes</span>
             <span class="chip">Live Cardiology Coach Bar</span>
-            <span class="chip">Calm 3-Group Dock &amp; More Drawer</span>
-            <span class="chip">Cath Lab Dark · Bright Clinic · Precision Slate</span>
-            <span class="chip">22-Term Cardiology Glossary</span>
-            <span class="chip">Voxel-Exact CT Seg Audit (Split CT + 3D)</span>
-            <span class="chip">Real CT-Extracted 5-Part 3D Heart Mesh</span>
-            <span class="chip">Live Cloud Run NVIDIA L4 AI Segmenter</span>
-            <span class="chip">GE Mac-Lab iFR / FFR · IVUS / OCT · StentBoost</span>
+            <span class="chip">13 Real Human Cardiac CT Cases</span>
+            <span class="chip">Split CT + 3D AI Segmentation Audit</span>
+            <span class="chip">Cloud AI GPU + Local Offline Auto-Seg</span>
+            <span class="chip">GE Mac-Lab iFR / FFR · IVUS · OCT · StentBoost</span>
           </div>
         </div>
 
+        <section class="doc-section" id="walkthrough-video">
+          <h2><span class="sec-num">▶</span> 90-Second Real-World Workflow Walkthrough</h2>
+          <p>
+            New to Vasa? Watch a complete end-to-end walkthrough on our real-world human Cardiac CT dataset
+            (<em>3D Slicer CTA-cardio + ImageCAS-X + TotalSegmentator v2</em>) — from Case Briefing and CT Segmentation Audit
+            through 15 fps Real-CT Cine, <code>iFR/FFR</code>, <code>IVUS/OCT</code>, <em>StentBoost Live</em>, and <strong>Vasa Debrief</strong>.
+          </p>
+          <div class="video-card">
+            <video controls playsinline preload="metadata" poster="../media/vasa-walkthrough-poster.png">
+              <source src="../media/vasa-cath-lab-walkthrough.mp4" type="video/mp4" />
+              Your browser does not support HTML5 video. <a href="../media/vasa-cath-lab-walkthrough.mp4">Download the 90s MP4 walkthrough</a>.
+            </video>
+            <div class="video-cap">
+              <span><strong>Real-World Cardiac CT → PCI Walkthrough (90s · 1280×800):</strong> Vasa Ice briefing · Split CT AI segmentation · Cloud/Local CT import · 15 fps Real-CT cine · Vasa Midnight dark mode · Wire, iFR/FFR, IVUS/OCT, StentBoost &amp; ALARA skin-dose debrief.</span>
+              <a href="../media/vasa-cath-lab-walkthrough.mp4" download class="btn" style="height:30px;font-size:12.5px;">Download MP4 ↓</a>
+            </div>
+          </div>
+        </section>
+
         <section class="doc-section" id="quick-start">
           <h2><span class="sec-num">★</span> 60-Second Quick Start</h2>
-          <p>Perform a complete end-to-end PCI on a real human coronary anatomy — or rehearse tomorrow's patient case right in your browser.</p>
           <ol class="steps">
             <li class="step-item">
               <span class="step-badge">1</span>
               <div>
-                <strong>Select Any of the 12 Real Annotated Human Cases — or Build Your Upcoming Case</strong>
-                <p>Browse <strong>12 audited real human CT coronary trees</strong> (ImageCAS-X v3 CC BY 4.0 &amp; SimVascular VMR — including Anterior STEMI, Calcific 270° LAD, Dominant RCA STEMI, Medina 1,1,1 Bifurcation, Left-Dom LM Trifurcation, Calcific RCA CTO, Shepherd's Crook RCA, Post-CABG SVG + LIMA, and Adult Kawasaki 20.2 mm Giant Aneurysm) — or click <strong>+ Practice Upcoming Case</strong> to import a patient's <code>.vtp/.nii.gz/.dcm/.png</code> scan or build tomorrow's case in 60 seconds.</p>
+                <strong>Pick a Case — Start with <em>Proximal LAD Heart Attack</em> or <em>Tight Mid-LAD (Full 3D CT)</em></strong>
+                <p>Review the calm two-card briefing (<em>The patient &amp; plan</em> with live ECG + <em>Key numbers</em>), switch to <strong>CT &amp; AI Segmentation</strong> on any <code>Full 3D CT</code> case to verify the exact CT slices, then click <strong>Start case</strong> (or <strong>Watch demo</strong>).</p>
               </div>
             </li>
             <li class="step-item">
               <span class="step-badge">2</span>
               <div>
-                <strong>Inspect QCA, SYNTAX I, Fujino Ca²⁺ &amp; 4D SCCT Labels — Then Launch</strong>
-                <p>Review the tabbed <strong>Clinical Dossier | QCA &amp; Scores</strong> card, Lead II ECG, and 3D Beating Heart with toggleable <code>Seg 1–18 Labels</code> and 4D <code>Callout Pins</code> (auto-hidden in Blind Exam Mode), then click <strong>Open in Cath Lab →</strong> (or press <kbd>P</kbd> for live <strong>Auto Demo</strong>).</p>
+                <strong>Follow the Live Guidance Bar Below the X-Ray</strong>
+                <p>The <strong>Cardiology Coach Bar</strong> always tells you what to do next and why — with a one-click primary Glacier button or a pulsing ring on the exact control below. Press <kbd>?</kbd> anytime for plain-English shortcuts and the 22-term Cardiology Glossary.</p>
               </div>
             </li>
             <li class="step-item">
               <span class="step-badge">3</span>
               <div>
-                <strong>Master the Core Cath-Lab Keys</strong>
-                <p>Select devices <kbd>1</kbd>–<kbd>5</kbd>, advance/retract with <kbd>W</kbd>/<kbd>S</kbd>, steer wire J-tip torque with <kbd>A</kbd>/<kbd>D</kbd>, shoot <code>15 f/s</code> Cine with <kbd>X</kbd>, toggle Dynamic Roadmap with <kbd>R</kbd>, and run the Indeflator with <kbd>[</kbd>/<kbd>]</kbd> or <kbd>0</kbd>.</p>
+                <strong>Master Five Intuitive Keys</strong>
+                <p>Select equipment <kbd>1</kbd>–<kbd>5</kbd> · Move forward/back <kbd>W</kbd>/<kbd>S</kbd> (hold <kbd>Shift</kbd> for fine motion) · Steer wire tip <kbd>A</kbd>/<kbd>D</kbd> · Shoot <code>15 fps</code> Cine <kbd>X</kbd> / Roadmap <kbd>R</kbd> · Measure <code>iFR / FFR</code> <kbd>E</kbd>/<kbd>F</kbd> · Inflate/Deflate balloon <kbd>[</kbd>/<kbd>]</kbd>/<kbd>0</kbd>.</p>
               </div>
             </li>
           </ol>
           <div class="callout ok">
-            <div class="callout-title">Tip: Click Any Screenshot to Zoom</div>
-            <p>Every screenshot below opens in a full-resolution lightbox when clicked so you can examine SCCT annotations, QCA scores, MPR slices, waveforms, IVUS/OCT cross-sections, and stent struts clearly. Press <kbd>Esc</kbd> to close.</p>
+            <div class="callout-title">Click Any Screenshot to Zoom</div>
+            <p>Every screenshot below opens in a full-resolution lightbox when clicked. Press <kbd>Esc</kbd> to close.</p>
           </div>
         </section>
 
         <section class="doc-section" id="case-prep">
-          <h2><span class="sec-num">1</span> Real 13-Case Library, Voxel-Exact CT Segmentation Audit &amp; Real 3D Meshes</h2>
+          <h2><span class="sec-num">1</span> Vasa Cases, Real Human CT Anatomy &amp; AI Segmentation Audit</h2>
           <p>
-            CoroVIST v4.0 lets you <strong>inspect and verify the exact AI segmentation that generated every 3D cardiac model</strong>.
-            For all <code>REAL 3D CT</code> cases (<code>CTA-001</code>, <code>VMR-0076</code>, and <code>VMR-0066</code>), Case Prep defaults to
-            <strong><code>Split: CT + 3D</code></strong> — displaying genuine Axial, Coronal, and Sagittal Cardiac CTA slices overlaid with
-            color-coded <strong>TotalSegmentator v2 (Task 293) + MIT ImageCAS nnU-Net</strong> segmentation masks, 1 px contour outlines, and
-            live glowing coronary centerline intersection rings right beside the synchronized <strong>CT-extracted 5-part 3D Heart &amp; Aorta mesh (<code>CT MESH</code>)</strong>.
-          </p>
-          <p>
-            Toggle <strong><code>Seg Mask</code></strong>, scrub <strong>Opacity (0–100%)</strong>, or click any of the 8 anatomical chips
-            (<code>Myo</code>, <code>Chambers</code>, <code>Aorta</code>, <code>Pulm</code>, <code>SVC/IVC</code>, <code>LCA</code>, <code>RCA</code>, <code>Ca²⁺</code>)
-            to audit both the CT slices and the 3D surface mesh simultaneously — alongside canonical <strong>AHA / SCCT 18-segment labels</strong>,
-            dominance-adjusted <strong>SYNTAX I</strong>, <strong>Fujino OCT calcium scores (0–4)</strong>, <strong>J-CTO (0–5)</strong>, and
-            <strong><code>3× eGFR</code> renal contrast ceilings</strong> across all 13 verified real human cases.
+            <strong>Vasa Cases</strong> groups <strong>13 verified anonymized human coronary anatomies</strong> cleanly into
+            <em>Start here</em>, <em>Common Cases</em>, <em>Complex &amp; Bypass</em>, and <em>Your Cases</em>. Every case uses genuine
+            3D CT-extracted 5-part heart and great-vessel meshes (<code>heart</code>, <code>bloodPool</code>, <code>aorta</code>,
+            <code>pulmonary</code>, <code>venaCava</code>) rather than synthetic shapes.
           </p>
           <figure class="shot">
-            <img src="./screenshots/27-v5-cases-briefing-dark.png" alt="CoroVIST v5.0 Cardiology-First Case Briefing in Cath Lab Dark showing grouped beginner-friendly case list with Start here chip, Welcome banner, real CT 3D heart, plain-English Patient and Cath-Lab Plan cards, Live ECG, Watch demo, and Start case button" loading="lazy" />
+            <img src="./screenshots/vasa_01_briefing_ice.png" alt="Vasa Ice Case Briefing showing Vasa bifurcation logo, Outfit 300 wordmark, grouped Start here case list, Welcome to Vasa banner, genuine CT 3D heart, and two calm briefing cards" loading="lazy" />
             <figcaption>
-              <span><strong>Cardiology-First Case Briefing (<code>Cath Lab Dark</code>):</strong> Grouped case list with a <code>Start here</code> beginner pathway, first-visit Welcome banner, plain-English <em>The patient</em> &amp; <em>The cath-lab plan</em> cards, live Lead II ECG, <code>Watch demo</code>, and <code>Guided | Exam</code> launch.</span>
+              <span><strong>Vasa Cases Briefing (<code>Vasa Ice</code> Default):</strong> Airy Nordic Ice workspace with the <code>Start here</code> beginner pathway, genuine CT-extracted 3D heart well, and two calm briefing cards (<em>The patient &amp; plan</em> with live ECG + <em>Key numbers</em>).</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
 
           <figure class="shot">
-            <img src="./screenshots/28-v5-ct-seg-bright-clinic.png" alt="CoroVIST v5.0 Bright Clinic light theme showing CT and AI Segmentation audit with dark Axial, Coronal, and Sagittal CT wells, all 8 structure chips, and real CT-extracted 3D heart mesh" loading="lazy" />
+            <img src="./screenshots/vasa_02_ct_seg_audit_ice.png" alt="Vasa Ice CT and AI Segmentation Audit showing Axial, Coronal, and Sagittal real human Cardiac CTA with voxel-exact TotalSegmentator and nnU-Net overlays side-by-side with the 3D CT heart mesh" loading="lazy" />
             <figcaption>
-              <span><strong>Bright Clinic Light Theme &amp; CT Segmentation Audit (<code>CTA-001</code>):</strong> Switch seamlessly between <em>Cath Lab Dark</em>, <em>Bright Clinic</em>, and <em>Precision Console</em> — diagnostic CT &amp; 3D wells remain high-contrast dark while all 8 AI segmentation chips stay clearly legible.</span>
+              <span><strong>Voxel-Exact CT &amp; AI Segmentation Audit (<code>Split: CT + 3D</code>):</strong> Inspect TotalSegmentator v2 + MIT ImageCAS nnU-Net masks, 1 px contours, and coronary intersection rings on real Axial/Coronal/Sagittal CT slices synchronized to the 3D heart mesh.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
 
           <figure class="shot">
-            <img src="./screenshots/22-split-ct-seg-3d-mesh.png" alt="CoroVIST Split CT + 3D Segmentation Audit showing Axial, Coronal, and Sagittal Cardiac CTA with TotalSegmentator and nnU-Net multi-class masks synchronized beside the genuine CT-extracted 5-part 3D heart and coronary tree" loading="lazy" />
+            <img src="./screenshots/23-full-mpr-seg-vmr0076.png" alt="Full-width Real CT MPR AI segmentation audit on 72-year-old female VMR 0076 Post-CABG Cardiac CTA" loading="lazy" />
             <figcaption>
-              <span><strong>Split CT + 3D Segmentation Audit (<code>CTA-001</code>):</strong> Inspect voxel-exact AI segmentation masks &amp; contours on Axial/Coronal/Sagittal CT slices side-by-side with the genuine CT-extracted 5-part 3D Heart &amp; Aorta mesh (<code>CT MESH</code>), synchronized 3D MPR slice frames, and 8 clickable structure toggles.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/23-full-mpr-seg-vmr0076.png" alt="Full-width Real CT MPR AI segmentation audit on 72-year-old female VMR 0076 Post-CABG Cardiac CTA showing segmented myocardium, chambers, aorta, pulmonary trunk, vena cava, and glowing coronary centerline rings" loading="lazy" />
-            <figcaption>
-              <span><strong>Full-Width CT Segmentation Audit (<code>VMR-0076</code> Post-CABG):</strong> Genuine 72F sub-millimeter CT with TotalSegmentator v2 + HU refinement overlays and green/cyan coronary intersection rings verifying exact registration of the LIMA &amp; SVG grafts to the patient's CT volume.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/24-real-ct-3d-heart-mesh.png" alt="Genuine CT-extracted 5-part 3D heart surface mesh (heart myocardium, blood pool, ascending and descending aorta, pulmonary trunk, and vena cava) rendered in Siemens syngo.via Fresnel glass translucency with epicardial coronaries" loading="lazy" />
-            <figcaption>
-              <span><strong>Genuine CT-Extracted 5-Part 3D Heart &amp; Great Vessels (<code>CT MESH</code>):</strong> Marching Cubes surface meshes extracted directly from real human Cardiac CTA (<code>heart</code>, <code>bloodPool</code>, <code>aorta</code>, <code>pulmonary</code>, <code>venaCava</code>) with true anatomical proportions, verified outward normals, and Fresnel translucency.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/19-real-ct-mpr-case-prep.png" alt="CoroVIST Case Prep Studio switched to clean unmasked Real CT MPR showing genuine 3D Slicer CTA-cardio 3-plane Axial aortic valve, Coronal 4-chamber heart, and Sagittal aortic arch and spine slices" loading="lazy" />
-            <figcaption>
-              <span><strong>Unmasked Cardiac CTA Inspection (<code>Seg Mask</code> Off):</strong> Toggle <code>Seg Mask</code> off anytime to inspect pure native HU grayscale across <code>CTA 800/250</code>, <code>Ca 1200/400</code>, and <code>Lung 1500/-500</code> windows.</span>
+              <span><strong>Full-Width CT Slice Inspection (<code>VMR-0076</code> Post-CABG):</strong> Expand to full 3-plane MPR to audit bypass grafts, sternotomy wires, chambers, and calcific plaque (`> 450 HU`) across all 8 toggleable structure chips.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
@@ -641,384 +686,231 @@
             <table>
               <thead>
                 <tr>
-                  <th>Case Code</th>
-                  <th>Clinical Scenario &amp; SCCT Target</th>
-                  <th>Real Human Dataset &amp; License</th>
-                  <th>Key Clinical Annotations</th>
+                  <th>Case</th>
+                  <th>Plain Clinical Scenario</th>
+                  <th>Real Human CT Source</th>
+                  <th>Training Focus</th>
                 </tr>
               </thead>
               <tbody>
-                <tr><td><code>CTA-001</code></td><td>Real 3D Cardiac CTA — Severe Prox-Mid LAD (<code>Seg 7</code>)</td><td>3D Slicer CTA-cardio (BSD) + ImageCAS-X</td><td>Full 3-Plane CT MPR + AI Seg Mask + Real 5-Part 3D Mesh</td></tr>
-                <tr><td><code>ICX-001</code></td><td>Anterior STEMI — Proximal LAD (<code>Seg 6</code>)</td><td>ImageCAS-X v3 #1 (CC BY 4.0)</td><td>R-Dom · 100% TIMI 0 · Thrombus · ST +3.5 mm</td></tr>
-                <tr><td><code>ICX-003</code></td><td>Calcific Mid-LAD (<code>Seg 7</code>, FFR 0.63)</td><td>ImageCAS-X v3 #3 (CC BY 4.0)</td><td>R-Dom · 270° Ca²⁺ · Fujino 4/4 · Dog-bone NC</td></tr>
-                <tr><td><code>ICX-025</code></td><td>Inferior STEMI — Dominant Mid-RCA (<code>Seg 2</code>)</td><td>ImageCAS-X v3 #25 (CC BY 4.0)</td><td>R-Dom + LM Trifurcation <code>IM</code> · Real 0.13 mm throat</td></tr>
-                <tr><td><code>ICX-016</code></td><td>Wrap-Around LAD / D1 Bifurcation (<code>Seg 6–7 / 9</code>)</td><td>ImageCAS-X v3 #16 (CC BY 4.0)</td><td>R-Dom · Medina <code>1,1,1</code> · Carina shift risk</td></tr>
-                <tr><td><code>ICX-326</code></td><td>Left-Dom Borderline LCx / OM1 (<code>Seg 11–12</code>)</td><td>ImageCAS-X v3 #326 (CC BY 4.0)</td><td>Left-Dom (<code>L-PDA</code>) · 58% · FFR 0.86 → Defer OMT</td></tr>
-                <tr><td><code>ICX-668</code></td><td>Left-Dom LM Trifurcation + LAD (<code>Seg 5 / 7 / 17</code>)</td><td>ImageCAS-X v3 #668 (CC BY 4.0)</td><td>Left-Dom · Real 0.18 mm LAD throat · SYNTAX Int.</td></tr>
-                <tr><td><code>ICX-043</code></td><td>Co-Dominant Multi-Vessel Mid-LAD (<code>Seg 7</code>)</td><td>ImageCAS-X v3 #43 (CC BY 4.0)</td><td>Co-Dom (<code>R-PDA + L-PDA</code>) · 210° Ca²⁺ · eGFR 52</td></tr>
-                <tr><td><code>ICX-056</code></td><td>Calcific Mid-RCA CTO (<code>Seg 2</code>)</td><td>ImageCAS-X v3 #56 (CC BY 4.0)</td><td>R-Dom · 100% Chronic · <code>J-CTO 3</code> · <code>6F AL1</code></td></tr>
-                <tr><td><code>ICX-007</code></td><td>Shepherd's Crook High-Takeoff RCA (<code>Seg 1</code>)</td><td>ImageCAS-X v3 #7 (CC BY 4.0)</td><td>R-Dom · +4.9 mm superior ostial rise · <code>6F AL1</code></td></tr>
-                <tr><td><code>VMR-0076</code></td><td>Post-CABG Degenerated SVG + Patent LIMA</td><td>SimVascular VMR 0076 (72F, Open)</td><td>Real 4.66 mm Ø SVG + 2.30 mm Ø LIMA conduits</td></tr>
-                <tr><td><code>VMR-0074</code></td><td>Adult Kawasaki Giant Coronary Aneurysm</td><td>SimVascular VMR 0074 (59M, Open)</td><td>Real 13.8–20.2 mm Ø giant aneurysm + stenosis</td></tr>
-                <tr><td><code>VMR-0066</code></td><td>Normal Full-Aorta Diagnostic &amp; Physiology</td><td>SimVascular VMR 0066 (63F, Open)</td><td>Real 33.4 mm aorta + 24 branches · Defer OMT</td></tr>
+                <tr><td><strong>Proximal LAD Heart Attack</strong></td><td>Anterior STEMI · 100% clot (<code>Seg 6</code>)</td><td>ImageCAS-X v3 #1 (CC BY 4.0)</td><td><code>Start here</code> · Primary PCI, thrombus &amp; no-reflow guard</td></tr>
+                <tr><td><strong>Tight Mid-LAD (Full 3D CT)</strong></td><td>NSTE-ACS · 84% narrowing (<code>Seg 7</code>)</td><td>3D Slicer <code>CTA-cardio</code> + ImageCAS-X</td><td><code>Full 3D CT</code> · Split CT AI segmentation + 5-part 3D mesh</td></tr>
+                <tr><td><strong>Heavily Calcified Mid-LAD</strong></td><td>Stable angina · 270° Ca²⁺ (<code>Seg 7</code>)</td><td>ImageCAS-X v3 #3 (CC BY 4.0)</td><td>IVUS/OCT calcium arc, dog-boning &amp; 18 ATM NC fracture</td></tr>
+                <tr><td><strong>Inferior Heart Attack (RCA)</strong></td><td>Inferior STEMI · Dominant RCA (<code>Seg 2</code>)</td><td>ImageCAS-X v3 #25 (CC BY 4.0)</td><td>Right-coronary engagement &amp; sweeping C-loop excursion</td></tr>
+                <tr><td><strong>LAD / Diagonal Branch Fork</strong></td><td>Medina <code>1,1,1</code> bifurcation (<code>Seg 6–7/9</code>)</td><td>ImageCAS-X v3 #16 (CC BY 4.0)</td><td>J-tip steering into side branches &amp; carina shift protection</td></tr>
+                <tr><td><strong>Borderline LCx (Check First!)</strong></td><td>Left-dominant 58% narrowing (<code>Seg 11</code>)</td><td>ImageCAS-X v3 #326 (CC BY 4.0)</td><td><code>FFR 0.86 &gt; 0.80</code> → <strong>Defer to medical therapy</strong></td></tr>
+                <tr><td><strong>Normal Heart &amp; Aorta (Full 3D CT)</strong></td><td>24-branch normal full aorta</td><td>SimVascular VMR 0066 (Open)</td><td><code>Full 3D CT</code> · Diagnostic angiography &amp; safe deferral</td></tr>
+                <tr><td><strong>Left Main Three-Way Fork</strong></td><td>Left-dominant LM trifurcation (<code>Seg 5</code>)</td><td>ImageCAS-X v3 #668 (CC BY 4.0)</td><td>High-risk left main sizing &amp; coaxial ostial seating</td></tr>
+                <tr><td><strong>Multi-Vessel Tight LAD</strong></td><td>Co-dominant CAD · CKD eGFR 52</td><td>ImageCAS-X v3 #43 (CC BY 4.0)</td><td>Strict <code>156 mL</code> kidney contrast stewardship (<code>3× eGFR</code>)</td></tr>
+                <tr><td><strong>Chronic 100% RCA Blockage</strong></td><td>Calcific Mid-RCA CTO (<code>J-CTO 3</code>)</td><td>ImageCAS-X v3 #56 (CC BY 4.0)</td><td><code>6F AL1</code> backup support &amp; careful antegrade crossing</td></tr>
+                <tr><td><strong>High-Takeoff RCA</strong></td><td>Shepherd's Crook superior ostium</td><td>ImageCAS-X v3 #7 (CC BY 4.0)</td><td>Superior ostial cannulation &amp; kick-out management</td></tr>
+                <tr><td><strong>Post-Bypass Vein Graft (Full 3D CT)</strong></td><td>Degenerated SVG + patent LIMA</td><td>SimVascular VMR 0076 (Open)</td><td><code>Full 3D CT</code> · Graft engagement &amp; gentle direct stenting</td></tr>
+                <tr><td><strong>Giant Coronary Aneurysm</strong></td><td>Adult Kawasaki <code>20.2 mm Ø</code> ectasia</td><td>SimVascular VMR 0074 (Open)</td><td>Extreme ectatic flow dynamics &amp; distal stenosis sizing</td></tr>
               </tbody>
             </table>
           </div>
-
-          <figure class="shot">
-            <img src="./screenshots/12-post-cabg-svg-lima.png" alt="Real 72-year-old female VMR 0076 Post-CABG SVG bypass graft and patent LIMA-to-LAD live cineangiography with clamped fluoro pins, CM 6/147 mL renal contrast readout, and 3D Fresnel heart" loading="lazy" />
-            <figcaption>
-              <span><strong>Real Post-CABG Bypass Graft Anatomy (<code>VMR-0076</code>):</strong> Genuine 72F CT-segmented aorto-coronary SVG graft and patent LIMA-to-LAD conduit rendered in 15 f/s liquid-ink cine with optional fluoro <code>Pins</code> and live <code>CM 6/147 mL</code> (<code>3× eGFR</code>) stewardship.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/13-kawasaki-giant-aneurysm.png" alt="Real 59-year-old male VMR 0074 Kawasaki Disease giant 20.2 mm coronary artery aneurysm in native 15 fps cine and glossy Fresnel 3D heart with de-collided callout pins" loading="lazy" />
-            <figcaption>
-              <span><strong>Real Kawasaki Giant Coronary Aneurysm (<code>VMR-0074</code>):</strong> Genuine 59M CT-segmented <code>20.2 mm Ø</code> ectatic coronary aneurysm with distal calcific stenosis — rendered seamlessly across WebGL2 liquid-ink cine and glossy 4D Fresnel glass.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
         </section>
 
         <section class="doc-section" id="upcoming-rehearsal">
-          <h2><span class="sec-num">2</span> Practice Your Upcoming Case — Automatic Cloud AI &amp; Local CT Segmentation</h2>
+          <h2><span class="sec-num">2</span> Import &amp; Auto-Segment Any Patient CT Scan</h2>
           <p>
-            Click <strong>+ Practice Upcoming Case</strong> at the bottom of the worklist — or click <strong>Clone &amp; Modify</strong> on any real patient case —
-            to turn a patient's Cardiac CT scan (<code>.nii.gz</code> / <code>.nii</code> / <code>.nrrd</code> / <code>.dcm</code>), 3D mesh, or 2D diagnostic angiogram
-            into a runnable 4D PCI simulation. Choose between <strong>100% browser-local offline processing</strong> (<code>Local Only · Zero PHI Upload</code>, <code>&lt;150 ms</code>)
-            or opt-in <strong>Cloud AI Auto-Segmentation</strong> running <strong>TotalSegmentator v2 (Task 293, Apache 2.0) + MIT ImageCAS Coronary nnU-Net</strong> on a
-            serverless <strong>GCP Cloud Run NVIDIA L4 GPU</strong> (ephemeral zero-retention processing — uploaded scans are deleted immediately in <code>finally:</code>).
+            Click <strong>+ Import or build a case…</strong> at the bottom of the sidebar to rehearse an upcoming patient before scrubbing in.
+            Choose instant <strong>100% Local Offline Auto-Segment</strong> (<code>Zero PHI Upload</code>, runs completely inside browser memory)
+            or opt-in <strong>Cloud AI Auto-Segment (GPU)</strong> running <strong>TotalSegmentator v2 (Task 293, Apache 2.0) + MIT ImageCAS Coronary nnU-Net</strong>
+            on our serverless GCP Cloud Run <strong>NVIDIA L4</strong> service (ephemeral zero-retention processing — uploads are deleted immediately in <code>finally:</code>).
           </p>
-
           <figure class="shot">
-            <img src="./screenshots/26-cloud-run-l4-auto-seg.png" alt="CoroVIST v4.0 Upcoming Case Modal running live serverless GCP Cloud Run NVIDIA L4 AI Auto-Segmentation (TotalSegmentator Task 293 plus MIT ImageCAS Coronary nnU-Net), displaying voxel-exact multi-class CT overlays and extracted 5-part 3D heart and coronary model ready to launch" loading="lazy" />
+            <img src="./screenshots/26-cloud-run-l4-auto-seg.png" alt="Live Cloud Run NVIDIA L4 AI Auto-Segmentation returning voxel-exact multi-class CT masks and 5-part 3D heart meshes ready to launch" loading="lazy" />
             <figcaption>
-              <span><strong>Live Automatic Cardiac CT → 3D Simulation (GCP Cloud Run NVIDIA L4):</strong> Drop any de-identified Cardiac CTA (or click <code>Real CT (CTA)</code>) and press <code>Cloud AI Auto-Segment</code> to generate real 5-part 3D heart/aorta meshes, voxel-exact segmentation overlays, and a runnable 4D coronary centerline tree — or run instant <code>Local Auto-Segment</code> offline.</span>
+              <span><strong>Automatic CT → 3D Simulation (Cloud AI GPU &amp; Local Offline):</strong> Drop any de-identified <code>.nii.gz / .nii / .nrrd / .dcm</code> scan (or click <code>Real CT (CTA)</code>) to extract 5-part 3D heart/aorta meshes, voxel-exact segmentation overlays, and a runnable coronary centerline tree.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
-
-          <h3>Mode A — Import Real Patient Scans &amp; 3D Models (with 5 One-Click Real Samples)</h3>
           <div class="card-grid">
             <div class="card">
-              <div class="card-kicker">Pipeline A1 · 3D Geometry</div>
-              <h4><code>.vtp</code> / <code>.vtk</code> / <code>.stl</code> / <code>.obj</code></h4>
-              <p>Import coronary centerlines or surface meshes from 3D Slicer, SimVascular, Horos, or OsiriX with automatic <code>cm → mm</code> and <code>RAS → LPS</code> normalization.</p>
+              <div class="card-kicker">3D Geometry</div>
+              <h4><code>.vtp / .vtk / .stl / .obj</code></h4>
+              <p>Import coronary meshes or centerlines from 3D Slicer or SimVascular with automatic <code>cm → mm</code> and <code>RAS → LPS</code> normalization.</p>
             </div>
             <div class="card">
-              <div class="card-kicker">Pipeline A2 · Cardiac CTA</div>
-              <h4><code>.nii</code> / <code>.nii.gz</code> &amp; <code>.dcm</code> Series</h4>
-              <p>Load volumetric cardiac CTA into an interactive <strong>3-Plane MPR Viewer</strong> (<code>CTA W800/L250</code> &amp; <code>Calcium W1200/L400</code>), click waypoints or click <strong>Auto-Seed High-HU</strong> to trace the curved epicardial coronary tree.</p>
+              <div class="card-kicker">2D Angiogram</div>
+              <h4><code>.png / .jpg / .dcm</code></h4>
+              <p>Calibrate <code>mm/px</code> on the visible <code>5F / 6F / 7F</code> guide catheter, trace the artery, and unproject into 3D at the C-arm angle.</p>
             </div>
             <div class="card">
-              <div class="card-kicker">Pipeline A3 · 2D Angiogram</div>
-              <h4><code>.png</code> / <code>.jpg</code> / Single <code>.dcm</code></h4>
-              <p>Calibrate exact <code>mm/px</code> using a 2-point <code>5F / 6F / 7F</code> guide catheter caliper, trace the main artery &amp; side branch, and unproject into 3D at the recorded C-arm LAO/CRAN angle.</p>
+              <div class="card-kicker">60-Second Builder</div>
+              <h4>7 Real Templates &amp; <code>.vasa.json</code></h4>
+              <p>Configure vitals, <code>eGFR</code>, SCCT lesion, and calcium from a referral note in 60 seconds, save locally, or export <code>.vasa.json</code>.</p>
             </div>
           </div>
-
-          <figure class="shot">
-            <img src="./screenshots/14-upcoming-vtp-import.png" alt="Practice Your Upcoming Case modal showing 1-click real ASOCA .vtp coronary centerline parsed into 256 nodes with AUTO/MM/CM and LPS/RAS normalizers and live 3D beating preview" loading="lazy" />
-            <figcaption>
-              <span><strong>Pipeline A1 — 3D Centerline / Mesh Import (<code>.vtp</code>):</strong> One-click real <code>ASOCA 0249</code> coronary centerline parsed locally into a runnable 256-node 4D coronary tree with unit/orientation controls and live 3D preview.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/15-upcoming-cta-mpr-tracer.png" alt="Practice Your Upcoming Case modal showing 3-plane Cardiac CTA .nii.gz MPR viewer with Axial, Coronal, and Sagittal slices where Auto-Seed High-HU traces the curved epicardial LAD into a 3D tree" loading="lazy" />
-            <figcaption>
-              <span><strong>Pipeline A2 — 3-Plane Cardiac CTA MPR Tracer (<code>.nii.gz / .dcm</code>):</strong> Connected-component vesselness <code>Auto-Seed High-HU</code> ignores cortical spine bone and traces the curved epicardial LAD directly across Axial, Coronal, and Sagittal slices into 3D.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/16-upcoming-angio-qca-tracer.png" alt="Practice Your Upcoming Case modal showing a real CC0 ARCADE clinical coronary angiogram calibrated with a 6F 2.00 mm guide caliper, traced vessel and diagonal branch, and live 3D epicardial unprojection" loading="lazy" />
-            <figcaption>
-              <span><strong>Pipeline A3 — 2D Diagnostic Angiogram QCA Caliper &amp; 3D Unprojection:</strong> Real CC0 <code>ARCADE</code> clinical angiogram calibrated via 6F catheter caliper (<code>0.1562 mm/px</code>) and unprojected into a bifurcated 3D beating LAD/D1 rehearsal model.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <h3>Mode B — 60-Second Upcoming Case Builder, Schedule Queue &amp; <code>.corovist.json</code></h3>
-          <p>
-            Need to rehearse tomorrow's patient from a referral note or CT report without raw DICOM files? Switch to <strong>60-Second Case Builder</strong>,
-            pick from <strong>7 real human anatomical templates</strong> (<code>Right-Dom</code>, <code>Left-Dom</code>, <code>Co-Dom</code>,
-            <code>Shepherd's Crook</code>, <code>LM Trifurcation</code>, <code>Post-CABG</code>, <code>Full Normal CT</code>), dial in patient vitals,
-            <code>eGFR</code>, SCCT target segment, calcification, bifurcation Medina class, or CTO flags, and watch <strong>SYNTAX I, Fujino Ca²⁺,
-            estimated iFR/FFR, optimal working view, and 3D anatomy</strong> update live. Save to your browser's <strong>Upcoming</strong> worklist
-            (persisted in <code>localStorage</code>) or export an anonymized <code>.corovist.json</code> package to share with fellows before a team huddle.
-          </p>
-
-          <figure class="shot">
-            <img src="./screenshots/17-upcoming-60sec-builder.png" alt="60-Second Case Builder modal showing 7 real human anatomy templates, patient profile with eGFR 45 giving 135 mL contrast budget, SCCT lesion sliders, live 3D preview, and live SYNTAX I/Fujino/iFR/FFR readout" loading="lazy" />
-            <figcaption>
-              <span><strong>Mode B — 60-Second Case Builder:</strong> Configure real human anatomy template, patient vitals &amp; <code>eGFR 45 → Max 135 mL</code>, SCCT target lesion, and attending strategy notes with live SYNTAX I / Fujino / iFR / FFR &amp; 3D preview.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/18-upcoming-rehearsal-live.png" alt="Saved upcoming patient TOMORROW-0830-LM rehearsing live inside CoroVIST Cath Lab with 15 fps cine, Mac-Lab iFR 0.87 / FFR 0.73, CM 5/135 mL dynamic renal budget, and 3D heart" loading="lazy" />
-            <figcaption>
-              <span><strong>Live Upcoming-Case Rehearsal in Cath Lab:</strong> Saved patient <code>TOMORROW-0830-LM</code> running full 4D PCI rehearsal with dynamic <code>CM 5/135 mL</code> renal budget, live <code>iFR 0.87 / FFR 0.73</code>, and 4D landing-zone pins.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
         </section>
 
         <section class="doc-section" id="cath-lab">
-          <h2><span class="sec-num">3</span> Cath Lab Suite: 15 f/s Thoracic Cine &amp; GE Mac-Lab Strip</h2>
+          <h2><span class="sec-num">3</span> Cath Lab Suite, Live Coach Bar &amp; Switchable Vasa Themes</h2>
           <p>
-            Unlike neurointerventional DSA, cardiac cath labs acquire <strong>native unsubtracted <code>15 f/s</code> cineangiography</strong>
-            (and low-dose <code>7.5 f/s</code> fluoroscopy with authentic <strong>Last Image Hold — LIH</strong>) over a moving beating heart
-            silhouette, curved ribs, thoracic spine, and breathing diaphragm. Directly beneath the monitor sits the docked
-            <strong>GE Mac-Lab hemodynamic strip</strong> sweeping live <code>Lead II ECG</code> (green), <code>Ao</code> aortic root pressure
-            (red), and <code>Pd</code> distal wire pressure (amber) at <code>25 mm/s</code>.
+            Vasa keeps the cath lab calm and uncluttered: a minimalist <code>52px</code> top bar with a numbered active-only stepper
+            (<code>① Angiogram → ⑤ Final check</code>), a WebGL2 <strong>Real Human CT DRR</strong> X-ray monitor paired with the live
+            <strong>GE Mac-Lab</strong> <code>ECG / Ao / Pd</code> hemodynamic strip, a live <strong>Cardiology Coach Bar</strong> explaining
+            each step in plain English, and a <strong>3-group Control Dock</strong> (<em>Equipment · Move &amp; Steer · Actions</em>) with a
+            machined J-tip torque dial.
           </p>
           <figure class="shot">
-            <img src="./screenshots/29-v5-cath-lab-coach-dock.png" alt="CoroVIST v5.0 Cath Lab featuring zero-overlap numbered 5-step Cardiology Stepper, calm minimal X-ray HUD with Real Human CT DRR, sleek 82px Mac-Lab strip, live Step 1 of 5 Cardiology Coach Bar with Shoot cine button, machined J-tip wire torque dial, and 3-group Control Dock" loading="lazy" />
+            <img src="./screenshots/vasa_03_cath_lab_ice.png" alt="Vasa Ice Cath Lab showing airy Nordic light console framing dark 15 fps Real-CT cine, Mac-Lab ECG and Ao waveforms, CT Mesh 3D Heart, live Coach Bar, and 3-group Control Dock" loading="lazy" />
             <figcaption>
-              <span><strong>Calm Cardiology Cath Lab, Live Coach Bar &amp; 3-Group Dock:</strong> Numbered <code>① Angiogram → ⑤ Final check</code> stepper, quiet X-ray HUD, sleek <code>82px</code> Mac-Lab strip, live <strong>Cardiology Coach Bar</strong> explaining each step &amp; clinical rationale, machined J-tip dial, and clean <code>Equipment · Move &amp; Steer · Cath Lab Actions</code> dock.</span>
+              <span><strong>Vasa Cath Lab (<code>Vasa Ice</code> Light Mode):</strong> Serene Nordic Ice console framing high-contrast dark diagnostic wells — 15 fps Real-CT cine, GE Mac-Lab hemodynamics, genuine <code>CT MESH</code> 3D heart, live Coach Bar, and 3-group Control Dock.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
 
           <figure class="shot">
-            <img src="./screenshots/30-v5-more-drawer-views.png" alt="CoroVIST v5.0 380px More slide-over drawer open to the Views tab showing Best view for this case, all 6 standard coronary working views with dose multipliers, angle sliders, zoom, collimation, and Breath-Hold" loading="lazy" />
+            <img src="./screenshots/vasa_04_cath_lab_midnight.png" alt="Vasa Midnight dark cath lab console showing Glacier blue accents, 40 MHz HD-IVUS companion view, and contextual Balloon pressure ATM strip" loading="lazy" />
             <figcaption>
-              <span><strong>Slide-Over <code>More</code> Drawer (<code>Views · Imaging &amp; Dose · Training · Settings</code>):</strong> Secondary controls — all 6 coronary working views, radiation &amp; <code>3× eGFR</code> kidney safety, Auto Demo, Emergency Crisis Drills, and visual themes — stay neatly out of the way until needed.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/25-cath-lab-drr-ct-mesh.png" alt="CoroVIST Cath Lab showing WebGL2 Real Human CT 3D-Texture DRR, smooth curved 6F EBU 3.5 arch guide catheter, monochrome 0.014 inch guidewire, liquid-ink cine coronaries, docked GE Mac-Lab strip, and genuine CT-extracted 5-part 3D heart mesh" loading="lazy" />
-            <figcaption>
-              <span><strong>Real Human CT WebGL2 DRR &amp; Genuine CT-Extracted 3D Heart Mesh:</strong> 96-step polychromatic <code>sampler3D</code> ray-marching of genuine human thoracic CT (<code>REAL CT</code>), C2-smooth braided 6F guide sweeping down the real CT ascending aorta, monochrome wire, and live <code>CT MESH</code> 3D Heart.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <figure class="shot">
-            <img src="./screenshots/20-real-ct-drr-spider.png" alt="Real Human CT DRR in steep Spider LAO 45 CAUD 30 view showing thoracic spine shifting right, continuous smooth descending-aorta guide catheter, and open LMCA bifurcation cine" loading="lazy" />
-            <figcaption>
-              <span><strong>Real CT DRR in Steep Spider (<code>LAO 45° CAUD 30°</code>):</strong> Authentic real-CT spine shift to patient right, AEC boost (<code>108 kV</code>), and continuous smooth arch guide catheter exiting cleanly off-detector.</span>
+              <span><strong>One-Click Dark Cath Lab (<code>Vasa Midnight</code>):</strong> Switch instantly from the top bar into deep Nordic Midnight (<code>#0b1d33</code>) with Glacier accents for darkened cath-lab rooms, shown with live <code>40 MHz HD-IVUS</code> and the contextual <code>Pressure</code> bar.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
         </section>
 
         <section class="doc-section" id="carm-dcr">
-          <h2><span class="sec-num">4</span> Standard Coronary Working Views &amp; Dynamic Coronary Roadmap</h2>
+          <h2><span class="sec-num">4</span> Vasa Controls Drawer: 6 Working Views, Dose Guard &amp; Roadmap</h2>
           <p>
-            Click <strong>C-Arm &amp; Views</strong> in Zone 3 to switch effortlessly across all <strong>6 standard coronary projections</strong>
-            (each displaying its real ALARA skin-dose multiplier — note how steep <code>Spider LAO 45° CAUD 30°</code> carries a <code>3.2×</code>
-            dose penalty!), tighten collimation, engage <strong>Breath-Hold (<kbd>H</kbd>)</strong> to freeze diaphragmatic drift during precise
-            stent placement, or run on-demand crisis drills. Press <kbd>R</kbd> after a cine run to lock an ECG-gated
-            <strong>Dynamic Coronary Roadmap (DCR)</strong> that beats in sync with the heart during low-dose <code>7.5 f/s</code> fluoro.
+            Click <strong>More</strong> (top right) to open the <code>380px</code> <strong>Vasa Controls</strong> slide-over drawer with four
+            clean tabs: <strong>Views</strong> (all 6 standard coronary projections + 1-click <em>Best view for this case</em> with exact
+            foreshortening &amp; radiation factor + Breath-Hold <kbd>H</kbd>), <strong>Imaging &amp; Dose</strong> (Cine replay, OCT contrast flush,
+            ALARA Peak Skin Dose &amp; <code>3× eGFR</code> kidney guard), <strong>Training</strong> (Auto Demo <kbd>P</kbd>, Vasa Exam mode,
+            Checklist, 4 Emergency Crisis Drills), and <strong>Settings</strong> (<em>Vasa Ice / Midnight / Graphite</em>, Soundscape, Precision Controls).
           </p>
           <figure class="shot">
-            <img src="./screenshots/03-carm-views-dcr-roadmap.png" alt="Spider view LAO 45 CAUD 30 opening LMCA bifurcation with ECG-gated Dynamic Coronary Roadmap and open C-Arm Working Views and ALARA popover" loading="lazy" />
+            <img src="./screenshots/vasa_05_more_drawer_ice.png" alt="Vasa Controls 380px slide-over drawer open to Views tab showing Best view for this case with foreshortening percentage and all 6 standard coronary views" loading="lazy" />
             <figcaption>
-              <span><strong>Spider View &amp; Dynamic Coronary Roadmap:</strong> <code>LAO 45° CAUD 30°</code> opens the LMCA/LAD/LCx bifurcation while shifting the thoracic spine right, paired with ECG-gated <code>DCR ROADMAP</code> and the 6-view C-Arm popover.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <div class="table-wrap">
-            <table>
-              <thead>
-                <tr><th>View Preset</th><th>Angles</th><th>Dose</th><th>Best Anatomical Visualization</th></tr>
-              </thead>
-              <tbody>
-                <tr><td><strong>Spider</strong></td><td><code>LAO 45° CAUD 30°</code></td><td><code>3.2×</code></td><td>LMCA bifurcation, ostial LAD &amp; proximal LCx</td></tr>
-                <tr><td><strong>RAO Cran</strong></td><td><code>RAO 30° CRAN 25°</code></td><td><code>1.5×</code></td><td>Mid/distal LAD &amp; diagonal (D1/D2) separation</td></tr>
-                <tr><td><strong>LAO Cran</strong></td><td><code>LAO 40° CRAN 25°</code></td><td><code>2.1×</code></td><td>LAD septals vs diagonals; distal RCA crux / PDA</td></tr>
-                <tr><td><strong>RAO Caud</strong></td><td><code>RAO 30° CAUD 20°</code></td><td><code>1.4×</code></td><td>Proximal/mid LCx &amp; obtuse marginals (OM1/OM2)</td></tr>
-                <tr><td><strong>LAO RCA</strong></td><td><code>LAO 45° 0°</code></td><td><code>1.6×</code></td><td>Proximal &amp; mid RCA sweeping C-loop</td></tr>
-                <tr><td><strong>AP Cran</strong></td><td><code>AP 0° CRAN 35°</code></td><td><code>1.7×</code></td><td>Mid-LAD, D1 takeoff, and PDA bifurcation</td></tr>
-              </tbody>
-            </table>
-          </div>
-        </section>
-
-        <section class="doc-section" id="heart-3d">
-          <h2><span class="sec-num">5</span> Smooth 4D Beating Heart &amp; Endoluminal Wire Biomechanics</h2>
-          <p>
-            The right-hand <strong>3D Heart</strong> view renders the contracting myocardium, three-lobed Sinuses of Valsalva, and seamless
-            16-sided <strong>Fresnel glass coronary tubes</strong> (zero hexagonal facets, zero overlapping cross-section rings). The
-            <code>0.014″</code> coronary guidewire and C1-smooth curved J-tip are solved in the <strong>instantaneous 4D comoving frame</strong>
-            of the beating coronary artery — staying 100% inside the lumen even during a <code>12.5 mm</code> RCA C-loop swing while elastically
-            deflecting and subtly tenting the arterial wall on contact.
-          </p>
-          <figure class="shot">
-            <img src="./screenshots/10-3d-heart-macro-wire.png" alt="10x macro close-up of CoroVIST smooth Fresnel glass 3D Beating Heart showing seamless translucent LAD artery, rounded thrombus dome, and endoluminal yellow 0.014 inch guidewire" loading="lazy" />
-            <figcaption>
-              <span><strong>10× Macro 3D Beating Heart:</strong> Seamless blown-glass Fresnel coronary walls, rounded organic thrombus meniscus, and endoluminal <code>0.014″</code> wire strictly contained inside the moving LAD lumen.</span>
+              <span><strong><code>Vasa Controls</code> Drawer (<code>Views</code> Tab):</strong> One-click <code>Best view for this case</code> (showing foreshortening %), all 6 standard coronary working views with dose multipliers, manual angle/zoom sliders, and Breath-Hold.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
         </section>
 
         <section class="doc-section" id="ffr-ivus">
-          <h2><span class="sec-num">6</span> Coronary Physiology (iFR / FFR) &amp; 40 MHz HD-IVUS</h2>
+          <h2><span class="sec-num">5</span> Coronary Physiology (iFR / FFR) &amp; 40 MHz HD-IVUS</h2>
           <p>
-            After advancing the <code>0.014″</code> wire (<kbd>2</kbd>) across a lesion, click <strong>Equalize / iFR</strong> (<kbd>E</kbd>)
-            to display live distal pressure (<code>Pd</code>, amber) overlaid on aortic pressure (<code>Ao</code>, red) with the shaded green
-            diastolic <strong>Wave-Free Period (WFP)</strong> curtain and instant resting <strong><code>iFR</code></strong> (<code>≤ 0.89</code>
-            indicates significant ischemia). Click <strong>IC Adenosine</strong> (<kbd>F</kbd>) to induce maximal microvascular hyperemia
-            (4× flow surge) and measure true <strong><code>FFR</code></strong> (<code>≤ 0.80</code> treat; <code>&gt; 0.80</code> defer with
-            optimal medical therapy on Case 5!).
-          </p>
-          <p>
-            Switch the right pane to <strong>IVUS</strong> to inspect a live <code>40 MHz</code> grayscale ultrasound pullback — clearly
-            revealing concentric/eccentric plaque, bright white <code>270°</code> calcific arcs with complete black dorsal acoustic shadows,
-            and exact Minimal Lumen Area (<code>MLA mm²</code>) and Reference Vessel Diameter (<code>RVD mm</code>).
+            Once the <code>0.014″</code> wire crosses the narrowing, click <strong>iFR</strong> (<kbd>E</kbd>) to equalize pressure and measure
+            the resting Wave-Free Period ratio (<code>≤ 0.89</code> ischemic), then click <strong>Stress FFR</strong> (<kbd>F</kbd>, intracoronary
+            adenosine) for maximal hyperemia (<code>≤ 0.80</code> treat; <code>&gt; 0.80</code> click <strong>Defer to meds</strong>). Switch the
+            companion well to <strong>IVUS</strong> to measure lumen area (<code>MLA</code>), reference diameter (<code>RVD</code>), and calcific arcs.
           </p>
           <figure class="shot">
-            <img src="./screenshots/04-calcific-ffr-ivus.png" alt="Calcific mid-LAD stenosis showing hyperemic FFR 0.63 and iFR 0.75 with green Wave-Free Period on Mac-Lab and 40 MHz HD-IVUS 270 degree calcific acoustic shadow" loading="lazy" />
+            <img src="./screenshots/04-calcific-ffr-ivus.png" alt="Hyperemic FFR 0.63 and iFR 0.75 on Mac-Lab alongside 40 MHz HD-IVUS showing a 270 degree calcific arc and acoustic shadow" loading="lazy" />
             <figcaption>
-              <span><strong>Hyperemic FFR &amp; HD-IVUS:</strong> Mid-LAD 86% calcific lesion yields <code>iFR 0.75</code> and hyperemic <code>FFR 0.63</code> on Mac-Lab alongside a <code>270°</code> calcific arc &amp; acoustic shadow on <code>40 MHz IVUS</code>.</span>
+              <span><strong>Hyperemic FFR &amp; 40 MHz HD-IVUS:</strong> Real Young–Tsai pressure-flow physiology (<code>iFR 0.75</code>, <code>FFR 0.63</code>) paired with a <code>270°</code> calcific arc and dorsal acoustic shadow on IVUS.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
         </section>
 
         <section class="doc-section" id="oct-stent">
-          <h2><span class="sec-num">7</span> 1310 nm FD-OCT, 0–22 ATM Indeflator &amp; <em>StentBoost Live</em></h2>
+          <h2><span class="sec-num">6</span> 1310 nm FD-OCT, Balloon Pressure (0–22 ATM) &amp; <em>StentBoost Live</em></h2>
           <p>
-            Switch the right pane to <strong>OCT</strong> and click <strong>Flush Contrast (OCT)</strong> to transiently clear red blood cells
-            for crystal-clear sepia-gold <code>1310 nm</code> imaging — exposing sharp calcium borders and bright metallic stent struts casting
-            radial dorsal shadows. Select <strong>Pre-Dil (<kbd>3</kbd>)</strong>, <strong>DES Stent (<kbd>4</kbd>)</strong>, or
-            <strong>NC Balloon (<kbd>5</kbd>)</strong> to automatically surface the tactile <strong><code>0–22 ATM</code> Indeflator</strong>
-            in Zone 4.
+            Selecting <strong>Balloon (<kbd>3</kbd>)</strong>, <strong>Stent (<kbd>4</kbd>)</strong>, or <strong>NC Balloon (<kbd>5</kbd>)</strong>
+            automatically surfaces the compact <strong>Pressure (0–22 ATM)</strong> bar inside Group 3. Against heavy 270° calcium, nominal stent
+            inflation shows hourglass <strong>dog-boning</strong> (~74% expansion); switching to the <strong>NC Balloon (<kbd>5</kbd>)</strong> and
+            post-dilating to <strong>18 ATM</strong> fractures the calcium ring to <code>98–99%</code> expansion — verifiable on <strong>OCT</strong>
+            and <strong><em>StentBoost Live</em></strong>.
           </p>
           <figure class="shot">
-            <img src="./screenshots/05-oct-flush-indeflator-dogbone.png" alt="Flushed sepia-gold 1310 nm FD-OCT cross-section showing malapposed under-expanded stent struts at 74% alongside 12 ATM Indeflator with calcific Dog-bone alert" loading="lazy" />
+            <img src="./screenshots/06-stentboost-nc-optimization.png" alt="StentBoost Live 3x marker-locked view verifying 99% optimal symmetric stent expansion after 18 ATM NC balloon calcium fracture" loading="lazy" />
             <figcaption>
-              <span><strong>FD-OCT &amp; Calcific Dog-Boning:</strong> Flushed <code>1310 nm OCT</code> reveals <code>74%</code> stent under-expansion and <code>0.34 mm</code> malapposition during <code>12.0 ATM</code> DES inflation against unfractured <code>270°</code> calcium.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <h3>High-Pressure NC Calcium Fracture &amp; <em>StentBoost Live</em></h3>
-          <p>
-            Switch the right pane to <strong>StentBoost</strong> (<code>3×</code> marker-locked motion-compensated enhancer), track the
-            <strong>NC Balloon (<kbd>5</kbd>)</strong> inside the under-expanded stent, and inflate to <strong>High (<code>18 ATM</code>)</strong>.
-            Above <code>15.5 ATM</code>, the 270° calcific ring fractures (<code>Calcium Fractured ✓</code>), snapping stent expansion to
-            <code>98–99%</code> with <code>&lt; 0.04 mm</code> malapposition visibly verified on <em>StentBoost Live</em>!
-          </p>
-          <figure class="shot">
-            <img src="./screenshots/06-stentboost-nc-optimization.png" alt="StentBoost Live 3x marker-locked view confirming 99% optimal symmetric stent expansion and 0.02 mm malapposition after 18 ATM NC balloon calcium fracture" loading="lazy" />
-            <figcaption>
-              <span><strong><em>StentBoost Live</em> Optimization:</strong> <code>18.0 ATM</code> NC post-dilatation fractures the 270° calcific ring, confirming symmetric <code>99%</code> expansion and <code>0.02 mm</code> malapposition with locked <code>M1 PRX / M2 DST</code> markers.</span>
+              <span><strong><em>StentBoost Live</em> 3× Optimization:</strong> <code>18.0 ATM</code> NC post-dilatation fractures the calcific ring, verifying <code>99%</code> expansion and <code>0.02 mm</code> malapposition between locked <code>M1 PRX / M2 DST</code> markers.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
         </section>
 
         <section class="doc-section" id="complications">
-          <h2><span class="sec-num">8</span> Real-World Cath-Lab Complications &amp; Crisis Rescue</h2>
-          <p>
-            CoroVIST simulates authentic acute cath-lab emergencies — triggered organically by unsafe technique or launched on demand via
-            the quiet crisis drill buttons inside <strong>C-Arm &amp; Views</strong>:
-          </p>
+          <h2><span class="sec-num">7</span> Cath-Lab Emergencies &amp; One-Click Guided Rescues</h2>
           <ul>
-            <li><strong>Ostial Pressure Damping &amp; Ventricularization:</strong> Deep-seating the 6F guide wedges the coronary ostium, collapsing diastolic <code>Ao</code> pressure (<code>96/18 mmHg</code>, vanished dicrotic notch) with a flashing red Mac-Lab alarm. <strong>NEVER inject contrast while damped</strong> — pull the guide back 2–3 mm (<kbd>S</kbd> or <strong>Pull Guide Back</strong> CTA) immediately!</li>
-            <li><strong>Coronary Vasospasm:</strong> Aggressive wire/catheter tracking constricts luminal caliber and stalls flow — rescue with <strong>IC Nitroglycerin 200 mcg (<kbd>N</kbd>)</strong>.</li>
-            <li><strong>STEMI No-Reflow / Slow-Flow:</strong> Over-aggressive high-pressure (<code>&gt; 15 ATM</code>) post-dilatation in heavy acute STEMI thrombus embolizes microvascular debris, dropping flow <code>TIMI 3 → 1</code> — rescue promptly with <strong>IC Adenosine (<kbd>F</kbd>)</strong>.</li>
-            <li><strong>Ellis Type III Coronary Perforation:</strong> Gross balloon over-inflation beyond RBP opens a pulsatile pericardial contrast extravasation jet with falling blood pressure — rescue via prolonged low-pressure (<code>4–6 ATM</code>) balloon tamponade across the rent.</li>
-            <li><strong>Prolonged Balloon Ischemia:</strong> Leaving a balloon inflated <code>&gt; 16 s</code> induces progressive ST-segment elevation and PVCs — deflate immediately (<kbd>0</kbd>).</li>
+            <li><strong>Ostial Pressure Damping / Ventricularization:</strong> Deep-seating the 6F guide flattens diastolic <code>Ao</code> pressure with a crimson Mac-Lab &amp; Coach alarm — <strong>never inject dye while damped</strong>; pull back immediately (<kbd>S</kbd> or click <strong>Pull guide back</strong>).</li>
+            <li><strong>Coronary Vasospasm:</strong> Rescue immediately with <strong>IC Nitro (<kbd>N</kbd>)</strong>.</li>
+            <li><strong>STEMI No-Reflow / Slow-Flow:</strong> Rescue microvascular plugging with <strong>Adenosine (<kbd>F</kbd>)</strong>.</li>
+            <li><strong>Ellis Type III Vessel Perforation:</strong> Hold gentle low-pressure (<code>4–6 ATM</code>) balloon tamponade across the leak until sealed.</li>
+            <li><strong>Prolonged Balloon Ischemia:</strong> Deflate immediately (<kbd>0</kbd>) if ST elevation climbs during extended inflation.</li>
           </ul>
           <figure class="shot">
-            <img src="./screenshots/07-complications-ventricularization.png" alt="Ostial ventricularization crisis showing collapsed diastolic Ao 96/18 waveform on Mac-Lab, red alert banner, and 1-click Pull Guide Back rescue CTA" loading="lazy" />
+            <img src="./screenshots/07-complications-ventricularization.png" alt="Ostial ventricularization alert with collapsed diastolic Ao pressure and immediate Pull Guide Back rescue prompt" loading="lazy" />
             <figcaption>
-              <span><strong>Ostial Ventricularization Crisis:</strong> Classic loss of diastolic plateau (<code>Ao 96/18</code>) flashing on Mac-Lab with a 1-click <code>Pull Guide Back</code> rescue banner before injecting contrast.</span>
+              <span><strong>Ostial Ventricularization Rescue:</strong> Real-time recognition of lost diastolic aortic plateau with immediate pullback guidance before contrast injection.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
         </section>
 
         <section class="doc-section" id="debrief-exam">
-          <h2><span class="sec-num">9</span> ACC/SCAI Case Debrief, ALARA Skin Dose &amp; Blind Exam Mode</h2>
+          <h2><span class="sec-num">8</span> Vasa Debrief (Case Results) &amp; Vasa Exam (Blind Mode)</h2>
           <p>
-            Click <strong>View Case Debrief</strong> (or <strong>End Case</strong>) to review your graded performance across
-            <strong>7 ACC/SCAI clinical benchmarks</strong> (TIMI 3 reperfusion or appropriate OMT deferral, Stent MSA / Post-PCI FFR,
-            Fluoro Time, ALARA DAP &amp; Peak Skin Dose, Contrast Volume, Complication Safety, and Final Cine Confirmation). Switch tabs
-            between <strong>Event Log</strong>, <strong>Hemo &amp; Force</strong> timeline, and the <strong><code>18×9</code> ALARA Thoracic Skin-Dose Heatmap</strong>,
-            and export a printable <strong>PDF</strong> report or structured <strong>DICOM-SR JSON</strong> logbook file.
+            Click <strong>Finish</strong> to open <strong>Vasa Debrief</strong>: review your plain-English clinical outcome, ACC/SCAI grade ring,
+            7 graded benchmarks, human-readable Cath-Lab Event Log, <code>Timeline</code>, and the <strong><code>18×9</code> ALARA Skin-Dose Map</strong> —
+            then copy a note, export a printable <strong>PDF</strong> or <strong>DICOM-SR JSON</strong>, retry, or continue straight to <strong>Next case →</strong>.
           </p>
           <figure class="shot">
-            <img src="./screenshots/32-v5-case-results.png" alt="CoroVIST v5.0 Case Results modal showing plain-English verdict, ACC/SCAI proficiency ring, 6 KPI tiles, 7 clinical benchmarks, human-readable Cath-Lab Event Log, and clean single-row footer with Next case button" loading="lazy" />
+            <img src="./screenshots/vasa_07_debrief_results_ice.png" alt="Vasa Debrief modal in Vasa Ice showing clinical outcome, grade ring, 6 KPI tiles, 7 ACC/SCAI benchmarks, clean safety record, and single-row action footer" loading="lazy" />
             <figcaption>
-              <span><strong>Redesigned Case Results Modal:</strong> Plain-English clinical verdict, ACC/SCAI proficiency ring, 7 clear benchmarks, human-readable Cath-Lab Event Log, <code>Timeline</code> &amp; <code>Skin-Dose Map</code> tabs, and one-click <code>Try again</code>, <code>PDF/JSON</code>, and <code>Next case →</code>.</span>
+              <span><strong>Vasa Debrief:</strong> Clear clinical scorecard across 7 ACC/SCAI benchmarks, <code>Timeline</code> &amp; <code>Skin-Dose Map</code> tabs, and one-row <code>Try again / Copy / PDF / JSON / Next case →</code> actions.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
 
-          <figure class="shot">
-            <img src="./screenshots/08-debrief-alara-skin-dose.png" alt="ACC/SCAI Cardiac Cath Debrief showing TIMI 3 Grade A+ 100/100 score, 7 of 7 benchmarks passed, 18x9 ALARA Thoracic Peak Skin Dose heatmap, and Export PDF/JSON tools" loading="lazy" />
-            <figcaption>
-              <span><strong>ACC/SCAI Case Debrief &amp; ALARA Map:</strong> Graded <code>TIMI 3 · MSA 94% · 100/100 (A+)</code> scorecard, 7 benchmarks, <code>18×9</code> thoracic entrance skin-dose map, and PDF / DICOM-SR JSON export.</span>
-              <span class="zoom-hint">Click to zoom</span>
-            </figcaption>
-          </figure>
-
-          <h3>Fellowship Blind Exam Mode</h3>
+          <h3>Vasa Exam — Blind, Timed, Fair</h3>
           <p>
-            Toggle <strong>Exam</strong> in Case Prep or the Cath Lab toolbar to strip away the 3D Heart, IVUS/OCT/StentBoost training shortcuts,
-            Guidance Strip, Proctor checklist, Auto Demo, and live TIMI readout — leaving pure full-width single-plane thoracic fluoroscopy
-            plus the GE Mac-Lab hemodynamic monitor under a live procedural timer.
+            Toggle <strong>Exam</strong> before starting (or inside <code>More → Training</code>) to strip away the 3D Heart, IVUS/OCT/StentBoost
+            companion pane, Coach steps, SCCT labels, callout pins, and dataset stamps — leaving pure single-plane fluoroscopy and Mac-Lab
+            hemodynamics under a live procedural timer.
           </p>
           <figure class="shot">
-            <img src="./screenshots/09-blind-exam-1280x800.png" alt="Fellowship Blind Exam Mode at 1280x800 showing full-width single-plane thoracic fluoroscopy, GE Mac-Lab waveform strip, and clean zero-clipping 4-zone console with Indeflator" loading="lazy" />
+            <img src="./screenshots/vasa_08_blind_exam_1280x800.png" alt="Vasa Exam blind mode at 1280x800 in Vasa Midnight showing pure full-width single-plane fluoroscopy, GE Mac-Lab strip, and zero layout overflow" loading="lazy" />
             <figcaption>
-              <span><strong>Fellowship Blind Exam Mode (<code>1280×800</code>):</strong> Pure single-plane fluoroscopy + Mac-Lab hemodynamic strip with zero UI clipping or overflow even on compact laptop displays.</span>
+              <span><strong>Vasa Exam (<code>1280×800</code>):</strong> Blind, timed, fair — pure fluoroscopy plus GE Mac-Lab hemodynamics with zero clipping even on compact laptop displays.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
         </section>
 
         <section class="doc-section" id="shortcuts">
-          <h2><span class="sec-num">10</span> Complete Keyboard Map &amp; In-App Cardiology Glossary</h2>
-          <p>Press <kbd>?</kbd> or click <strong>Help</strong> anytime inside CoroVIST for the 3-tab reference dialog: <strong>Essentials</strong> (5 simple rows for first-time users), <strong>All shortcuts</strong>, and a searchable <strong>22-term Interventional Cardiology Glossary</strong>.</p>
+          <h2><span class="sec-num">9</span> Keyboard Map &amp; 22-Term Cardiology Glossary</h2>
+          <p>
+            Press <kbd>?</kbd> or click <strong>Help</strong> anywhere in Vasa for the 3-tab reference dialog: <strong>Essentials</strong>
+            (5 plain rows for first-time users), <strong>All shortcuts</strong>, and a searchable <strong>22-term Cardiology Glossary</strong>.
+          </p>
           <figure class="shot">
-            <img src="./screenshots/31-v5-cardiology-glossary.png" alt="CoroVIST v5.0 Help dialog open to the searchable 22-term Cardiology Glossary tab explaining STEMI, PCI, TIMI Flow, 6F Guide Catheter, iFR/FFR, IVUS/OCT, and cath-lab safety in plain English" loading="lazy" />
+            <img src="./screenshots/vasa_06_help_glossary_ice.png" alt="Vasa Help and Cardiology Glossary dialog open in Vasa Ice showing searchable plain-English definitions for STEMI, PCI, TIMI Flow, and 6F Guide Catheter" loading="lazy" />
             <figcaption>
-              <span><strong>Built-In Help &amp; Searchable 22-Term Cardiology Glossary (<kbd>?</kbd>):</strong> Instant plain-English definitions for trainees and newcomers covering procedures, imaging, physiology, safety, and CT planning.</span>
+              <span><strong>Built-In Vasa Help &amp; Cardiology Glossary (<kbd>?</kbd>):</strong> Instant plain-English clinical explanations covering procedures, imaging, physiology, safety, and CT planning.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
+
           <div class="table-wrap">
             <table>
               <thead><tr><th style="width: 210px;">Input</th><th>Action</th></tr></thead>
               <tbody>
-                <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Select PCI device: <code>1</code> 6F Guide · <code>2</code> 0.014″ Wire · <code>3</code> Pre-Dil · <code>4</code> DES Stent · <code>5</code> NC Balloon</td></tr>
-                <tr><td><kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd></td><td>Advance / retract active device (hold <kbd>Shift</kbd> for slow precision micro-positioning)</td></tr>
-                <tr><td><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd></td><td>Rotate 0.014″ wire J-tip torque (tap = ±15°, hold = continuous smooth spin)</td></tr>
-                <tr><td><kbd>Space</kbd> (hold)</td><td>Low-dose <code>7.5 f/s</code> Live Fluoroscopy pedal (release for Last Image Hold — LIH)</td></tr>
-                <tr><td><kbd>C</kbd> (hold)</td><td>Inject coronary iodinated contrast through 6F guide catheter</td></tr>
-                <tr><td><kbd>X</kbd> · <kbd>R</kbd></td><td><kbd>X</kbd>: Record <code>15 f/s</code> Cineangiogram · <kbd>R</kbd>: Toggle ECG-gated Dynamic Coronary Roadmap (DCR)</td></tr>
-                <tr><td><kbd>[</kbd> / <kbd>]</kbd> · <kbd>0</kbd></td><td>Indeflator −2 / +2 ATM step · <kbd>0</kbd>: Instant Deflate (0 ATM)</td></tr>
-                <tr><td><kbd>E</kbd> · <kbd>F</kbd> · <kbd>N</kbd></td><td><kbd>E</kbd>: Equalize wire / measure iFR · <kbd>F</kbd>: IC Adenosine (FFR / No-Reflow) · <kbd>N</kbd>: IC Nitroglycerin</td></tr>
-                <tr><td><kbd>H</kbd> · <kbd>P</kbd> · <kbd>?</kbd></td><td><kbd>H</kbd>: Toggle Patient Breath-Hold · <kbd>P</kbd>: Auto Demo · <kbd>?</kbd>: Controls &amp; Workflow Guide</td></tr>
-                <tr><td><strong>Mouse on Cine Monitor</strong></td><td>Drag: rotate C-arm LAO/CRAN · <kbd>Shift</kbd>+Drag: table pan · Scroll wheel: FOV zoom · Double-click: reset pan</td></tr>
+                <tr><td><kbd>1</kbd> <kbd>2</kbd> <kbd>3</kbd> <kbd>4</kbd> <kbd>5</kbd></td><td>Select equipment: <code>1</code> Guide · <code>2</code> Wire · <code>3</code> Balloon · <code>4</code> Stent · <code>5</code> NC Balloon</td></tr>
+                <tr><td><kbd>W</kbd> / <kbd>S</kbd> or <kbd>↑</kbd> / <kbd>↓</kbd></td><td>Advance / pull back active device (hold <kbd>Shift</kbd> for slow precision positioning)</td></tr>
+                <tr><td><kbd>A</kbd> / <kbd>D</kbd> or <kbd>←</kbd> / <kbd>→</kbd></td><td>Steer <code>0.014″</code> wire J-tip torque (tap = ±15°, hold = continuous smooth turn)</td></tr>
+                <tr><td><kbd>X</kbd> · <kbd>R</kbd> · <kbd>C</kbd></td><td><kbd>X</kbd>: <code>15 fps</code> Cine run · <kbd>R</kbd>: Dynamic Roadmap · <kbd>C</kbd> (hold): Dye puff</td></tr>
+                <tr><td><kbd>[</kbd> / <kbd>]</kbd> · <kbd>0</kbd></td><td>Balloon pressure −2 / +2 ATM · <kbd>0</kbd>: Instant Deflate (0 ATM)</td></tr>
+                <tr><td><kbd>E</kbd> · <kbd>F</kbd> · <kbd>N</kbd></td><td><kbd>E</kbd>: iFR check · <kbd>F</kbd>: Adenosine stress FFR / No-Reflow · <kbd>N</kbd>: IC Nitro</td></tr>
+                <tr><td><kbd>H</kbd> · <kbd>P</kbd> · <kbd>M</kbd> · <kbd>?</kbd></td><td><kbd>H</kbd>: Breath-Hold · <kbd>P</kbd>: Watch Auto Demo · <kbd>M</kbd>: Vasa Controls · <kbd>?</kbd>: Help &amp; Glossary</td></tr>
+                <tr><td><kbd>Space</kbd> (hold)</td><td>Manual low-dose <code>7.5 fps</code> Fluoroscopy pedal (auto-activates on motion by default)</td></tr>
+                <tr><td><strong>Mouse on X-Ray</strong></td><td>Drag: angle C-arm LAO/CRAN · <kbd>Shift</kbd>+Drag: pan table · Scroll wheel: zoom FOV</td></tr>
               </tbody>
             </table>
           </div>
 
           <div class="callout">
-            <div class="callout-title">Educational &amp; Research Notice</div>
-            <p>CoroVIST is a physics-based educational and procedural training simulator modeled on published interventional cardiology literature and is not a certified medical device.</p>
+            <div class="callout-title">For Training Only — Not for Clinical Use</div>
+            <p>Vasa is a physics-based educational and procedural rehearsal simulator modeled on published interventional cardiology literature and is not a certified medical device.</p>
           </div>
 
           <footer class="doc-footer">
-            <span>CoroVIST v5.0 · Cardiology-First Cath Lab Simulator, Live Coach Bar, CT Segmentation Audit &amp; Cloud Run L4 AI</span>
-            <span><a href="../">Launch Cath Lab →</a> · <a href="#overview">Back to top ↑</a></span>
+            <span><strong>Vasa</strong> · Vasa Labs · Quiet hands. Clear vessels.</span>
+            <span><a href="../">Launch Vasa →</a> · <a href="https://github.com/biglasagne/vasa" target="_blank" rel="noopener noreferrer">GitHub ↗</a> · <a href="#overview">Back to top ↑</a></span>
           </footer>
         </section>
       </main>
@@ -1034,12 +926,12 @@
       (function () {
         const html = document.documentElement;
         const themeBtn = document.getElementById('themeToggle');
-        const savedTheme = localStorage.getItem('corovist-docs-theme');
+        const savedTheme = localStorage.getItem('vasa-docs-theme');
         if (savedTheme === 'dark' || savedTheme === 'light') html.setAttribute('data-theme', savedTheme);
         themeBtn.addEventListener('click', () => {
           const next = html.getAttribute('data-theme') === 'dark' ? 'light' : 'dark';
           html.setAttribute('data-theme', next);
-          localStorage.setItem('corovist-docs-theme', next);
+          localStorage.setItem('vasa-docs-theme', next);
         });
 
         const sidebar = document.getElementById('sidebar');

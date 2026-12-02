@@ -1,5 +1,5 @@
 // ============================================================================
-// CoroVIST — Initial Simulation Factory, ACC/SCAI Proficiency Scoring,
+// Vasa — Initial Simulation Factory, ACC/SCAI Proficiency Scoring,
 // Timeline Telemetry, Printable Hospital Debrief & DICOM-SR JSON Export
 // ============================================================================
 
@@ -270,21 +270,22 @@ export function exportCardiacReportHtml(
 <html lang="en">
 <head>
   <meta charset="utf-8" />
-  <title>CoroVIST Procedure Report — ${escapeHtml(cardiacCase.shortTitle)}</title>
+  <title>Vasa Debrief — ${escapeHtml(cardiacCase.shortTitle)}</title>
   <style>
-    body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0f172a; margin: 28px; line-height: 1.45; }
-    h1 { font-size: 20px; margin: 0 0 4px 0; }
-    .meta { font-size: 12px; color: #475569; margin-bottom: 16px; }
-    .banner { padding: 12px 16px; border-radius: 6px; background: #f1f5f9; border-left: 4px solid ${score.outcomePassed ? '#0f766e' : '#b45309'}; margin-bottom: 18px; }
+    body { font-family: "Outfit", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #0b1d33; margin: 28px; line-height: 1.45; }
+    h1 { font-size: 20px; font-weight: 600; margin: 0 0 4px 0; color: #0b1d33; }
+    .meta { font-size: 12px; color: #5b6b7c; margin-bottom: 16px; }
+    .banner { padding: 12px 16px; border-radius: 8px; background: #eef3f6; border-left: 4px solid ${score.outcomePassed ? '#187ea8' : '#b56f0a'}; margin-bottom: 18px; }
     table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 18px; }
-    th, td { border: 1px solid #cbd5e1; padding: 7px 10px; text-align: left; }
-    th { background: #f8fafc; }
+    th, td { border: 1px solid #d7dde3; padding: 7px 10px; text-align: left; }
+    th { background: #eef3f6; }
     ul { font-size: 12px; padding-left: 18px; }
+    .foot { margin-top: 22px; padding-top: 10px; border-top: 1px solid #d7dde3; font-size: 11px; color: #5b6b7c; }
   </style>
 </head>
 <body>
-  <h1>CoroVIST Cardiac Cath Lab — ACC/SCAI Procedure Debrief</h1>
-  <div class="meta">Case: ${escapeHtml(cardiacCase.title)}${escapeHtml(profileLine)}${escapeHtml(annotLine)}${escapeHtml(provenanceLine)} · Started: ${escapeHtml(report.startedAtIso)} · Mode: ${report.examModeUsed ? 'Blind Exam' : 'Guided Practice'}</div>
+  <h1>Vasa Debrief — Cardiac Cath Lab Procedure Report</h1>
+  <div class="meta">Case: ${escapeHtml(cardiacCase.title)}${escapeHtml(profileLine)}${escapeHtml(annotLine)}${escapeHtml(provenanceLine)} · Started: ${escapeHtml(report.startedAtIso)} · Mode: ${report.examModeUsed ? 'Vasa Exam' : 'Guided Practice'}</div>
   <div class="banner">
     <strong>Outcome:</strong> ${escapeHtml(score.outcomeLabel)} &nbsp;|&nbsp;
     <strong>Score:</strong> ${score.overallScore}/100 (${score.grade}) &nbsp;|&nbsp;
@@ -296,6 +297,7 @@ export function exportCardiacReportHtml(
   </table>
   <h2 style="font-size:15px;margin-bottom:6px">Procedural Event Log</h2>
   <ul>${eventsHtml || '<li>No clinical alerts recorded.</li>'}</ul>
+  <div class="foot">Vasa — Cardiac Cath Lab Simulator · Quiet hands. Clear vessels. · Simulated procedure — For training only.</div>
 </body>
 </html>`;
 
@@ -335,7 +337,7 @@ export function downloadCardiacDicomSrJson(
   const score = computeCardiacScore(state, cardiacCase);
   const payload = {
     dicomStandard: 'DICOM-SR TID 10001 (X-Ray Radiation Dose SR) + ACC/SCAI PCI Telemetry',
-    simulator: 'CoroVIST 4D Cardiac Cath Lab',
+    simulator: 'Vasa — Cardiac Cath Lab Simulator (Simulated procedure · For training only)',
     generatedAtIso: new Date().toISOString(),
     startedAtIso: report.startedAtIso,
     examModeUsed: report.examModeUsed,
@@ -397,7 +399,7 @@ export function downloadCardiacDicomSrJson(
   const url = URL.createObjectURL(blob);
   const a = document.createElement('a');
   a.href = url;
-  a.download = `corovist-${cardiacCase.id}-dicom-sr.json`;
+  a.download = `vasa-${cardiacCase.id}-dicom-sr.json`;
   document.body.appendChild(a);
   a.click();
   document.body.removeChild(a);

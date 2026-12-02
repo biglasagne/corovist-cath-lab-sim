@@ -1,4 +1,4 @@
-name: Deploy CoroVIST to GitHub Pages
+name: Deploy Vasa to GitHub Pages
 
 on:
   push:

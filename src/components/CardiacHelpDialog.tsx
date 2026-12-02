@@ -1,5 +1,5 @@
 /**
- * Single unified help surface for CoroVIST v5 — opened via `?` or Help from any screen.
+ * Single unified help surface for Vasa (Vasa Labs) — opened via `?` or Help from any screen.
  * Three calm levels of depth:
  *   1. Essentials (the handful of keys a newcomer needs immediately)
  *   2. All shortcuts (complete cath-lab keyboard & mouse reference)
@@ -366,8 +366,8 @@ export const CardiacHelpDialog: React.FC<CardiacHelpDialogProps> = ({ open, onCl
     <Dialog
       open={open}
       onClose={onClose}
-      title="Cath Lab Controls & Glossary"
-      subtitle="Everything you need to run a coronary angiogram, measure iFR/FFR, and deploy a stent."
+      title="Vasa Help & Cardiology Glossary"
+      subtitle="Quiet hands. Clear vessels. Everything you need to run a coronary angiogram, measure iFR/FFR, and deploy a stent."
       widthClass="max-w-3xl"
       zClass="z-[60]"
       footer={
@@ -377,9 +377,9 @@ export const CardiacHelpDialog: React.FC<CardiacHelpDialogProps> = ({ open, onCl
             target="_blank"
             rel="noopener noreferrer"
             className="cv-btn cv-btn-ghost -ml-3"
-            title="Opens the full cardiology manual in a new tab"
+            title="Opens the Vasa user manual in a new tab"
           >
-            Open the full manual
+            Open the Vasa manual
             <ArrowUpRight className="h-4 w-4" aria-hidden="true" />
           </a>
           <Button ref={doneRef} variant="primary" onClick={onClose}>

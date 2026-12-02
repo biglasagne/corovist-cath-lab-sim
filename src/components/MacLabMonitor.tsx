@@ -56,8 +56,8 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
           ctx.save();
           ctx.scale(dpr, dpr);
 
-          // Matte Mac-Lab oscilloscope well
-          ctx.fillStyle = '#050608';
+          // Deep Vasa Midnight oscilloscope well
+          ctx.fillStyle = '#060d18';
           ctx.fillRect(0, 0, w, h);
 
           const hState = hemoRef.current;
@@ -74,7 +74,7 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
           const plotW = Math.max(40, w - leftAxisPad - 6);
 
           // Subtle horizontal divider between ECG and Pressure tracks
-          ctx.strokeStyle = '#18212f';
+          ctx.strokeStyle = '#152a45';
           ctx.lineWidth = 1;
           ctx.beginPath();
           ctx.moveTo(0, pressTop - 2);
@@ -90,13 +90,13 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
           ctx.textBaseline = 'middle';
           for (const lvl of [200, 100, 0]) {
             const y = Math.round(yFromMmHg(lvl)) + 0.5;
-            ctx.strokeStyle = lvl === 100 ? '#1f2b3d' : '#141c28';
+            ctx.strokeStyle = lvl === 100 ? '#1b3556' : '#102238';
             ctx.setLineDash(lvl === 100 ? [3, 3] : []);
             ctx.beginPath();
             ctx.moveTo(leftAxisPad, y);
             ctx.lineTo(w - 4, y);
             ctx.stroke();
-            ctx.fillStyle = '#53647d';
+            ctx.fillStyle = '#6883a0';
             ctx.fillText(String(lvl), leftAxisPad - 3, y);
           }
           ctx.setLineDash([]);
@@ -219,9 +219,9 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
   const showFfr = showPhysiology && (hemo.hyperemiaActiveSec > 0 || hemo.ffrValue < 0.99);
 
   return (
-    <div className="cv-well h-[82px] shrink-0 border border-line/70 flex items-stretch overflow-hidden select-none">
+    <div className="cv-well h-[82px] shrink-0 border border-line/80 shadow-sm flex items-stretch overflow-hidden select-none">
       {/* Scrolling 60 fps GE Mac-Lab Oscilloscope Strip */}
-      <div ref={containerRef} className="relative flex-1 min-w-0 overflow-hidden">
+      <div ref={containerRef} className="relative flex-1 min-w-0 overflow-hidden bg-[#060d18]">
         <canvas ref={canvasRef} className="w-full h-full block" />
 
         {showPressureWarn && (
@@ -239,8 +239,8 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
         )}
       </div>
 
-      {/* Right Digital Telemetry Column (sleek, plain-English tooltips for trainees) */}
-      <div className="w-[214px] lg:w-[238px] xl:w-[258px] shrink-0 bg-surface-1 border-l border-line/70 px-2.5 py-1 flex flex-col justify-between font-mono tabular-nums overflow-hidden">
+      {/* Right Digital Telemetry Column (deep Vasa Midnight crisp contrast in both Ice & Midnight themes) */}
+      <div className="w-[214px] lg:w-[238px] xl:w-[258px] shrink-0 bg-[#0b1d33] border-l border-white/10 px-2.5 py-1 flex flex-col justify-between font-mono tabular-nums overflow-hidden text-[#eef3f6]">
         {/* Row 1: HR + Rhythm + SpO2 */}
         <div className="flex items-center justify-between gap-1.5 leading-none min-w-0">
           <div

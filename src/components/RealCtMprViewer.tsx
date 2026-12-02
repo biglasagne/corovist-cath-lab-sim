@@ -290,7 +290,7 @@ const SingleMprPlane: React.FC<SingleMprPlaneProps> = ({
       0
     );
 
-    ctx.fillStyle = '#000000';
+    ctx.fillStyle = '#060d18';
     ctx.fillRect(0, 0, renderW, renderH);
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
@@ -461,20 +461,20 @@ const SingleMprPlane: React.FC<SingleMprPlaneProps> = ({
   return (
     <div
       onWheel={handleWheel}
-      className="cv-well flex-1 w-full h-full min-w-0 min-h-0 flex flex-col border border-line/80 overflow-hidden"
+      className="flex-1 w-full h-full min-w-0 min-h-0 flex flex-col rounded-[var(--radius-control)] bg-[#060d18] border border-white/10 overflow-hidden"
     >
-      <div className="h-6 px-2 bg-surface-1 border-b border-line/70 flex items-center justify-between gap-1 font-mono text-[10px] shrink-0">
+      <div className="h-6 px-2 bg-[#0b1d33] border-b border-white/10 flex items-center justify-between gap-1 font-mono text-[10px] shrink-0">
         <span className={`font-semibold tracking-wider ${markers.accent}`}>{markers.title}</span>
-        <span className="text-ink-1 tabular-nums truncate">
+        <span className="text-[#eef3f6] tabular-nums truncate">
           {markers.coord} {index + 1}/{maxIndex + 1}
-          <span className="text-ink-3 ml-1">
+          <span className="text-[#9db2c6] ml-1">
             ({sliceData.sliceMm >= 0 ? '+' : ''}
             {sliceData.sliceMm.toFixed(0)}mm)
           </span>
         </span>
       </div>
 
-      <div className="relative flex-1 min-h-0 bg-well flex items-center justify-center p-0.5 overflow-hidden">
+      <div className="relative flex-1 min-h-0 bg-[#060d18] flex items-center justify-center p-0.5 overflow-hidden">
         <canvas
           ref={canvasRef}
           onClick={handleCanvasClick}
@@ -486,21 +486,21 @@ const SingleMprPlane: React.FC<SingleMprPlaneProps> = ({
           style={{ aspectRatio: `${physW} / ${physH}` }}
           className="max-w-full max-h-full w-auto h-auto object-contain cursor-crosshair block"
         />
-        <span className="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 cv-hud text-[9.5px] opacity-80">
+        <span className="pointer-events-none absolute top-0.5 left-1/2 -translate-x-1/2 cv-hud text-[9.5px] text-[#eef3f6] opacity-80">
           {markers.top}
         </span>
-        <span className="pointer-events-none absolute bottom-0.5 left-1/2 -translate-x-1/2 cv-hud text-[9.5px] opacity-80">
+        <span className="pointer-events-none absolute bottom-0.5 left-1/2 -translate-x-1/2 cv-hud text-[9.5px] text-[#eef3f6] opacity-80">
           {markers.bottom}
         </span>
-        <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 cv-hud text-[9.5px] opacity-80">
+        <span className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 cv-hud text-[9.5px] text-[#eef3f6] opacity-80">
           {markers.left}
         </span>
-        <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 cv-hud text-[9.5px] opacity-80">
+        <span className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 cv-hud text-[9.5px] text-[#eef3f6] opacity-80">
           {markers.right}
         </span>
       </div>
 
-      <div className="h-6 px-2 bg-surface-1 border-t border-line/70 flex items-center shrink-0">
+      <div className="h-6 px-2 bg-[#0b1d33] border-t border-white/10 flex items-center shrink-0">
         <input
           type="range"
           min={0}
@@ -729,26 +729,30 @@ export const RealCtMprViewer: React.FC<RealCtMprViewerProps> = ({
   const compactPlanes = layout !== 'horizontal';
 
   return (
-    <div className={`w-full h-full min-w-0 flex flex-col p-1.5 gap-1.5 overflow-hidden select-none ${className}`}>
-      {/* Single-line Segmentation Audit & Windowing Bar (adapts cleanly to Dark, Light & Precision themes) */}
+    <div
+      className={`cv-well w-full h-full min-w-0 flex flex-col p-1.5 gap-1.5 bg-[#060d18] text-[#eef3f6] border border-line/80 overflow-hidden select-none ${className}`}
+    >
+      {/* Single-line Segmentation Audit & Windowing Bar (guaranteed high contrast on #060d18 well in Vasa Ice & Midnight!) */}
       {(hasValidMask || !hideWindowControls) && (
-        <div className="cv-card min-h-[30px] shrink-0 px-2 py-1 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 overflow-hidden">
+        <div className="min-h-[30px] shrink-0 px-2 py-1 rounded-[var(--radius-control)] bg-[#0b1d33] border border-white/10 flex flex-wrap items-center justify-between gap-x-2 gap-y-1.5 overflow-hidden">
           {hasValidMask ? (
             <div className="flex flex-wrap items-center gap-1 min-w-0 flex-1">
               <button
                 type="button"
                 onClick={handleToggleSeg}
                 title="Toggle AI segmentation overlay & 3D coronary centerline rings"
-                className={`cv-btn cv-btn-sm h-[22px] px-2 text-[10.5px] shrink-0 ${
-                  showSegOverlay ? 'cv-btn-on' : 'text-ink-2'
+                className={`h-[22px] px-2 rounded-[var(--radius-control)] border text-[10.5px] font-medium inline-flex items-center gap-1 shrink-0 transition-colors ${
+                  showSegOverlay
+                    ? 'bg-[#143554] border-[#7fc8e8] text-[#eef3f6]'
+                    : 'bg-[#091626] border-white/20 text-[#9db2c6] hover:text-[#eef3f6]'
                 }`}
               >
-                {showSegOverlay ? <Eye className="w-3 h-3" /> : <EyeOff className="w-3 h-3" />}
+                {showSegOverlay ? <Eye className="w-3 h-3 text-[#7fc8e8]" /> : <EyeOff className="w-3 h-3" />}
                 <span>Seg Mask</span>
               </button>
 
               {showSegOverlay && (
-                <label className="hidden sm:flex items-center gap-1.5 text-[10px] font-mono text-ink-3 shrink-0 px-1">
+                <label className="hidden sm:flex items-center gap-1.5 text-[10px] font-mono text-[#c8d6e5] shrink-0 px-1">
                   <span className="tabular-nums w-7 text-right">{Math.round(segOpacity * 100)}%</span>
                   <input
                     type="range"
@@ -776,14 +780,14 @@ export const RealCtMprViewer: React.FC<RealCtMprViewerProps> = ({
                       title={`${lbl.name} (Label ${lbl.id}) — click to toggle on CT MPR & 3D model`}
                       className={`h-[20px] px-1.5 rounded-[var(--radius-control)] border text-[10px] font-mono inline-flex items-center gap-1 transition-colors shrink-0 ${
                         active
-                          ? 'bg-surface-2 border-line-strong text-ink-1 font-medium'
-                          : 'bg-canvas/60 border-line/70 text-ink-3 hover:text-ink-2'
+                          ? 'bg-[#122b47] border-[#42668c] text-[#eef3f6] font-medium'
+                          : 'bg-[#081322] border-white/10 text-[#9db2c6] hover:text-[#eef3f6]'
                       } ${!hasVoxels ? 'opacity-50' : ''} disabled:opacity-40 disabled:cursor-not-allowed`}
                     >
                       <span
                         className="w-1.5 h-1.5 rounded-full shrink-0"
                         style={{
-                          backgroundColor: active ? lbl.color : 'rgb(var(--c-ink-3) / 0.45)',
+                          backgroundColor: active ? lbl.color : '#4b637e',
                         }}
                       />
                       <span>{lbl.shortName}</span>
@@ -793,7 +797,7 @@ export const RealCtMprViewer: React.FC<RealCtMprViewerProps> = ({
               </div>
             </div>
           ) : (
-            <span className="text-[11px] font-mono text-ink-3 truncate">
+            <span className="text-[11px] font-mono text-[#c8d6e5] truncate">
               3-Plane Real Cardiac CT MPR
             </span>
           )}
@@ -805,8 +809,10 @@ export const RealCtMprViewer: React.FC<RealCtMprViewerProps> = ({
                   key={k}
                   type="button"
                   onClick={() => handleChangePreset(k)}
-                  className={`cv-btn cv-btn-sm h-[22px] px-2 text-[10px] font-mono ${
-                    windowPreset === k ? 'cv-btn-on' : 'text-ink-2'
+                  className={`h-[22px] px-2 rounded-[var(--radius-control)] border text-[10px] font-mono transition-colors ${
+                    windowPreset === k
+                      ? 'bg-[#143554] border-[#7fc8e8] text-[#eef3f6] font-medium'
+                      : 'bg-[#091626] border-white/20 text-[#c8d6e5] hover:text-white hover:bg-[#112844]'
                   }`}
                 >
                   {CT_WINDOW_PRESETS[k].shortLabel}
@@ -823,7 +829,7 @@ export const RealCtMprViewer: React.FC<RealCtMprViewerProps> = ({
                     ])
                   }
                   title="Reset 3-plane slices to center"
-                  className="cv-btn cv-btn-sm h-[22px] px-1.5 text-ink-2"
+                  className="h-[22px] px-1.5 rounded-[var(--radius-control)] border bg-[#091626] border-white/20 text-[#c8d6e5] hover:text-white hover:bg-[#112844] inline-flex items-center justify-center transition-colors"
                 >
                   <RotateCcw className="w-3 h-3" />
                 </button>
@@ -835,16 +841,16 @@ export const RealCtMprViewer: React.FC<RealCtMprViewerProps> = ({
 
       {/* Main 3-Plane MPR Viewports */}
       {volLoading ? (
-        <div className="cv-well flex-1 flex flex-col items-center justify-center gap-2 text-ink-2 border border-line/70">
-          <Loader2 className="w-5 h-5 animate-spin text-accent" />
+        <div className="flex-1 flex flex-col items-center justify-center gap-2 text-[#d2dde8] rounded-[var(--radius-control)] bg-[#060d18] border border-white/10">
+          <Loader2 className="w-5 h-5 animate-spin text-[#7fc8e8]" />
           <span className="text-[12px] font-mono">
             Decoding Real Human Cardiac CT Volume (NIfTI-1)…
           </span>
         </div>
       ) : volError ? (
-        <div className="cv-card flex-1 flex flex-col items-center justify-center gap-1 text-danger p-4">
+        <div className="flex-1 flex flex-col items-center justify-center gap-1 text-danger p-4 rounded-[var(--radius-control)] bg-[#0b1d33] border border-white/10">
           <span className="text-[13px] font-semibold">Unable to decode CT volume</span>
-          <span className="text-[11px] font-mono text-ink-3">{volError}</span>
+          <span className="text-[11px] font-mono text-[#9db2c6]">{volError}</span>
         </div>
       ) : activeVolume ? (
         <>
@@ -950,13 +956,13 @@ export const RealCtMprViewer: React.FC<RealCtMprViewerProps> = ({
           )}
 
           {/* Compact Provenance & Centerline Verification Footer */}
-          <div className="cv-inset h-6 shrink-0 px-2 flex items-center justify-between gap-2 font-mono text-[10px] text-ink-3 overflow-hidden">
-            <span className="truncate text-ink-2">
+          <div className="h-6 shrink-0 px-2 rounded-[var(--radius-control)] bg-[#0b1d33] border border-white/10 flex items-center justify-between gap-2 font-mono text-[10px] text-[#9db2c6] overflow-hidden">
+            <span className="truncate text-[#d2dde8]">
               {label ?? cardiacCase?.ctMprLabel ?? cardiacCase?.provenance?.repositoryLabel ?? 'Real Human Cardiac CTA'}
               {' · '}
               {activeVolume.dims.join('×')} ({activeVolume.spacingMm.map((s) => s.toFixed(1)).join('×')} mm)
             </span>
-            <span className="shrink-0 text-ink-3 hidden sm:inline">
+            <span className="shrink-0 text-[#9db2c6] hidden sm:inline">
               {hasValidMask && showSegOverlay
                 ? 'Voxel-Exact AI Seg + 3D Artery Rings · DICOM LPS'
                 : `${presetSpec.shortLabel} · Scroll/Click Crosshair`}

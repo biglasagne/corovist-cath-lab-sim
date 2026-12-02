@@ -1,5 +1,5 @@
 /**
- * The single calm "what do I do next?" guidance bar on the Cath Lab screen.
+ * Vasa Guidance Bar — the single calm "what do I do next?" surface on the Cath Lab screen.
  *
  * Renders a deterministic `CardiacCoachState` computed by `src/engine/cardiacCoach.ts`:
  * a leading step/alert tag, a clear plain-English title + rationale with inline keycaps,

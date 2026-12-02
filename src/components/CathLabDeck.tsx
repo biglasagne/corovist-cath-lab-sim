@@ -1,10 +1,10 @@
 /**
- * CoroVIST v5 Calm 3-Group Cardiology Control Dock.
+ * Vasa Calm 3-Group Cardiology Control Dock.
  *
  * Left to right:
- *   1. Equipment (`1–5` coaxial PCI stack with plain names & live tip location)
- *   2. Move & Steer (`Pull back [S]`, `Advance [W]`, J-Tip steer `[A]/[D]` + optional Precision strip)
- *   3. Cath Lab Actions (contextual `Balloon Pressure (ATM)` strip + 2×3 core cardiology actions)
+ *   1. Equipment (`1–5` coaxial PCI stack with concise labels & plain status)
+ *   2. Move & Steer (`Pull back [S]`, `Advance [W]`, high-contrast J-Tip dial `[A]/[D]` + optional Precision strip)
+ *   3. Actions (contextual `Balloon pressure (ATM)` strip + 2×3 core cardiology actions)
  */
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
@@ -71,13 +71,21 @@ const STEER_HOLD_DEG_PER_SEC = 145;
 const CARD_CLS = 'cv-card flex min-h-0 min-w-0 flex-col p-2.5 overflow-hidden';
 const CARD_HEADER = 'h-5 shrink-0';
 
+const DOCK_DEVICE_LABEL: Record<PciDeviceId, string> = {
+  guide: 'Guide',
+  wire: 'Wire',
+  balloon: 'Balloon',
+  stent: 'Stent',
+  nc_balloon: 'NC Balloon',
+};
+
 const SEATING_LABEL: Record<GuideSeatingStatus, { text: string; cls: string }> = {
   unengaged: { text: 'Aorta', cls: 'text-ink-3' },
-  coaxial: { text: 'Coaxial', cls: 'text-accent' },
+  coaxial: { text: 'Seated', cls: 'text-accent' },
   deep_seated: { text: 'Deep', cls: 'text-warn' },
   damped: { text: 'Damped', cls: 'text-warn' },
   ventricularized: { text: 'Vent.', cls: 'text-danger' },
-  kicked_out: { text: 'Kicked out', cls: 'text-danger' },
+  kicked_out: { text: 'Backed out', cls: 'text-danger' },
 };
 
 function isTypingTarget(target: EventTarget | null): boolean {
@@ -575,7 +583,9 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                 </span>
 
                 <span className="min-w-0">
-                  <span className="block text-12 font-medium leading-[15px]">{meta.name}</span>
+                  <span className="block truncate text-13 font-medium leading-[17px]">
+                    {DOCK_DEVICE_LABEL[id]}
+                  </span>
                   {stateWord ? (
                     <span className={cx('mt-0.5 block truncate text-11 leading-tight', stateTone)}>
                       {stateWord}
@@ -742,20 +752,30 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                     stroke="rgb(var(--c-line-strong))"
                     strokeWidth="1.8"
                   />
-                  {/* High-contrast rotating J-tip curved coronary wire hook */}
+                  {/* High-contrast rotating J-tip curved coronary wire hook (crisp in Vasa Ice & Midnight!) */}
                   <g transform={`rotate(${torque} 50 50)`}>
                     <path
                       d="M 50 66 L 50 32 Q 50 18 63 18"
                       fill="none"
-                      stroke={goodBifAlign ? '#4fd1b5' : wireActive ? '#f2d14b' : '#94a3b8'}
-                      strokeWidth="5.2"
+                      stroke={
+                        goodBifAlign
+                          ? 'rgb(var(--c-accent))'
+                          : wireActive
+                            ? 'rgb(var(--c-ink-1))'
+                            : 'rgb(var(--c-ink-3))'
+                      }
+                      strokeWidth="5.4"
                       strokeLinecap="round"
                     />
                     <circle
                       cx="63"
                       cy="18"
-                      r="4.2"
-                      fill={goodBifAlign ? '#4fd1b5' : wireActive ? '#fef08a' : '#cbd5e1'}
+                      r="4.4"
+                      fill={
+                        goodBifAlign || wireActive
+                          ? 'rgb(var(--c-accent))'
+                          : 'rgb(var(--c-ink-3))'
+                      }
                     />
                   </g>
                   <circle cx="50" cy="50" r="4.2" fill="rgb(var(--c-ink-3))" />
@@ -873,10 +893,10 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
             )
           }
         >
-          Cath Lab Actions
+          Actions
         </SectionLabel>
 
-        {/* Contextual Balloon Pressure (ATM) bar when Pre-Dil, DES Stent, or NC Balloon is active */}
+        {/* Contextual Balloon pressure (ATM) bar when Balloon, Stent, or NC Balloon is active */}
         {showBalloonStrip ? (
           <div
             className={cx(
@@ -887,7 +907,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex items-center justify-between gap-1.5 text-11 leading-tight">
                 <span className="truncate font-medium text-ink-2">
-                  Balloon Pressure ·{' '}
+                  Pressure ·{' '}
                   <span
                     className={cx(
                       'font-mono font-semibold tabular-nums',
@@ -916,7 +936,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                     {Math.round(ind.inflationDurationSec)}s
                   </span>
                 ) : (
-                  <span className="shrink-0 font-mono text-11 text-ink-3">
+                  <span className="hidden shrink-0 font-mono text-11 text-ink-3 2xl:inline">
                     Nom {nomAtm} · RBP {rbpAtm}
                   </span>
                 )}
@@ -1083,7 +1103,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
             )}
           >
             <ActionFace
-              label="iFR check"
+              label="iFR"
               shortcut="E"
               state={
                 !showBalloonStrip
@@ -1091,7 +1111,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                     ? `iFR ${hemo.ifrValue.toFixed(2)}`
                     : hemo.wireEqualized
                       ? 'Zeroed ✓'
-                      : 'Equalize'
+                      : 'Check'
                   : undefined
               }
               stateClass={
@@ -1120,7 +1140,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
             )}
           >
             <ActionFace
-              label="Adenosine FFR"
+              label="Stress FFR"
               shortcut="F"
               state={
                 !showBalloonStrip
@@ -1128,7 +1148,7 @@ export const CathLabDeck: React.FC<CathLabDeckProps> = ({
                     ? 'Treat no-reflow!'
                     : hemo.hyperemiaActiveSec > 0
                       ? `FFR ${hemo.ffrValue.toFixed(2)}`
-                      : 'Stress FFR'
+                      : 'Adenosine'
                   : undefined
               }
               stateClass={

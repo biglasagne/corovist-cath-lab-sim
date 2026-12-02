@@ -218,7 +218,7 @@ export const CathMorePanel: React.FC<CathMorePanelProps> = ({
     <aside
       role="dialog"
       aria-modal="true"
-      aria-label="Cath Lab Controls"
+      aria-label="Vasa Controls"
       className="cv-popover cv-rise flex h-full w-full flex-col overflow-hidden select-none"
       onMouseDown={(e) => {
         if (!(e.target instanceof HTMLInputElement)) e.preventDefault();
@@ -226,7 +226,7 @@ export const CathMorePanel: React.FC<CathMorePanelProps> = ({
     >
       {/* Header */}
       <div className="flex shrink-0 items-center justify-between gap-2 border-b border-line px-4 py-3">
-        <span className="cv-title text-16">Cath Lab Controls</span>
+        <span className="cv-title text-16">Vasa Controls</span>
         <IconButton label="Close panel (Esc)" size="sm" onClick={onClose}>
           <X className="h-4 w-4" aria-hidden="true" />
         </IconButton>
@@ -260,9 +260,8 @@ export const CathMorePanel: React.FC<CathMorePanelProps> = ({
               }
             >
               {!isExam ? (
-                <Button
-                  variant="primary"
-                  className="w-full justify-between"
+                <button
+                  type="button"
                   onClick={() =>
                     onUpdateCArm({
                       ...cArm,
@@ -273,15 +272,18 @@ export const CathMorePanel: React.FC<CathMorePanelProps> = ({
                       viewName: cardiacCase.defaultView.viewName,
                     })
                   }
+                  className="cv-btn cv-btn-primary h-auto w-full flex-col items-stretch !gap-0.5 px-3 py-2 text-left"
                 >
-                  <span>Best view for this case</span>
-                  <span className="font-mono text-11 opacity-80">
-                    {optimalLabel}
-                    {typeof foreshorteningPct === 'number'
-                      ? ` · ${foreshorteningPct}% foreshortening`
-                      : ''}
+                  <span className="flex items-center justify-between gap-2">
+                    <span className="text-13 font-medium">Best view for this case</span>
+                    <span className="font-mono text-11 opacity-90">{optimalLabel}</span>
                   </span>
-                </Button>
+                  {typeof foreshorteningPct === 'number' ? (
+                    <span className="font-mono text-11 opacity-80">
+                      {foreshorteningPct}% foreshortening
+                    </span>
+                  ) : null}
+                </button>
               ) : null}
 
               <div className="grid grid-cols-2 gap-1.5">
@@ -580,7 +582,7 @@ export const CathMorePanel: React.FC<CathMorePanelProps> = ({
 
               {onToggleExamMode ? (
                 <SwitchRow
-                  label="Blind Exam Mode"
+                  label="Vasa Exam Mode"
                   hint="Hides coach hints, 3D Heart, IVUS/OCT, StentBoost, and live TIMI grade"
                   checked={isExam}
                   disabled={simState.autopilotActive}
@@ -689,14 +691,14 @@ export const CathMorePanel: React.FC<CathMorePanelProps> = ({
         {/* -------------------------------------------------------------- */}
         {tab === 'settings' ? (
           <>
-            <DrawerSection title="Console Theme">
+            <DrawerSection title="Vasa Theme">
               <ThemePickerList />
             </DrawerSection>
 
             <DrawerSection title="Controls & Audio" tight>
               <div className="divide-y divide-line/50">
                 <SwitchRow
-                  label="Cath-Lab Soundscape"
+                  label="Vasa Soundscape"
                   hint="Subtle ECG pulse tone, fluoroscopy hum, balloon clicks & hemodynamic alarms"
                   checked={audioEnabled}
                   onChange={() => onToggleAudio()}

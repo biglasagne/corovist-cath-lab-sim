@@ -1,7 +1,7 @@
 /**
  * Single source of truth for plain-English + interventional cardiology vocabulary
- * across CoroVIST v5 (device names, actions, case cards, phase stepper, proctor rationales,
- * and the 22-term cath-lab glossary).
+ * across Vasa (Vasa Labs): device names, actions, case cards, phase stepper,
+ * proctor rationales, and the 22-term cath-lab glossary.
  */
 import type { CardiacCase, PciDeviceId } from '../types/coronary';
 
@@ -72,7 +72,7 @@ export const PCI_DEVICE_META: Record<PciDeviceId, PciDeviceMeta> = {
     clinical: 'Drug-Eluting Stent (DES) Delivery System',
     purpose:
       'Permanent laser-cut metal scaffold coated with anti-restenosis medication; inflates at ~12 ATM to prop the artery open long-term.',
-    color: '#4fd1b5',
+    color: '#7fc8e8',
   },
   nc_balloon: {
     id: 'nc_balloon',

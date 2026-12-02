@@ -1,5 +1,5 @@
 // ============================================================================
-// CoroVIST v5.0 — Deterministic Interventional Cardiology Coach Engine
+// Vasa — Deterministic Interventional Cardiology Coach Engine
 // Pure, React-free function mapping live CardiacSimulationState + CardiacCase
 // into one calm, plain-English + clinical cardiology instruction & CTA.
 // ============================================================================

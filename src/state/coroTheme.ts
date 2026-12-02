@@ -1,14 +1,15 @@
 /**
- * Live Cardiology Theme Switcher for CoroVIST v5.
+ * Live Nordic Theme Switcher for Vasa (Vasa Labs).
  *
- * Three purposeful cardiac cath-lab themes switched via `data-theme` on <html>:
- *   - `cath-dark`       (Default) : Cath Lab Dark (Graphite & Mint-Teal · Geist Variable)
- *   - `lab-light`                 : Bright Clinic (Silver-Chrome Light · Geist Variable)
- *   - `precision-slate`           : Precision Console (Vulcanite & Glacier · Barlow + IBM Plex Mono)
+ * Three switchable Vasa themes synced via `data-theme` on <html>:
+ *   - `vasa-ice`      (Default) : Vasa Ice (Serene Nordic daylight · Midnight ink · Dark wells)
+ *   - `vasa-midnight`           : Vasa Midnight (Deep Nordic navy cath-lab room · Glacier accent)
+ *   - `vasa-graphite`           : Vasa Graphite (Neutral deep graphite · Glacier accent)
  */
 import { useCallback, useSyncExternalStore } from 'react';
 
-export type CoroThemeId = 'cath-dark' | 'lab-light' | 'precision-slate';
+export type CoroThemeId = 'vasa-ice' | 'vasa-midnight' | 'vasa-graphite';
+export type VasaThemeId = CoroThemeId;
 
 export interface CoroThemeDefinition {
   id: CoroThemeId;
@@ -18,7 +19,7 @@ export interface CoroThemeDefinition {
   menuName: string;
   /** One-line ergonomic description for the picker. */
   menuHint: string;
-  /** Outer chrome polarity; `.cv-well` imaging monitors always remain dark/high-contrast. */
+  /** Outer chrome polarity; `.cv-well` imaging monitors always remain deep Midnight (#060d18). */
   polarity: 'dark' | 'light';
   /** Three-chip preview swatch [canvas, ink, accent]. */
   swatches: [string, string, string];
@@ -26,68 +27,75 @@ export interface CoroThemeDefinition {
   fontSummary: string;
   /** Browser `<meta name="theme-color">` value. */
   themeColor: string;
-  /** Dynamic cardiac SVG favicon data URL. */
+  /** Dynamic Vasa bifurcation SVG favicon data URL. */
   faviconHref: string;
 }
+
+export type VasaThemeDefinition = CoroThemeDefinition;
 
 function encodeSvgDataUrl(svg: string): string {
   return `data:image/svg+xml,${encodeURIComponent(svg)}`;
 }
 
-function makeCardiacFavicon(bg: string, heartStroke: string, pulseStroke: string): string {
+function makeVasaFavicon(bg: string, stroke: string): string {
   return encodeSvgDataUrl(
-    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">` +
-      `<rect width="32" height="32" rx="8" fill="${bg}"/>` +
-      `<path d="M16 25.5C10.4 20.9 6.5 16.7 6.5 12.2a5.2 5.2 0 0 1 9.5-3 5.2 5.2 0 0 1 9.5 3c0 4.5-3.9 8.7-9.5 13.3Z" fill="none" stroke="${heartStroke}" stroke-width="1.9" stroke-linejoin="round"/>` +
-      `<path d="M9 15.5h3.8l1.9-3.8 2.4 6.6 1.9-2.8H23" fill="none" stroke="${pulseStroke}" stroke-width="2.1" stroke-linecap="round" stroke-linejoin="round"/>` +
+    `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">` +
+      `<rect width="64" height="64" rx="14" fill="${bg}"/>` +
+      `<path d="M14 12 L32 52 L50 12 M41.5 31 L54 26" stroke="${stroke}" stroke-width="3.8" fill="none" stroke-linecap="round" stroke-linejoin="round"/>` +
+      `<circle cx="54" cy="26" r="4.2" fill="#7fc8e8"/>` +
       `</svg>`
   );
 }
 
 export const CORO_THEME_ORDER: ReadonlyArray<CoroThemeId> = [
-  'cath-dark',
-  'lab-light',
-  'precision-slate',
+  'vasa-ice',
+  'vasa-midnight',
+  'vasa-graphite',
 ];
 
+export const VASA_THEME_ORDER = CORO_THEME_ORDER;
+
 export const CORO_THEMES: Record<CoroThemeId, CoroThemeDefinition> = {
-  'cath-dark': {
-    id: 'cath-dark',
-    shortLabel: 'Cath Dark',
-    menuName: 'Cath Lab Dark',
-    menuHint: 'Deep graphite console · Mint-teal accent · Geist',
-    polarity: 'dark',
-    swatches: ['#0e0f11', '#eef1f4', '#4fd1b5'],
-    fontSummary: 'Geist + Geist Mono',
-    themeColor: '#0e0f11',
-    faviconHref: makeCardiacFavicon('#0e0f11', '#eef1f4', '#4fd1b5'),
-  },
-  'lab-light': {
-    id: 'lab-light',
-    shortLabel: 'Bright Clinic',
-    menuName: 'Bright Clinic (Light)',
-    menuHint: 'Clean daylight console with dark X-ray & 3D wells · Geist',
+  'vasa-ice': {
+    id: 'vasa-ice',
+    shortLabel: 'Vasa Ice',
+    menuName: 'Vasa Ice',
+    menuHint: 'Nordic daylight console · Midnight ink · Dark imaging wells',
     polarity: 'light',
-    swatches: ['#eaedf1', '#12161c', '#0f8a74'],
-    fontSummary: 'Geist + Geist Mono',
-    themeColor: '#eaedf1',
-    faviconHref: makeCardiacFavicon('#eaedf1', '#12161c', '#0f8a74'),
+    swatches: ['#eef3f6', '#0b1d33', '#7fc8e8'],
+    fontSummary: 'Outfit + Geist Mono',
+    themeColor: '#eef3f6',
+    faviconHref: makeVasaFavicon('#eef3f6', '#0b1d33'),
   },
-  'precision-slate': {
-    id: 'precision-slate',
-    shortLabel: 'Precision',
-    menuName: 'Precision Console',
-    menuHint: 'Vulcanite dark chassis · Glacier accent · Barlow DIN',
+  'vasa-midnight': {
+    id: 'vasa-midnight',
+    shortLabel: 'Vasa Midnight',
+    menuName: 'Vasa Midnight',
+    menuHint: 'Deep Nordic navy cath-lab room · Glacier accent',
     polarity: 'dark',
-    swatches: ['#0e0f12', '#eef3f6', '#5bb6df'],
-    fontSummary: 'Barlow + IBM Plex Mono',
+    swatches: ['#0b1d33', '#eef3f6', '#7fc8e8'],
+    fontSummary: 'Outfit + Geist Mono',
+    themeColor: '#071321',
+    faviconHref: makeVasaFavicon('#0b1d33', '#eef3f6'),
+  },
+  'vasa-graphite': {
+    id: 'vasa-graphite',
+    shortLabel: 'Vasa Graphite',
+    menuName: 'Vasa Graphite',
+    menuHint: 'Neutral deep graphite console · Glacier accent',
+    polarity: 'dark',
+    swatches: ['#0e0f12', '#eef3f6', '#7fc8e8'],
+    fontSummary: 'Outfit + Geist Mono',
     themeColor: '#0e0f12',
-    faviconHref: makeCardiacFavicon('#0e0f12', '#eef3f6', '#5bb6df'),
+    faviconHref: makeVasaFavicon('#0e0f12', '#eef3f6'),
   },
 };
 
-export const DEFAULT_CORO_THEME_ID: CoroThemeId = 'cath-dark';
-const STORAGE_KEY = 'corovist.theme.v5';
+export const VASA_THEMES = CORO_THEMES;
+
+export const DEFAULT_CORO_THEME_ID: CoroThemeId = 'vasa-ice';
+export const DEFAULT_VASA_THEME_ID: CoroThemeId = DEFAULT_CORO_THEME_ID;
+const STORAGE_KEY = 'vasa.theme.v1';
 
 function isCoroThemeId(value: unknown): value is CoroThemeId {
   return typeof value === 'string' && value in CORO_THEMES;
@@ -107,7 +115,7 @@ let currentThemeId: CoroThemeId =
   typeof window === 'undefined' ? DEFAULT_CORO_THEME_ID : loadThemeId();
 const listeners = new Set<() => void>();
 
-/** Sync `data-theme`, `<meta name="theme-color">`, and favicon with the selected theme. */
+/** Sync `data-theme`, `<meta name="theme-color">`, and favicon with the selected Vasa theme. */
 export function applyCoroThemeToDocument(themeId: CoroThemeId): void {
   if (typeof document === 'undefined') return;
   const def = CORO_THEMES[themeId];
@@ -163,3 +171,5 @@ export function useCoroTheme(): [CoroThemeDefinition, (id: CoroThemeId) => void]
   const update = useCallback((nextId: CoroThemeId) => setCoroThemeId(nextId), []);
   return [CORO_THEMES[id], update];
 }
+
+export const useVasaTheme = useCoroTheme;

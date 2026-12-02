@@ -1,160 +1,158 @@
-@import '@fontsource-variable/geist/wght.css';
+@import '@fontsource-variable/outfit/wght.css';
 @import '@fontsource-variable/geist-mono/wght.css';
-@import '@fontsource/barlow/300.css';
-@import '@fontsource/barlow/400.css';
-@import '@fontsource/barlow/500.css';
-@import '@fontsource/barlow/600.css';
-@import '@fontsource/barlow/700.css';
-@import '@fontsource/ibm-plex-mono/400.css';
-@import '@fontsource/ibm-plex-mono/500.css';
-@import '@fontsource/ibm-plex-mono/600.css';
 
 @tailwind base;
 @tailwind components;
 @tailwind utilities;
 
 /* ==========================================================================
-   CoroVIST v5 — Cardiology-First Cath Lab Design System
+   Vasa — Nordic Calm Interventional Cardiology Design System
 
    Switchable live via `data-theme` on <html> (managed by src/state/coroTheme.ts):
-     - cath-dark       (default) : Cath Lab Dark (Graphite & Mint-Teal · Geist Variable)
-     - lab-light                 : Bright Clinic (Silver-Chrome Light · Geist Variable)
-     - precision-slate           : Precision Console (Vulcanite & Glacier · Barlow + IBM Plex Mono)
+     - vasa-ice      (default) : Vasa Ice (Nordic daylight #eef3f6 · Midnight ink · Glacier CTA)
+     - vasa-midnight           : Vasa Midnight (Deep Nordic navy cath-lab room · Glacier accent)
+     - vasa-graphite           : Vasa Graphite (Neutral deep graphite · Glacier accent)
 
    All colours are RGB triplets so Tailwind alpha modifiers work seamlessly:
      bg-accent/15  ->  rgb(var(--c-accent) / 0.15)
    ========================================================================== */
 
 :root,
-:root[data-theme='cath-dark'] {
-  /* Cath Lab Dark — Graphite & Mint-Teal */
-  --c-canvas: 14 15 17; /* #0e0f11 */
-  --c-surface-1: 21 23 26; /* #15171a */
-  --c-surface-2: 29 32 37; /* #1d2025 */
-  --c-surface-3: 39 43 50; /* #272b32 */
-  --c-line: 45 50 59; /* #2d323b */
-  --c-line-strong: 66 73 86; /* #424956 */
-  --c-well: 5 6 8; /* #050608 — X-ray / 3D / CT / IVUS / Mac-Lab image wells */
+:root[data-theme='vasa-ice'] {
+  /* Vasa Ice — Serene Nordic Daylight Console */
+  --c-canvas: 238 243 246; /* #eef3f6 — Ice */
+  --c-surface-1: 255 255 255; /* #ffffff — Snow White elevated cards */
+  --c-surface-2: 228 236 241; /* #e4ecf1 — Soft Ice recessed controls */
+  --c-surface-3: 215 227 236; /* #d7e3ec — Hover / active surface */
+  --c-line: 215 221 227; /* #d7dde3 — Platinum hairline */
+  --c-line-strong: 179 190 202; /* #b3beca — Defined control edge */
+  --c-well: 6 13 24; /* #060d18 — Deep Midnight diagnostic monitor well */
+  --well-border: 215 221 227; /* Platinum frame around dark monitors */
 
-  --c-ink-1: 238 241 244; /* #eef1f4 */
-  --c-ink-2: 168 175 184; /* #a8afb8 */
-  --c-ink-3: 129 137 148; /* #818994 */
+  --c-ink-1: 11 29 51; /* #0b1d33 — Midnight primary ink */
+  --c-ink-2: 64 81 100; /* #405164 — Calm readable secondary ink */
+  --c-ink-3: 91 107 124; /* #5b6b7c — Slate muted labels */
 
-  --c-accent: 79 209 181; /* #4fd1b5 — calm mint-teal */
-  --c-accent-hover: 109 224 200; /* #6de0c8 */
-  --c-accent-press: 56 186 158; /* #38ba9e */
-  --c-on-accent: 6 36 29; /* #06241d */
+  /* Deep Glacier (#187ea8) guarantees WCAG-AA legibility on Ice / white; Glacier (#7fc8e8) highlights */
+  --c-accent: 24 126 168; /* #187ea8 — Deep Glacier CTA */
+  --c-accent-hover: 19 109 146; /* #136d92 */
+  --c-accent-press: 15 92 124; /* #0f5c7c */
+  --c-on-accent: 244 250 253; /* #f4fafd */
 
-  --c-warn: 242 184 75; /* #f2b84b — X-ray beam / caution amber */
-  --c-danger: 240 100 100; /* #f06464 — clinical alarm crimson */
-  --c-info: 112 184 242; /* #70b8f2 — clinical info sky */
+  --c-warn: 180 107 10; /* #b46b0a — High-contrast amber on Ice */
+  --c-danger: 198 40 48; /* #c62830 — High-contrast clinical crimson */
+  --c-info: 24 126 168; /* #187ea8 */
 
-  --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-sans: 'Outfit Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
   --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
-  --radius-control: 8px;
-  --radius-panel: 12px;
+  --radius-control: 10px;
+  --radius-panel: 14px;
   --radius-chip: 9999px;
-  --card-border-alpha: 0.72;
-  --heading-tracking: -0.02em;
-  --display-weight: 600;
-  --shadow-popover: 0 18px 48px rgb(0 0 0 / 0.58);
-  --scrim-bg: rgb(4 6 9 / 0.68);
-
-  color-scheme: dark;
-}
-
-:root[data-theme='lab-light'] {
-  /* Bright Clinic — Silver-Chrome Light Workstation */
-  --c-canvas: 234 237 241; /* #eaedf1 */
-  --c-surface-1: 255 255 255; /* #ffffff */
-  --c-surface-2: 241 244 248; /* #f1f4f8 */
-  --c-surface-3: 226 231 238; /* #e2e7ee */
-  --c-line: 204 211 220; /* #ccd3dc */
-  --c-line-strong: 164 174 188; /* #a4aebc */
-  --c-well: 8 10 13; /* Dark imaging monitor well preserved */
-
-  --c-ink-1: 18 22 28; /* #12161c */
-  --c-ink-2: 71 80 94; /* #47505e */
-  --c-ink-3: 105 116 132; /* #697484 */
-
-  --c-accent: 15 138 116; /* #0f8a74 — WCAG-AA clinical teal */
-  --c-accent-hover: 12 119 100; /* #0c7764 */
-  --c-accent-press: 9 99 83; /* #096353 */
-  --c-on-accent: 247 253 251; /* #f7fdfb */
-
-  --c-warn: 181 111 10; /* #b56f0a — high-contrast amber */
-  --c-danger: 199 42 42; /* #c72a2a — clinical crimson */
-  --c-info: 26 115 190; /* #1a73be */
-
-  --font-sans: 'Geist Variable', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
-  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
-  --radius-control: 8px;
-  --radius-panel: 12px;
-  --radius-chip: 9999px;
-  --card-border-alpha: 0.96;
-  --heading-tracking: -0.02em;
-  --display-weight: 600;
-  --shadow-popover: 0 16px 42px rgb(15 23 36 / 0.16);
-  --scrim-bg: rgb(15 23 36 / 0.44);
+  --card-border-alpha: 0.95;
+  --heading-tracking: -0.015em;
+  --display-weight: 500;
+  --shadow-popover: 0 18px 46px rgb(11 29 51 / 0.16);
+  --scrim-bg: rgb(11 29 51 / 0.44);
 
   color-scheme: light;
 }
 
-:root[data-theme='precision-slate'] {
-  /* Precision Console — Vulcanite & Glacier (Optical Instrument Aesthetic) */
-  --c-canvas: 14 15 18; /* #0e0f12 */
-  --c-surface-1: 20 22 26; /* #14161a */
-  --c-surface-2: 28 31 37; /* #1c1f25 */
-  --c-surface-3: 38 42 50; /* #262a32 */
-  --c-line: 46 51 60; /* #2e333c */
-  --c-line-strong: 72 79 92; /* #484f5c */
-  --c-well: 4 5 7; /* #040507 */
+:root[data-theme='vasa-midnight'] {
+  /* Vasa Midnight — Deep Nordic Navy Cath-Lab Room */
+  --c-canvas: 7 19 33; /* #071321 — Deep Midnight canvas */
+  --c-surface-1: 11 29 51; /* #0b1d33 — Midnight primary surface */
+  --c-surface-2: 17 40 68; /* #112844 — Recessed navy controls */
+  --c-surface-3: 25 55 90; /* #19375a — Hover / active surface */
+  --c-line: 30 58 92; /* #1e3a5c — Subtle navy rule */
+  --c-line-strong: 52 88 130; /* #345882 */
+  --c-well: 6 13 24; /* #060d18 */
+  --well-border: 30 58 92;
 
-  --c-ink-1: 238 243 246; /* #eef3f6 */
-  --c-ink-2: 183 192 202; /* #b7c0ca */
-  --c-ink-3: 134 143 156; /* #868f9c */
+  --c-ink-1: 238 243 246; /* #eef3f6 — Ice ink */
+  --c-ink-2: 176 195 212; /* #b0c3d4 */
+  --c-ink-3: 157 178 198; /* #9db2c6 — Slate-light ink */
 
-  --c-accent: 91 182 223; /* #5bb6df — glacier blue */
-  --c-accent-hover: 124 198 232; /* #7cc6e8 */
-  --c-accent-press: 63 156 199; /* #3f9cc7 */
-  --c-on-accent: 8 23 34; /* #081722 */
+  --c-accent: 127 200 232; /* #7fc8e8 — Signature Glacier */
+  --c-accent-hover: 155 214 240; /* #9bd6f0 */
+  --c-accent-press: 96 180 218; /* #60b4da */
+  --c-on-accent: 7 26 45; /* #071a2d */
 
-  --c-warn: 235 174 62; /* #ebae3e */
-  --c-danger: 229 90 84; /* #e55a54 */
+  --c-warn: 242 184 75; /* #f2b84b */
+  --c-danger: 240 100 100; /* #f06464 */
   --c-info: 127 200 232; /* #7fc8e8 */
 
-  --font-sans: 'Barlow', system-ui, -apple-system, 'Segoe UI', sans-serif;
-  --font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, monospace;
-  --radius-control: 4px;
-  --radius-panel: 6px;
-  --radius-chip: 3px;
-  --card-border-alpha: 0.92;
-  --heading-tracking: 0.01em;
-  --display-weight: 600;
-  --shadow-popover: 0 18px 48px rgb(0 0 0 / 0.64);
+  --font-sans: 'Outfit Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
+  --radius-control: 10px;
+  --radius-panel: 14px;
+  --radius-chip: 9999px;
+  --card-border-alpha: 0.72;
+  --heading-tracking: -0.015em;
+  --display-weight: 500;
+  --shadow-popover: 0 20px 54px rgb(2 8 18 / 0.65);
+  --scrim-bg: rgb(4 11 22 / 0.72);
+
+  color-scheme: dark;
+}
+
+:root[data-theme='vasa-graphite'] {
+  /* Vasa Graphite — Neutral Deep Graphite Console with Glacier Accent */
+  --c-canvas: 14 15 18; /* #0e0f12 */
+  --c-surface-1: 21 23 27; /* #15171b */
+  --c-surface-2: 29 32 38; /* #1d2026 */
+  --c-surface-3: 40 44 52; /* #282c34 */
+  --c-line: 48 53 63; /* #30353f */
+  --c-line-strong: 73 80 94; /* #49505e */
+  --c-well: 6 13 24; /* #060d18 */
+  --well-border: 48 53 63;
+
+  --c-ink-1: 238 243 246; /* #eef3f6 */
+  --c-ink-2: 176 184 195; /* #b0b8c3 */
+  --c-ink-3: 136 145 158; /* #88919e */
+
+  --c-accent: 127 200 232; /* #7fc8e8 — Glacier */
+  --c-accent-hover: 155 214 240; /* #9bd6f0 */
+  --c-accent-press: 96 180 218; /* #60b4da */
+  --c-on-accent: 7 26 45; /* #071a2d */
+
+  --c-warn: 242 184 75;
+  --c-danger: 240 100 100;
+  --c-info: 127 200 232;
+
+  --font-sans: 'Outfit Variable', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --font-mono: 'Geist Mono Variable', ui-monospace, SFMono-Regular, monospace;
+  --radius-control: 10px;
+  --radius-panel: 14px;
+  --radius-chip: 9999px;
+  --card-border-alpha: 0.78;
+  --heading-tracking: -0.015em;
+  --display-weight: 500;
+  --shadow-popover: 0 20px 52px rgb(0 0 0 / 0.62);
   --scrim-bg: rgb(5 7 10 / 0.72);
 
   color-scheme: dark;
 }
 
-/* Keep X-ray Cine, 3D Heart, CT MPR, IVUS/OCT & Mac-Lab image wells high-contrast in Bright Clinic */
-:root[data-theme='lab-light'] .cv-well {
-  --c-canvas: 14 15 17;
-  --c-surface-1: 21 23 26;
-  --c-surface-2: 31 35 41;
-  --c-surface-3: 43 48 56;
-  --c-line: 54 60 70;
-  --c-line-strong: 80 88 102;
-  --c-ink-1: 238 241 244;
-  --c-ink-2: 184 192 202;
-  --c-ink-3: 142 150 162;
-  --c-accent: 79 209 181;
-  --c-accent-hover: 109 224 200;
-  --c-accent-press: 56 186 158;
-  --c-on-accent: 6 36 29;
+/* Preserve deep Midnight (#060d18) high-contrast inner tokens inside every .cv-well
+   (X-ray Cine, 3D Heart, CT MPR, IVUS/OCT, StentBoost, Mac-Lab) even on Vasa Ice light mode */
+:root .cv-well,
+:root[data-theme='vasa-ice'] .cv-well {
+  --c-canvas: 6 13 24;
+  --c-surface-1: 11 24 42;
+  --c-surface-2: 18 37 62;
+  --c-surface-3: 27 53 86;
+  --c-line: 36 66 102;
+  --c-line-strong: 62 102 146;
+  --c-ink-1: 238 243 246;
+  --c-ink-2: 182 200 218;
+  --c-ink-3: 144 166 188;
+  --c-accent: 127 200 232;
+  --c-accent-hover: 155 214 240;
+  --c-accent-press: 96 180 218;
+  --c-on-accent: 7 26 45;
   --c-warn: 242 184 75;
   --c-danger: 240 100 100;
-  --c-info: 112 184 242;
+  --c-info: 127 200 232;
 }
 
 @layer base {
@@ -170,7 +168,7 @@
     color: rgb(var(--c-ink-1));
     font-family: var(--font-sans);
     font-size: 14px;
-    line-height: 1.4;
+    line-height: 1.42;
     font-variant-numeric: tabular-nums;
     -webkit-font-smoothing: antialiased;
     -moz-osx-font-smoothing: grayscale;
@@ -200,13 +198,13 @@
   }
 
   ::selection {
-    background: rgb(var(--c-accent) / 0.28);
+    background: rgb(var(--c-accent) / 0.26);
   }
 }
 
 @layer components {
   /* ========================================================================
-     CoroVIST v5 Core Primitives (.cv-*)
+     Vasa Nordic Core Primitives (.cv-*)
      ======================================================================== */
 
   /* ---------- Surfaces ---------- */
@@ -219,7 +217,7 @@
   .cv-inset {
     background: rgb(var(--c-surface-2));
     border-radius: var(--radius-control);
-    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / calc(var(--card-border-alpha) * 0.7));
+    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / calc(var(--card-border-alpha) * 0.72));
   }
 
   /* Imaging well: X-ray Cine, 3D Heart, CT MPR, IVUS/OCT, Mac-Lab ECG/Ao */
@@ -229,6 +227,7 @@
     border-radius: var(--radius-panel);
     overflow: hidden;
     color: rgb(var(--c-ink-1));
+    box-shadow: 0 0 0 1px rgb(var(--well-border) / 0.85);
   }
 
   .cv-popover {
@@ -280,14 +279,14 @@
     font-weight: 500;
     letter-spacing: 0.04em;
     text-transform: uppercase;
-    color: rgb(214 220 226);
+    color: rgb(226 234 242);
     text-shadow: 0 1px 2px rgb(0 0 0 / 0.85);
     pointer-events: none;
     user-select: none;
   }
 
   .cv-hud-dim {
-    color: rgb(156 164 176);
+    color: rgb(164 182 200);
   }
 
   /* ---------- Buttons ---------- */
@@ -309,7 +308,7 @@
     white-space: nowrap;
     cursor: pointer;
     user-select: none;
-    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / calc(var(--card-border-alpha) * 0.65));
+    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / calc(var(--card-border-alpha) * 0.72));
     transition:
       background-color 0.12s ease,
       color 0.12s ease,
@@ -321,7 +320,7 @@
   }
 
   .cv-btn:active {
-    background: rgb(var(--c-line-strong));
+    background: rgb(var(--c-line-strong) / 0.65);
   }
 
   .cv-btn:disabled,
@@ -343,7 +342,7 @@
 
   .cv-btn-lg {
     height: 44px;
-    padding: 0 20px;
+    padding: 0 22px;
     font-size: 14px;
     font-weight: 600;
     border-radius: var(--radius-control);
@@ -385,11 +384,17 @@
     color: rgb(var(--c-ink-2));
   }
 
-  /* Toggle currently on / active PCI device */
+  /* Active toggle / selected PCI device */
   .cv-btn-on {
-    background: rgb(var(--c-surface-3));
+    background: rgb(var(--c-surface-1));
     color: rgb(var(--c-ink-1));
-    box-shadow: inset 0 0 0 1.5px rgb(var(--c-accent) / 0.92);
+    box-shadow: inset 0 0 0 1.5px rgb(var(--c-accent) / 0.95);
+  }
+
+  :root[data-theme='vasa-midnight'] .cv-btn-on,
+  :root[data-theme='vasa-graphite'] .cv-btn-on,
+  .cv-well .cv-btn-on {
+    background: rgb(var(--c-surface-3));
   }
 
   .cv-btn-on:hover {
@@ -398,7 +403,7 @@
 
   /* Active X-ray beam / adenosine hyperemia / caution */
   .cv-btn-warn {
-    background: rgb(var(--c-warn) / 0.16);
+    background: rgb(var(--c-warn) / 0.15);
     color: rgb(var(--c-warn));
     box-shadow: inset 0 0 0 1.5px rgb(var(--c-warn) / 0.72);
   }
@@ -408,13 +413,13 @@
   }
 
   .cv-btn-danger {
-    background: rgb(var(--c-danger) / 0.14);
+    background: rgb(var(--c-danger) / 0.12);
     color: rgb(var(--c-danger));
     box-shadow: none;
   }
 
   .cv-btn-danger:hover {
-    background: rgb(var(--c-danger) / 0.22);
+    background: rgb(var(--c-danger) / 0.2);
   }
 
   .cv-btn-danger-solid {
@@ -425,7 +430,7 @@
   }
 
   .cv-btn-danger-solid:hover {
-    filter: brightness(1.08);
+    filter: brightness(1.07);
   }
 
   /* Coach highlight — gently draws the trainee's eye to the exact control to press next */
@@ -447,7 +452,7 @@
     min-width: 20px;
     height: 20px;
     padding: 0 5px;
-    border-radius: calc(var(--radius-control) * 0.65);
+    border-radius: calc(var(--radius-control) * 0.55);
     background: rgb(var(--c-surface-3));
     color: rgb(var(--c-ink-1));
     font-family: var(--font-mono);
@@ -458,7 +463,7 @@
   }
 
   .cv-btn-primary .cv-kbd {
-    background: rgb(var(--c-on-accent) / 0.16);
+    background: rgb(var(--c-on-accent) / 0.18);
     color: rgb(var(--c-on-accent));
   }
 
@@ -468,7 +473,7 @@
     align-items: center;
     gap: 6px;
     height: 22px;
-    padding: 0 8px;
+    padding: 0 9px;
     border-radius: var(--radius-chip);
     background: rgb(var(--c-surface-2));
     color: rgb(var(--c-ink-2));
@@ -484,12 +489,12 @@
   }
 
   .cv-chip-warn {
-    background: rgb(var(--c-warn) / 0.16);
+    background: rgb(var(--c-warn) / 0.15);
     color: rgb(var(--c-warn));
   }
 
   .cv-chip-danger {
-    background: rgb(var(--c-danger) / 0.15);
+    background: rgb(var(--c-danger) / 0.14);
     color: rgb(var(--c-danger));
   }
 
@@ -504,9 +509,9 @@
     align-items: center;
     gap: 2px;
     padding: 2px;
-    border-radius: calc(var(--radius-control) + 1px);
+    border-radius: calc(var(--radius-control) + 2px);
     background: rgb(var(--c-surface-2));
-    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / calc(var(--card-border-alpha) * 0.7));
+    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / calc(var(--card-border-alpha) * 0.72));
   }
 
   .cv-seg-item {
@@ -538,14 +543,16 @@
     background: rgb(var(--c-surface-1));
     color: rgb(var(--c-ink-1));
     box-shadow:
-      0 0 0 1px rgb(var(--c-line) / 0.8),
-      0 1px 2px rgb(0 0 0 / 0.22);
+      0 0 0 1px rgb(var(--c-line) / 0.85),
+      0 1px 2px rgb(11 29 51 / 0.12);
   }
 
-  :root[data-theme='cath-dark'] .cv-seg-item[aria-pressed='true'],
-  :root[data-theme='cath-dark'] .cv-seg-item[aria-selected='true'] {
+  :root[data-theme='vasa-midnight'] .cv-seg-item[aria-pressed='true'],
+  :root[data-theme='vasa-midnight'] .cv-seg-item[aria-selected='true'],
+  :root[data-theme='vasa-graphite'] .cv-seg-item[aria-pressed='true'],
+  :root[data-theme='vasa-graphite'] .cv-seg-item[aria-selected='true'] {
     background: rgb(var(--c-surface-3));
-    box-shadow: 0 1px 2px rgb(0 0 0 / 0.35);
+    box-shadow: 0 1px 2px rgb(0 0 0 / 0.32);
   }
 
   .cv-seg-item:disabled {
@@ -600,10 +607,16 @@
     padding: 0 10px;
     border: 0;
     border-radius: var(--radius-control);
-    background: rgb(var(--c-surface-2));
+    background: rgb(var(--c-surface-1));
     color: rgb(var(--c-ink-1));
     font-size: 13px;
-    box-shadow: inset 0 0 0 1px rgb(var(--c-line) / calc(var(--card-border-alpha) * 0.7));
+    box-shadow: inset 0 0 0 1px rgb(var(--c-line));
+  }
+
+  :root[data-theme='vasa-midnight'] .cv-input,
+  :root[data-theme='vasa-graphite'] .cv-input,
+  .cv-well .cv-input {
+    background: rgb(var(--c-surface-2));
   }
 
   .cv-link {
@@ -618,8 +631,7 @@
   }
 
   /* ========================================================================
-     Legacy v4 Compatibility Aliases (.hosp-*) — mapped to CoroVIST v5 tokens
-     so unmigrated screens stay 100% theme-consistent during Wave 2 migration.
+     Legacy Compatibility Aliases (.hosp-*) — mapped to Vasa tokens
      ======================================================================== */
 
   .hosp-panel {
@@ -769,7 +781,7 @@ input[type='range'].cv-slider:hover::-moz-range-thumb {
 /* ---------- Slim scrollbars ---------- */
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgb(var(--c-surface-3)) transparent;
+  scrollbar-color: rgb(var(--c-line-strong) / 0.6) transparent;
 }
 
 ::-webkit-scrollbar {
@@ -782,7 +794,7 @@ input[type='range'].cv-slider:hover::-moz-range-thumb {
 }
 
 ::-webkit-scrollbar-thumb {
-  background: rgb(var(--c-surface-3));
+  background: rgb(var(--c-line-strong) / 0.55);
   border-radius: 9999px;
   border: 2px solid transparent;
   background-clip: content-box;

@@ -1,8 +1,8 @@
 /**
- * CoroVIST v5 shared cardiology UI primitives.
+ * Vasa (Vasa Labs) shared cardiology UI primitives.
  *
  * Every screen composes these primitives so the entire cath lab feels calm, unified,
- * and legible across all 3 themes (`cath-dark`, `lab-light`, `precision-slate`).
+ * and legible across all 3 Nordic themes (`vasa-ice`, `vasa-midnight`, `vasa-graphite`).
  * Styling lives in `src/index.css` (`.cv-*` classes) and Tailwind semantic tokens
  * (`bg-canvas`, `bg-surface-1..3`, `text-ink-1..3`, `border-line`, `accent`, `warn`, `danger`, `info`).
  */
@@ -438,42 +438,39 @@ export function Dialog({
 }
 
 /* -------------------------------------------------------------------------- */
-/* CoroVIST Cardiac Emblem, Wordmark & Theme Switcher                          */
+/* Vasa Bifurcation Mark, Wordmark & Theme Switcher                            */
 /* -------------------------------------------------------------------------- */
 
-/** Crisp cardiac heart + coronary ECG pulse emblem rendered with theme semantic tokens. */
-export function CoroMark({ size = 24, className }: { size?: number; className?: string }) {
+/** Official Vasa Bifurcation Mark (V-monogram + coronary branch & Glacier node). */
+export function CoroMark({ size = 26, className }: { size?: number; className?: string }) {
   return (
     <svg
       width={size}
       height={size}
-      viewBox="0 0 32 32"
+      viewBox="0 0 64 64"
       fill="none"
       aria-hidden="true"
-      className={cx('shrink-0', className)}
+      className={cx('shrink-0 text-ink-1', className)}
     >
-      <rect width="32" height="32" rx="8" className="fill-surface-2 stroke-line" strokeWidth="1" />
       <path
-        d="M16 25C10.6 20.6 6.8 16.6 6.8 12.4a5.0 5.0 0 0 1 9.2-2.8 5.0 5.0 0 0 1 9.2 2.8c0 4.2-3.8 8.2-9.2 12.6Z"
-        className="stroke-ink-1/90"
-        strokeWidth="1.75"
-        strokeLinejoin="round"
-      />
-      <path
-        d="M8.8 15.5h4l1.8-3.8 2.4 6.6 1.9-2.8h4.3"
-        className="stroke-accent"
-        strokeWidth="2.1"
+        d="M14 12 L32 52 L50 12 M41.5 31 L54 26"
+        stroke="currentColor"
+        strokeWidth="3.2"
+        fill="none"
         strokeLinecap="round"
         strokeLinejoin="round"
       />
+      <circle cx="54" cy="26" r="3.4" fill="#7fc8e8" />
     </svg>
   );
 }
 
+export const VasaMark = CoroMark;
+
 export function CoroWordmark({
   className,
   showTagline = false,
-  tagline = 'Cardiac Cath Lab Simulator',
+  tagline = 'Quiet hands. Clear vessels.',
 }: {
   className?: string;
   showTagline?: boolean;
@@ -481,9 +478,9 @@ export function CoroWordmark({
 }) {
   return (
     <span className={cx('inline-flex items-center gap-2 select-none', className)}>
-      <CoroMark size={24} />
-      <span className="text-[16px] font-semibold tracking-tight text-ink-1">
-        Coro<span className="text-accent">VIST</span>
+      <CoroMark size={26} />
+      <span className="text-[20px] font-light leading-none tracking-[0.02em] text-ink-1">
+        Vasa
       </span>
       {showTagline ? (
         <span className="hidden border-l border-line pl-2.5 text-12 text-ink-3 md:inline">
@@ -494,7 +491,9 @@ export function CoroWordmark({
   );
 }
 
-/** Compact header dropdown for switching between the 3 cardiology console themes live. */
+export const VasaWordmark = CoroWordmark;
+
+/** Compact header dropdown for switching between Vasa Ice, Vasa Midnight & Vasa Graphite. */
 export function ThemeSwitcher({
   compact = false,
   align = 'right',
@@ -533,7 +532,7 @@ export function ThemeSwitcher({
         type="button"
         aria-haspopup="menu"
         aria-expanded={open}
-        title="Switch console appearance & typography"
+        title="Switch Vasa console appearance"
         onClick={() => setOpen((v) => !v)}
         className={cx(
           'cv-btn',
@@ -562,14 +561,14 @@ export function ThemeSwitcher({
       {open ? (
         <div
           role="menu"
-          aria-label="Select console theme"
+          aria-label="Select Vasa theme"
           className={cx(
             'cv-popover cv-rise absolute top-full z-50 mt-1.5 w-[296px] p-1.5',
             align === 'right' ? 'right-0' : 'left-0'
           )}
         >
           <div className="flex items-center justify-between px-2.5 pb-1.5 pt-1 font-mono text-11 uppercase tracking-wider text-ink-3">
-            <span>Console Theme</span>
+            <span>Vasa Theme</span>
             <span>{theme.fontSummary}</span>
           </div>
           <div className="space-y-0.5">
@@ -589,7 +588,7 @@ export function ThemeSwitcher({
                   className={cx(
                     'flex w-full items-center gap-2.5 rounded-control px-2.5 py-2 text-left transition-colors',
                     active
-                      ? 'bg-surface-3 text-ink-1'
+                      ? 'bg-surface-2 text-ink-1 ring-1 ring-inset ring-accent/70'
                       : 'text-ink-2 hover:bg-surface-2 hover:text-ink-1'
                   )}
                 >
@@ -619,11 +618,11 @@ export function ThemeSwitcher({
   );
 }
 
-/** Inline theme radio list designed for the `More → Settings` drawer. */
+/** Inline Vasa theme radio list designed for the `More → Settings` drawer. */
 export function ThemePickerList() {
   const [theme, setTheme] = useCoroTheme();
   return (
-    <div className="space-y-1.5" role="radiogroup" aria-label="Console theme">
+    <div className="space-y-1.5" role="radiogroup" aria-label="Vasa console theme">
       {CORO_THEME_ORDER.map((id) => {
         const def = CORO_THEMES[id];
         const active = id === theme.id;
@@ -637,7 +636,7 @@ export function ThemePickerList() {
             className={cx(
               'flex w-full cursor-pointer items-center gap-2.5 rounded-control border-0 px-2.5 py-2 text-left transition-colors',
               active
-                ? 'bg-surface-3 text-ink-1 ring-[1.5px] ring-inset ring-accent/90'
+                ? 'bg-surface-1 text-ink-1 ring-[1.5px] ring-inset ring-accent/90'
                 : 'bg-surface-2 text-ink-2 hover:bg-surface-3 hover:text-ink-1'
             )}
           >

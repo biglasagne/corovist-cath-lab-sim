@@ -1,12 +1,12 @@
 /**
- * CoroVIST v5 Calm Cath Lab Procedure Screen.
+ * Vasa Calm Cath Lab Procedure Screen.
  *
  * Top to bottom:
- *   1. Minimalist 52 px top bar (Back to Cases · Case · 5-step Phase Stepper · 3 stats · Theme/Audio/Help/More/Finish)
- *   2. Monitor bay (Left: Real-CT Fluoroscopy + sleek Mac-Lab strip; Right: tabbed 3D Heart / IVUS / OCT / StentBoost; plus 380 px More drawer)
+ *   1. Minimalist 52 px Vasa top bar (Back to Cases · Vasa mark · Case · active-only Stepper · Time/Dye · Theme/Audio/Help/More/Finish)
+ *   2. Monitor bay (Left: dark Real-CT Fluoroscopy + sleek Mac-Lab strip; Right: crisp companion card with dark 3D Heart / IVUS / OCT / StentBoost well; plus 380 px Vasa Controls drawer)
  *   3. Optional 15 fps Cine Replay bar (progressively disclosed only while replaying)
  *   4. CardiacCoachBar (the single plain-English "what to do next" guidance surface)
- *   5. Calm 3-group CathLabDeck (Equipment · Move & Steer · Cath Lab Actions + contextual Balloon Pressure)
+ *   5. Calm 3-group CathLabDeck (Equipment · Move & Steer · Actions + contextual Balloon pressure)
  */
 import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
@@ -1033,14 +1033,14 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
             className="shrink-0 !px-2"
             icon={<ArrowLeft className="h-4 w-4" aria-hidden="true" />}
             onClick={onBackToCases}
-            title="Return to Cath Lab Cases"
+            title="Return to Vasa Cases"
           >
             Cases
           </Button>
-          <span className="inline-flex shrink-0 items-center gap-1.5 border-l border-line pl-2.5">
+          <span className="inline-flex shrink-0 items-center gap-1.5 border-l border-line pl-2.5" title="Vasa — Quiet hands. Clear vessels.">
             <CoroMark size={20} />
-            <span className="hidden text-14 font-semibold tracking-tight text-ink-1 2xl:inline">
-              Coro<span className="text-accent">VIST</span>
+            <span className="hidden text-[16px] font-light tracking-[0.02em] text-ink-1 2xl:inline">
+              Vasa
             </span>
           </span>
           <span
@@ -1065,7 +1065,7 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
           </div>
         ) : null}
 
-        {/* Right: Quiet 3-Stat Telemetry Strip + Utility Actions */}
+        {/* Right: Calm Simplified Telemetry (Time · Dye, plus X-ray when detailedHud ON) + Utility Actions */}
         <div className="flex shrink-0 items-center gap-3">
           <div className="hidden shrink-0 items-center gap-3 text-12 md:flex">
             <span className="whitespace-nowrap text-ink-3" title="Elapsed procedure time">
@@ -1074,23 +1074,25 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
                 {formatClock(metrics.procedureElapsedSec)}
               </span>
             </span>
-            <span
-              className={cx(
-                'whitespace-nowrap',
-                beamOn ? 'text-warn cv-alarm' : 'text-ink-3'
-              )}
-              title="Total fluoroscopy + cine X-ray time"
-            >
-              X-ray{' '}
-              <span className={cx('ml-0.5 font-mono font-medium', beamOn ? 'text-warn' : 'text-ink-1')}>
-                {formatClock(metrics.fluoroTimeSec + metrics.cineTimeSec)}
+            {prefs.detailedHud ? (
+              <span
+                className={cx(
+                  'whitespace-nowrap',
+                  beamOn ? 'text-warn cv-alarm' : 'text-ink-3'
+                )}
+                title="Total fluoroscopy + cine X-ray time (also in More → Imaging & Dose)"
+              >
+                X-ray{' '}
+                <span className={cx('ml-0.5 font-mono font-medium', beamOn ? 'text-warn' : 'text-ink-1')}>
+                  {formatClock(metrics.fluoroTimeSec + metrics.cineTimeSec)}
+                </span>
               </span>
-            </span>
+            ) : null}
             <span
               className="whitespace-nowrap text-ink-3"
               title={`Iodinated contrast dye used · Kidney safety limit ${contrastBudget} mL (3× eGFR)`}
             >
-              Contrast{' '}
+              Dye{' '}
               <span
                 className={cx(
                   'ml-0.5 font-mono font-medium',
@@ -1175,10 +1177,10 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
           <MacLabMonitor hemo={simState.hemo} complications={simState.complications} />
         </div>
 
-        {/* Right Companion Monitor Well (3D Heart / IVUS / OCT / StentBoost — hidden in Exam) */}
+        {/* Right Companion Monitor (theme-native header + crisp dark diagnostic well — hidden in Exam) */}
         {!isExam ? (
-          <aside className="cv-well flex w-[368px] shrink-0 flex-col overflow-hidden xl:w-[408px]">
-            <div className="shrink-0 border-b border-line/70 bg-surface-1 p-1.5">
+          <aside className="cv-card flex w-[368px] shrink-0 flex-col overflow-hidden xl:w-[408px]">
+            <div className="shrink-0 border-b border-line bg-surface-1 p-1.5">
               <Segmented
                 value={simState.auxPanelMode}
                 options={auxOptions}
@@ -1189,7 +1191,7 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
               />
             </div>
 
-            <div className="relative min-h-0 flex-1 bg-well overflow-hidden">
+            <div className="cv-well relative min-h-0 flex-1 overflow-hidden !rounded-none !border-0">
               {simState.auxPanelMode === 'heart3d' ? (
                 <BeatingHeart3D
                   cardiacCase={cardiacCase}

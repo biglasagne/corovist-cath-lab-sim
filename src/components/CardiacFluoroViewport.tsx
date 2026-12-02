@@ -430,7 +430,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
   const hasPinsAvailable =
     !simState.examMode && !replayFrameUrl && (effectivePins.length > 0 || Boolean(effectiveAnnotation?.qca));
   const formattedAngleTag = orient.angleTag.replace(/\s+(CRAN|CAUD)/, ' · $1');
-  const hudPillBackdrop = 'bg-black/80 backdrop-blur-[2px] border border-white/20';
+  const hudPillBackdrop = 'bg-[#060d18]/80 backdrop-blur-[2px] border border-white/20';
 
   return (
     <div
@@ -442,7 +442,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
       onWheel={handleWheel}
       onDoubleClick={handleDoubleClick}
       onContextMenu={(e) => e.preventDefault()}
-      className={`cv-well w-full h-full min-h-[220px] border border-line/70 select-none cursor-grab active:cursor-grabbing ${className}`}
+      className={`cv-well w-full h-full min-h-[220px] border border-line/80 shadow-sm select-none cursor-grab active:cursor-grabbing ${className}`}
     >
       {/* Primary Live Cardiac Cine Canvas */}
       <canvas
@@ -464,13 +464,13 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
       <div className="pointer-events-none absolute top-2.5 left-3 max-w-[calc(100%-190px)] flex flex-col gap-1 z-10">
         <div className="flex items-center gap-1.5 flex-wrap">
           {replayFrameUrl ? (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-black/80 backdrop-blur-[2px] border border-info/60 cv-hud text-white">
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-[#060d18]/80 backdrop-blur-[2px] border border-info/60 cv-hud text-white">
               <Film className="w-3 h-3 text-info shrink-0" />
               <span>{calmModeLabel}</span>
             </span>
           ) : (
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-black/80 backdrop-blur-[2px] border cv-hud ${
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-[#060d18]/80 backdrop-blur-[2px] border cv-hud ${
                 liveXray
                   ? 'border-warn/80 text-warn'
                   : isRoadmap
@@ -503,19 +503,19 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
           )}
 
           {detailedHud && tubeTelemetry.realCt && !simState.examMode && !replayFrameUrl && (
-            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-black/80 backdrop-blur-[2px] border border-info/50 text-info">
+            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-[#060d18]/80 backdrop-blur-[2px] border border-info/50 text-info">
               REAL CT
             </span>
           )}
 
           {detailedHud && simState.kinematics.breathHoldActive && !replayFrameUrl && (
-            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-black/80 backdrop-blur-[2px] border border-white/20 text-info">
+            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-[#060d18]/80 backdrop-blur-[2px] border border-white/20 text-info">
               BREATH-HOLD
             </span>
           )}
 
           {simState.examMode && (
-            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-black/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0]">
+            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-[#060d18]/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0]">
               EXAM
             </span>
           )}
@@ -533,7 +533,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
               className={`pointer-events-auto cv-btn cv-btn-sm h-[22px] px-2 text-[10.5px] font-mono ${
                 pinsVisible
                   ? 'cv-btn-on'
-                  : 'bg-black/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0] hover:text-white hover:bg-black/90'
+                  : 'bg-[#060d18]/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0] hover:text-white hover:bg-black/90'
               }`}
             >
               <MapPin className="w-2.5 h-2.5" />
@@ -700,7 +700,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
                 className={`pointer-events-auto cv-btn cv-btn-sm h-[24px] px-2 text-[11px] ${
                   pinsVisible
                     ? 'cv-btn-on'
-                    : 'bg-black/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0] hover:text-white hover:bg-black/90'
+                    : 'bg-[#060d18]/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0] hover:text-white hover:bg-black/90'
                 }`}
               >
                 <MapPin className="w-3 h-3" />

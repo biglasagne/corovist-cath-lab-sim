@@ -16,7 +16,7 @@ import {
 } from 'lucide-react';
 import type { AnatomyMeshPartKey, CardiacCase, SegLabelId } from '../types/coronary';
 import type { CasePrepTab } from './procedureTypes';
-import { getCardiacCasePlainCopy, type CardiacCasePlainCopy } from '../data/cardiacGlossary';
+import { getCardiacCasePlainCopy } from '../data/cardiacGlossary';
 import { useCoroPrefs } from '../state/coroPrefs';
 import { BeatingHeart3D } from './BeatingHeart3D';
 import {
@@ -32,7 +32,6 @@ import {
   SectionLabel,
   Segmented,
   cx,
-  type ChipTone,
   type SegmentedOption,
 } from './coroUi';
 
@@ -53,8 +52,16 @@ type LaunchMode = 'guided' | 'exam';
 type CtAuditLayout = 'split' | 'full';
 
 const MODE_OPTIONS: ReadonlyArray<SegmentedOption<LaunchMode>> = [
-  { value: 'guided', label: 'Guided', title: 'Live step-by-step cardiology coach, 3D heart, IVUS/OCT & StentBoost' },
-  { value: 'exam', label: 'Exam', title: 'No coach or companion views — scored independently' },
+  {
+    value: 'guided',
+    label: 'Guided',
+    title: 'Step-by-step cardiology coach, 3D heart, IVUS/OCT & StentBoost',
+  },
+  {
+    value: 'exam',
+    label: 'Exam',
+    title: 'Vasa Exam — no coach or companion views, scored independently',
+  },
 ];
 
 const CT_LAYOUT_OPTIONS: ReadonlyArray<SegmentedOption<CtAuditLayout>> = [
@@ -102,46 +109,40 @@ function patientHeroSubtitle(c: CardiacCase): string {
         ? 'Acute inferior heart attack'
         : 'Acute anterior heart attack'
       : c.shouldDeferPci
-        ? 'Borderline coronary narrowing (physiology check)'
+        ? 'Borderline narrowing · check physiology first'
         : c.clinicalSyndrome === 'CTO PCI'
-          ? 'Chronic 100% coronary blockage'
+          ? 'Chronic 100% blockage'
           : c.clinicalSyndrome === 'Bypass Graft PCI'
             ? 'Post-bypass vein graft narrowing'
             : c.clinicalSyndrome === 'Aneurysm / Diagnostic'
-              ? 'Adult Kawasaki coronary aneurysm'
+              ? 'Giant coronary aneurysm'
               : c.clinicalSyndrome === 'Bifurcation PCI'
-                ? 'Coronary branch-fork narrowing'
+                ? 'Branch-fork narrowing'
                 : 'Tight coronary narrowing';
   const sourcePhrase = c.isUpcomingCase
-    ? 'Your custom rehearsal case'
+    ? 'Custom rehearsal'
     : c.hasRealCtMpr
-      ? 'Full 3D human cardiac CT'
+      ? 'Full 3D human CT'
       : 'Real human CT anatomy';
   return `${c.patientAge}-year-old ${sexWord} · ${syndromePhrase} · ${sourcePhrase}`;
 }
 
 function shortCaseMeta(c: CardiacCase): string {
-  const syndromeShort =
+  const plainSyndrome =
     c.clinicalSyndrome === 'STEMI'
-      ? 'STEMI'
+      ? 'Heart attack'
       : c.shouldDeferPci
-        ? 'Physiology'
+        ? 'Physiology check'
         : c.clinicalSyndrome === 'CTO PCI'
-          ? 'CTO'
+          ? 'Chronic 100% blockage'
           : c.clinicalSyndrome === 'Bypass Graft PCI'
-            ? 'CABG SVG'
+            ? 'Bypass vein graft'
             : c.clinicalSyndrome === 'Bifurcation PCI'
-              ? 'Bifurcation'
+              ? 'Branch fork'
               : c.clinicalSyndrome === 'Aneurysm / Diagnostic'
-                ? 'Aneurysm'
-                : c.clinicalSyndrome;
-  return `${c.patientAge} ${c.patientSex} · ${syndromeShort} · ${Math.round(c.initialLesion.initialStenosisPct)}%`;
-}
-
-function difficultyTone(diff: CardiacCasePlainCopy['difficulty']): ChipTone {
-  if (diff === 'Beginner') return 'accent';
-  if (diff === 'Advanced') return 'warn';
-  return 'neutral';
+                ? 'Giant aneurysm'
+                : `${Math.round(c.initialLesion.initialStenosisPct)}% narrowing`;
+  return `${c.patientAge} ${c.patientSex} · ${plainSyndrome}`;
 }
 
 /** Synthesizes a clean 3-beat Lead II ECG SVG path reflecting baseline ST elevation. */
@@ -200,8 +201,8 @@ function BriefCard({
   children: React.ReactNode;
 }) {
   return (
-    <section className="cv-card p-3.5">
-      <SectionLabel right={right} className="mb-2">
+    <section className="cv-card p-4">
+      <SectionLabel right={right} className="mb-2.5">
         {label}
       </SectionLabel>
       {children}
@@ -221,7 +222,7 @@ function GlanceRow({
   tone?: 'accent' | 'warn';
 }) {
   return (
-    <div className="flex items-baseline justify-between gap-3 py-1" title={title}>
+    <div className="flex items-baseline justify-between gap-3 py-1.5" title={title}>
       <dt className="text-12 text-ink-2">{label}</dt>
       <dd
         className={cx(
@@ -293,19 +294,23 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
 
   const tabOptions = useMemo<ReadonlyArray<SegmentedOption<CasePrepTab>>>(() => {
     const opts: Array<SegmentedOption<CasePrepTab>> = [
-      { value: 'briefing', label: 'Briefing', title: 'Plain-English patient summary, plan, ECG, and 3D heart' },
+      {
+        value: 'briefing',
+        label: 'Briefing',
+        title: 'Patient summary, cath-lab plan, Lead II ECG, and 3D heart',
+      },
     ];
     if (hasCtMpr && !isExam) {
       opts.push({
         value: 'ct_audit',
         label: 'CT & AI Segmentation',
-        title: 'Inspect real 3-plane Cardiac CT slices, 8-structure segmentation mask, and synchronized 3D heart',
+        title: 'Inspect real 3-plane Cardiac CT slices, 8-structure mask, and synchronized 3D heart',
       });
     }
     opts.push({
       value: 'scores',
       label: 'Full clinical scores',
-      title: 'QCA landing zones, SYNTAX I, Fujino calcium, J-CTO, dataset provenance, and clone tool',
+      title: 'QCA landing zones, SYNTAX I, Fujino calcium, J-CTO, provenance, and clone tool',
     });
     return opts;
   }, [hasCtMpr, isExam]);
@@ -325,10 +330,10 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
     setVisibleLabels((prev) => ({ ...prev, [id]: !prev[id] }));
   };
 
-  // Group sidebar cases cleanly
+  // Group sidebar cases cleanly: Start here (2) · Common Cases (5) · Complex & Bypass (6) · Your Cases
   const groupedCases = useMemo(() => {
     const start: CardiacCase[] = [];
-    const core: CardiacCase[] = [];
+    const common: CardiacCase[] = [];
     const complex: CardiacCase[] = [];
     const upcoming: CardiacCase[] = [];
 
@@ -339,15 +344,15 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
       }
       const copy = getCardiacCasePlainCopy(c);
       if (copy.group === 'start') start.push(c);
-      else if (copy.group === 'core') core.push(c);
+      else if (copy.group === 'core') common.push(c);
       else complex.push(c);
     }
-    return { start, core, complex, upcoming };
+    return { start, common, complex, upcoming };
   }, [cases]);
 
   const activeCopy = useMemo(() => getCardiacCasePlainCopy(activeCase), [activeCase]);
   const ecgPath = useMemo(
-    () => buildPreviewEcgPath(activeCase.baselineStElevationMm, 340, 50),
+    () => buildPreviewEcgPath(activeCase.baselineStElevationMm, 340, 44),
     [activeCase.baselineStElevationMm]
   );
 
@@ -375,6 +380,15 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
     const copy = getCardiacCasePlainCopy(c);
     const hasCt = Boolean(c.hasRealCtMpr || c.ctMprUrl || c.inlineMprNiiGzBytes);
 
+    // At most one quiet badge per sidebar card for calm Nordic scanability
+    const singleBadge = copy.startHere
+      ? { label: 'Start here', tone: 'accent' as const }
+      : hasCt
+        ? { label: 'Full 3D CT', tone: 'info' as const }
+        : c.isUpcomingCase
+          ? { label: 'Custom', tone: 'info' as const }
+          : null;
+
     return (
       <div
         key={c.id}
@@ -389,85 +403,61 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
           }
         }}
         className={cx(
-          'group block w-full cursor-pointer rounded-panel px-3 py-2.5 text-left transition-colors duration-150',
+          'group block w-full cursor-pointer rounded-panel px-3.5 py-2.5 text-left transition-colors duration-150',
           selected
-            ? 'bg-surface-3 ring-[1.5px] ring-inset ring-accent/90'
-            : 'bg-surface-1 hover:bg-surface-2'
+            ? 'bg-surface-1 shadow-sm ring-[1.5px] ring-inset ring-accent/90'
+            : 'bg-surface-1/60 hover:bg-surface-1'
         )}
       >
         <div className="truncate text-13 font-medium text-ink-1" title={copy.plainTitle}>
           {copy.plainTitle}
         </div>
-        <div
-          className={cx(
-            'mt-0.5 truncate text-12',
-            selected ? 'text-ink-2' : 'text-ink-3'
-          )}
-        >
-          {shortCaseMeta(c)}
-        </div>
-        <div className="mt-2 flex flex-wrap items-center justify-between gap-1.5">
-          <div className="flex flex-wrap items-center gap-1.5">
-            {copy.startHere ? (
-              <Chip tone="accent" className="!h-[20px] !text-11">
-                Start here
-              </Chip>
-            ) : null}
-            <Chip
-              tone={difficultyTone(copy.difficulty)}
-              className={cx('!h-[20px] !text-11', selected && '!bg-surface-1')}
-            >
-              {copy.difficulty}
+        <div className="mt-1 flex items-center justify-between gap-2">
+          <span className={cx('truncate text-12', selected ? 'text-ink-2' : 'text-ink-3')}>
+            {shortCaseMeta(c)}
+          </span>
+          {singleBadge ? (
+            <Chip tone={singleBadge.tone} className="!h-[19px] shrink-0 !px-2 !text-11">
+              {singleBadge.label}
             </Chip>
-            {hasCt ? (
-              <Chip tone="info" className="!h-[20px] !text-11">
-                Full 3D CT
-              </Chip>
-            ) : !c.isUpcomingCase && !copy.startHere ? (
-              <Chip className={cx('!h-[20px] !text-11', selected && '!bg-surface-1')}>Real CT</Chip>
-            ) : c.isUpcomingCase ? (
-              <Chip tone="info" className="!h-[20px] !text-11">
-                Custom
-              </Chip>
-            ) : null}
-          </div>
-
-          {c.isUpcomingCase ? (
-            <div
-              className={cx(
-                'flex items-center gap-0.5 transition-opacity',
-                selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
-              )}
-              onClick={(e) => e.stopPropagation()}
-            >
-              <IconButton
-                label="Edit case"
-                size="sm"
-                className="!h-6 !w-6"
-                onClick={() => onEditUpcomingCase(c)}
-              >
-                <Pencil className="h-3 w-3" />
-              </IconButton>
-              <IconButton
-                label="Export .corovist.json"
-                size="sm"
-                className="!h-6 !w-6"
-                onClick={() => onExportUpcomingCase(c)}
-              >
-                <Download className="h-3 w-3" />
-              </IconButton>
-              <IconButton
-                label="Delete case"
-                size="sm"
-                variant="danger"
-                className="!h-6 !w-6"
-                onClick={() => onDeleteUpcomingCase(c.id)}
-              >
-                <Trash2 className="h-3 w-3" />
-              </IconButton>
-            </div>
           ) : null}
         </div>
+
+        {c.isUpcomingCase ? (
+          <div
+            className={cx(
+              'mt-2 flex items-center justify-end gap-0.5 border-t border-line/60 pt-1.5 transition-opacity',
+              selected ? 'opacity-100' : 'opacity-0 group-hover:opacity-100'
+            )}
+            onClick={(e) => e.stopPropagation()}
+          >
+            <IconButton
+              label="Edit case"
+              size="sm"
+              className="!h-6 !w-6"
+              onClick={() => onEditUpcomingCase(c)}
+            >
+              <Pencil className="h-3 w-3" />
+            </IconButton>
+            <IconButton
+              label="Export .vasa.json"
+              size="sm"
+              className="!h-6 !w-6"
+              onClick={() => onExportUpcomingCase(c)}
+            >
+              <Download className="h-3 w-3" />
+            </IconButton>
+            <IconButton
+              label="Delete case"
+              size="sm"
+              variant="danger"
+              className="!h-6 !w-6"
+              onClick={() => onDeleteUpcomingCase(c.id)}
+            >
+              <Trash2 className="h-3 w-3" />
+            </IconButton>
+          </div>
+        ) : null}
       </div>
     );
   };
@@ -483,23 +473,21 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
 
   return (
     <div className="flex min-h-0 flex-1 overflow-hidden bg-canvas select-none">
-      {/* LEFT SIDEBAR — Clean Grouped Cath Lab Cases */}
-      <aside className="flex min-h-0 w-[296px] shrink-0 flex-col border-r border-line/70 bg-canvas min-[1360px]:w-[312px]">
-        <div className="shrink-0 px-4 pb-2.5 pt-3">
-          <h1 className="m-0 text-20 font-semibold tracking-tight text-ink-1">Cath Lab Cases</h1>
-          <p className="m-0 mt-0.5 text-13 text-ink-2">Real human coronary anatomy.</p>
+      {/* LEFT SIDEBAR — Serene Grouped Vasa Cases */}
+      <aside className="flex min-h-0 w-[296px] shrink-0 flex-col border-r border-line bg-canvas min-[1360px]:w-[312px]">
+        <div className="shrink-0 px-4 pb-2.5 pt-3.5">
+          <h1 className="m-0 text-20 font-medium tracking-tight text-ink-1">Vasa Cases</h1>
+          <p className="m-0 mt-0.5 text-13 text-ink-3">Real human coronary anatomy.</p>
         </div>
 
         <div ref={caseListRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-3 pb-3">
           {groupedCases.start.length > 0 ? (
-            <CaseGroup label="Recommended to start">
-              {groupedCases.start.map(renderSidebarCard)}
-            </CaseGroup>
+            <CaseGroup label="Start here">{groupedCases.start.map(renderSidebarCard)}</CaseGroup>
           ) : null}
 
-          {groupedCases.core.length > 0 ? (
-            <CaseGroup label="Core PCI & Physiology">
-              {groupedCases.core.map(renderSidebarCard)}
+          {groupedCases.common.length > 0 ? (
+            <CaseGroup label="Common Cases">
+              {groupedCases.common.map(renderSidebarCard)}
             </CaseGroup>
           ) : null}
 
@@ -510,19 +498,19 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
           ) : null}
 
           {groupedCases.upcoming.length > 0 ? (
-            <CaseGroup label="Your Upcoming Cases">
+            <CaseGroup label="Your Cases">
               {groupedCases.upcoming.map(renderSidebarCard)}
             </CaseGroup>
           ) : null}
         </div>
 
-        <div className="shrink-0 border-t border-line/70 px-3 py-2.5">
+        <div className="shrink-0 border-t border-line px-3 py-2.5">
           <Button
             variant="secondary"
             className="w-full !justify-start"
             icon={<Plus className="h-4 w-4 text-accent" />}
             onClick={() => onOpenUpcomingModal('import')}
-            title="Import a local Cardiac CT (.nii.gz/.nrrd/.dcm), 3D mesh (.vtp/.stl), 2D angiogram, or build a custom case"
+            title="Import a Cardiac CT (.nii.gz/.nrrd/.dcm), 3D mesh (.vtp/.stl), 2D angiogram, or build a custom case"
           >
             Import or build a case…
           </Button>
@@ -533,7 +521,7 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
       </aside>
 
       {/* RIGHT BRIEFING WORKSPACE */}
-      <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden px-4 py-3">
+      <main className="flex min-w-0 flex-1 flex-col gap-3 overflow-hidden px-5 py-3.5">
         {/* Hero Header Row */}
         <header className="flex shrink-0 flex-wrap items-center justify-between gap-3">
           <div className="min-w-0 flex-1">
@@ -574,16 +562,16 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
 
         {/* First-Visit Welcome Banner (order-first renders above hero while keeping Start case first in DOM) */}
         {!prefs.welcomed ? (
-          <div className="cv-rise order-first flex shrink-0 items-center gap-3 rounded-panel border border-accent/25 bg-accent/10 py-2.5 pl-4 pr-2">
+          <div className="cv-rise order-first flex shrink-0 items-center gap-3 rounded-panel border border-accent/30 bg-accent/10 py-2.5 pl-4 pr-2">
             <div className="min-w-0 flex-1">
               <div className="text-14 font-semibold text-ink-1">
-                Welcome to CoroVIST{' '}
-                <span className="font-normal text-ink-2">· Calm hands in the cath lab.</span>
+                Welcome to Vasa{' '}
+                <span className="font-normal text-ink-2">· Quiet hands. Clear vessels.</span>
               </div>
               <p className="m-0 text-13 text-ink-2">
                 Practice real coronary angiography, physiology (iFR/FFR), and stenting step by step.
                 Press <span className="font-medium text-ink-1">Start case</span> and follow the
-                guidance bar below the X-ray.
+                guidance bar.
               </p>
             </div>
             <Button
@@ -604,7 +592,7 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
           </div>
         ) : null}
 
-        {/* Clean Tab Strip + Contextual View Controls */}
+        {/* Clean Tab Strip + Contextual Controls */}
         <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
           <div className="flex flex-wrap items-center gap-2">
             <Segmented
@@ -675,8 +663,8 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
         {/* MAIN TAB BODY */}
         <div className="min-h-0 flex-1 overflow-hidden">
           {effectiveTab === 'briefing' ? (
-            <div className="flex h-full min-h-0 gap-3 overflow-hidden">
-              {/* Left: Spacious 3D Beating Heart */}
+            <div className="flex h-full min-h-0 gap-3.5 overflow-hidden">
+              {/* Left: Spacious Dark-Well 3D Beating Heart */}
               <div className="cv-well min-h-0 min-w-0 flex-1">
                 <BeatingHeart3D
                   cardiacCase={activeCase}
@@ -693,24 +681,22 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                 />
               </div>
 
-              {/* Right: Calm 320px Scrollable Briefing Column */}
-              <div className="w-[320px] shrink-0 space-y-2.5 overflow-y-auto pr-0.5 xl:w-[348px]">
-                <BriefCard label="The patient">
-                  <p className="m-0 text-13 leading-relaxed text-ink-1">
+              {/* Right: 2 Serene Nordic Briefing Cards */}
+              <div className="w-[332px] shrink-0 space-y-3 overflow-y-auto pr-0.5 xl:w-[356px]">
+                <BriefCard label="The patient & plan">
+                  <p className="m-0 text-13 leading-relaxed text-ink-2">
                     {activeCopy.plainSummary}
                   </p>
-                  <p className="m-0 mt-2 text-12 leading-relaxed text-ink-2">
-                    {activeCase.presentation}
-                  </p>
-                </BriefCard>
 
-                <BriefCard label="The cath-lab plan">
-                  <div className="text-14 font-semibold text-ink-1">
-                    {activeCopy.plainPlanHeadline}
+                  <div className="mt-3 border-t border-line/70 pt-3">
+                    <div className="text-14 font-semibold text-ink-1">
+                      {activeCopy.plainPlanHeadline}
+                    </div>
+                    <p className="m-0 mt-1 text-13 leading-relaxed text-ink-2">
+                      {activeCopy.plainPlanBody}
+                    </p>
                   </div>
-                  <p className="m-0 mt-1 text-13 leading-relaxed text-ink-2">
-                    {activeCopy.plainPlanBody}
-                  </p>
+
                   <div className="mt-3 grid grid-cols-2 gap-2">
                     <div className="cv-inset px-2.5 py-1.5">
                       <div className="text-11 text-ink-3">Access</div>
@@ -719,13 +705,13 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                       </div>
                     </div>
                     <div className="cv-inset px-2.5 py-1.5">
-                      <div className="text-11 text-ink-3">Guide catheter</div>
+                      <div className="text-11 text-ink-3">Guide</div>
                       <div className="truncate text-12 font-medium text-ink-1">
                         {activeCase.recommendedGuide}
                       </div>
                     </div>
                     <div className="cv-inset px-2.5 py-1.5">
-                      <div className="text-11 text-ink-3">Optimal view</div>
+                      <div className="text-11 text-ink-3">Best view</div>
                       <div className="truncate text-12 font-medium text-ink-1" title={viewText}>
                         {activeCase.defaultView.viewName ??
                           formatViewAngle(
@@ -735,7 +721,7 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                       </div>
                     </div>
                     <div className="cv-inset px-2.5 py-1.5">
-                      <div className="text-11 text-ink-3">Target device</div>
+                      <div className="text-11 text-ink-3">Stent</div>
                       <div
                         className="truncate text-12 font-medium text-accent"
                         title={activeCase.recommendedStentLabel}
@@ -744,71 +730,71 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                       </div>
                     </div>
                   </div>
+
+                  {/* Embedded Compact Live Lead II ECG */}
+                  <div className="mt-3 border-t border-line/70 pt-3">
+                    <div className="mb-1.5 flex items-center justify-between gap-2">
+                      <span className="inline-flex items-center gap-1.5 text-11 font-medium text-ink-3">
+                        <Activity className="h-3.5 w-3.5 text-accent" aria-hidden="true" />
+                        Lead II ECG
+                      </span>
+                      <span
+                        className={cx(
+                          'font-mono text-11 font-semibold',
+                          activeCase.baselineStElevationMm >= 1.0 ? 'text-danger' : 'text-accent'
+                        )}
+                      >
+                        {activeCase.baselineStElevationMm >= 1.0
+                          ? `ST ↑ +${activeCase.baselineStElevationMm.toFixed(1)} mm`
+                          : `NSR ${prof?.baselineHrBpm ?? 72} bpm`}
+                      </span>
+                    </div>
+                    <div className="cv-well p-1.5">
+                      <svg viewBox="0 0 340 44" className="block h-[42px] w-full" aria-hidden="true">
+                        {[11, 22, 33].map((y) => (
+                          <line
+                            key={y}
+                            x1="0"
+                            y1={y}
+                            x2="340"
+                            y2={y}
+                            stroke="rgb(var(--c-line))"
+                            strokeOpacity="0.32"
+                            strokeWidth="0.8"
+                          />
+                        ))}
+                        {[68, 136, 204, 272].map((x) => (
+                          <line
+                            key={x}
+                            x1={x}
+                            y1="0"
+                            x2={x}
+                            y2="44"
+                            stroke="rgb(var(--c-line))"
+                            strokeOpacity="0.32"
+                            strokeWidth="0.8"
+                          />
+                        ))}
+                        <path
+                          d={ecgPath}
+                          fill="none"
+                          stroke="#7fc8e8"
+                          strokeWidth="1.7"
+                          strokeLinejoin="round"
+                          strokeLinecap="round"
+                        />
+                      </svg>
+                    </div>
+                    <div className="mt-1 truncate text-11 text-ink-3">{activeCase.ecgSummary}</div>
+                  </div>
                 </BriefCard>
 
-                <BriefCard
-                  label="Live Lead II ECG"
-                  right={
-                    <span
-                      className={cx(
-                        'font-mono text-11 font-semibold',
-                        activeCase.baselineStElevationMm >= 1.0 ? 'text-danger' : 'text-accent'
-                      )}
-                    >
-                      {activeCase.baselineStElevationMm >= 1.0
-                        ? `ST ↑ +${activeCase.baselineStElevationMm.toFixed(1)} mm`
-                        : `NSR ${prof?.baselineHrBpm ?? 72} bpm`}
-                    </span>
-                  }
-                >
-                  <div className="cv-well p-1.5">
-                    <svg viewBox="0 0 340 50" className="block h-[48px] w-full" aria-hidden="true">
-                      {[12, 25, 38].map((y) => (
-                        <line
-                          key={y}
-                          x1="0"
-                          y1={y}
-                          x2="340"
-                          y2={y}
-                          stroke="rgb(var(--c-line))"
-                          strokeOpacity="0.32"
-                          strokeWidth="0.8"
-                        />
-                      ))}
-                      {[68, 136, 204, 272].map((x) => (
-                        <line
-                          key={x}
-                          x1={x}
-                          y1="0"
-                          x2={x}
-                          y2="50"
-                          stroke="rgb(var(--c-line))"
-                          strokeOpacity="0.32"
-                          strokeWidth="0.8"
-                        />
-                      ))}
-                      <path
-                        d={ecgPath}
-                        fill="none"
-                        stroke="rgb(var(--c-accent))"
-                        strokeWidth="1.7"
-                        strokeLinejoin="round"
-                        strokeLinecap="round"
-                      />
-                    </svg>
-                  </div>
-                  <div className="mt-1.5 flex items-center gap-1.5 text-11 text-ink-2">
-                    <Activity className="h-3.5 w-3.5 shrink-0 text-accent" aria-hidden="true" />
-                    <span className="truncate">{activeCase.ecgSummary}</span>
-                  </div>
-                </BriefCard>
-
-                <BriefCard label="Anatomy & safety at a glance">
+                <BriefCard label="Key numbers">
                   <dl className="m-0 divide-y divide-line/60">
                     <GlanceRow
                       label="Blocked artery"
                       value={ann?.scctLabel ?? activeCase.targetVesselLabel}
-                      title="SCCT standardized coronary artery segment"
+                      title="Standardized SCCT coronary artery segment"
                     />
                     <GlanceRow
                       label="Narrowing"
@@ -822,19 +808,14 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                       title="Circumferential calcium arc; ≥ 180° requires high-pressure NC post-dilatation"
                     />
                     <GlanceRow
-                      label="Kidney contrast limit"
+                      label="Kidney dye limit"
                       value={
                         prof
                           ? `${prof.contrastBudgetMl} mL · 3× eGFR ${prof.egfrMlMin}`
                           : '≤ 180 mL'
                       }
                       tone="accent"
-                      title="Recommended maximum iodinated contrast volume (3 × eGFR) to prevent kidney injury"
-                    />
-                    <GlanceRow
-                      label="Complexity (SYNTAX I)"
-                      value={ann ? `${ann.syntax.totalScore} · ${ann.syntax.tier.split(' ')[0]}` : '—'}
-                      title="SYNTAX I anatomical complexity score"
+                      title="Recommended maximum iodinated contrast volume (3 × eGFR) to protect the kidneys"
                     />
                   </dl>
                 </BriefCard>
@@ -859,7 +840,7 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                   />
                 </div>
               ) : (
-                <div className="grid h-full min-h-0 grid-cols-1 gap-2.5 overflow-hidden lg:grid-cols-[1.15fr_1fr]">
+                <div className="grid h-full min-h-0 grid-cols-1 gap-3 overflow-hidden lg:grid-cols-[1.15fr_1fr]">
                   <div className="cv-well min-h-0 min-w-0">
                     <RealCtMprViewer
                       cardiacCase={activeCase}
@@ -898,17 +879,24 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
           ) : (
             /* Full Clinical Scores & Provenance Tab */
             <div className="h-full overflow-y-auto pr-1">
-              <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-                {/* QCA Landing Zones */}
+              <div className="grid grid-cols-1 gap-3.5 lg:grid-cols-2">
                 <BriefCard label="QCA Landing Zones & Sizing" right={ann?.scctLabel}>
                   <dl className="m-0 divide-y divide-line/60">
                     <GlanceRow
                       label="Proximal reference diameter (RVD)"
-                      value={ann ? `${ann.qca.rvdProxMm.toFixed(2)} mm` : `${lesion.referenceDiameterMm.toFixed(2)} mm`}
+                      value={
+                        ann
+                          ? `${ann.qca.rvdProxMm.toFixed(2)} mm`
+                          : `${lesion.referenceDiameterMm.toFixed(2)} mm`
+                      }
                     />
                     <GlanceRow
                       label="Distal reference diameter (RVD)"
-                      value={ann ? `${ann.qca.rvdDistMm.toFixed(2)} mm` : `${lesion.referenceDiameterMm.toFixed(2)} mm`}
+                      value={
+                        ann
+                          ? `${ann.qca.rvdDistMm.toFixed(2)} mm`
+                          : `${lesion.referenceDiameterMm.toFixed(2)} mm`
+                      }
                     />
                     <GlanceRow
                       label="Minimum lumen diameter (MLD)"
@@ -931,7 +919,6 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                   </dl>
                 </BriefCard>
 
-                {/* Clinical Scores Breakdown */}
                 <BriefCard
                   label="Risk & Complexity Scores"
                   right={ann ? `ACC/AHA Type ${ann.accAhaClass}` : undefined}
@@ -1012,7 +999,6 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                   ) : null}
                 </BriefCard>
 
-                {/* Clinical Pre-Op Highlights */}
                 <BriefCard label="Key Procedural Takeaways">
                   <ul className="m-0 list-none space-y-2 p-0">
                     {activeCase.preOpHighlights.map((hl) => (
@@ -1024,20 +1010,15 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
                   </ul>
                 </BriefCard>
 
-                {/* Provenance + Clone & Customize CTA */}
                 <BriefCard label="Anatomy Provenance & Customization">
                   <dl className="m-0 divide-y divide-line/60">
                     <GlanceRow
                       label="Dataset source"
-                      value={prov?.repositoryLabel ?? 'CoroVIST Real Human Library'}
+                      value={prov?.repositoryLabel ?? 'Vasa Real Human Library'}
                     />
                     <GlanceRow
                       label="Subject / case code"
-                      value={
-                        prov?.sourceSubjectId ??
-                        prof?.caseCode ??
-                        activeCase.id
-                      }
+                      value={prov?.sourceSubjectId ?? prof?.caseCode ?? activeCase.id}
                     />
                     <GlanceRow label="License" value={prov?.licenseLabel ?? 'CC BY 4.0'} />
                     <GlanceRow

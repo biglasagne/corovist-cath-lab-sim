@@ -237,8 +237,8 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
 
   const handleCopySummary = async () => {
     const lines = [
-      'CoroVIST Cardiac Catheterization & PCI Procedure Summary',
-      `Case: ${copy.plainTitle} — ${cardiacCase.title} (${cardiacCase.patientAge}${cardiacCase.patientSex}, LVEF ${cardiacCase.lvefPct}%)${report.examModeUsed ? ' [EXAM]' : ''}`,
+      'Vasa Debrief — Cardiac Cath Lab Simulator (Simulated procedure · For training only)',
+      `Case: ${copy.plainTitle} — ${cardiacCase.title} (${cardiacCase.patientAge}${cardiacCase.patientSex}, LVEF ${cardiacCase.lvefPct}%)${report.examModeUsed ? ' [VASA EXAM]' : ''}`,
       `Outcome: ${headline} (${scoreCard.outcomeLabel}) — ${scoreCard.summary}`,
       `TIMI ${hemo.timiGrade} / MBG ${hemo.mbgGrade} | Final Stenosis: ${Math.round(metrics.finalStenosisPct)}% | Stent Expansion: ${Math.round(metrics.finalStentExpansionPct)}%`,
       `Physiology: iFR ${hemo.ifrValue.toFixed(2)} | FFR ${hemo.ffrValue.toFixed(2)} | OMT Deferral: ${metrics.deferredPciAppropriately ? 'Yes' : 'No'}`,
@@ -307,12 +307,12 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
     <Dialog
       open={open}
       onClose={onClose}
-      title={copy.plainTitle}
+      title={`Vasa Debrief · ${copy.plainTitle}`}
       subtitle={subtitleParts.join(' · ')}
       widthClass="max-w-4xl"
       headerRight={
         <div className="flex items-center gap-1.5">
-          {report.examModeUsed ? <Chip tone="warn">Exam mode</Chip> : null}
+          {report.examModeUsed ? <Chip tone="warn">Vasa Exam</Chip> : null}
           {prov ? <Chip tone="info">{prov.repositoryLabel}</Chip> : null}
         </div>
       }
@@ -342,7 +342,7 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              title="Export printable hospital PDF debrief"
+              title="Export printable Vasa Debrief PDF report"
               icon={<FileDown className="h-3.5 w-3.5" />}
               onClick={() => exportCardiacReportHtml(report, simState, cardiacCase)}
             >
@@ -351,7 +351,7 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
             <Button
               variant="ghost"
               size="sm"
-              title="Download structured DICOM-SR JSON report"
+              title="Download structured Vasa DICOM-SR JSON report"
               icon={<FileJson className="h-3.5 w-3.5" />}
               onClick={() => downloadCardiacDicomSrJson(report, simState, cardiacCase)}
             >

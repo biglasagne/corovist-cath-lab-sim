@@ -34,7 +34,7 @@ import type {
 } from '../types/coronary';
 
 // ============================================================================
-// CoroVIST v2.0 — 100% Browser-Local Patient Scan Importers, 2D Angiogram QCA
+// Vasa — 100% Browser-Local Patient Scan Importers, 2D Angiogram QCA
 // Unprojector, 60-Second Upcoming Case Builder & Portable Storage
 // Zero PHI ever leaves the user's device.
 // ============================================================================
@@ -1435,7 +1435,7 @@ export function buildCoronaryGraphFromAngioTrace(input: AngioTraceInput): {
 }
 
 // ============================================================================
-// B. 60-Second Upcoming Case Builder, Clone & Modify, .corovist.json & localStorage
+// B. 60-Second Upcoming Case Builder, Clone & Modify, .vasa.json & localStorage
 // ============================================================================
 export interface UpcomingCaseDraft {
   id?: string;
@@ -1780,9 +1780,15 @@ export function cloneCaseForRehearsal(sourceCase: CardiacCase): UpcomingCaseDraf
   };
 }
 
+interface VasaCasePackageV1 {
+  schemaVersion: 'vasa.case.v1' | 'corovist.case.v1';
+  exportedAtIso: string;
+  cardiacCase: CardiacCase;
+}
+
 export function exportCasePackageJson(cardiacCase: CardiacCase): string {
-  const pkg: CoroVistCasePackageV1 = {
-    schemaVersion: 'corovist.case.v1',
+  const pkg: VasaCasePackageV1 = {
+    schemaVersion: 'vasa.case.v1',
     exportedAtIso: new Date().toISOString(),
     cardiacCase: { ...cardiacCase, isUpcomingCase: true },
   };
@@ -1790,13 +1796,17 @@ export function exportCasePackageJson(cardiacCase: CardiacCase): string {
 }
 
 export function importCasePackageJson(jsonText: string): CardiacCase {
-  const parsed = JSON.parse(jsonText) as Partial<CoroVistCasePackageV1>;
-  if (parsed?.schemaVersion !== 'corovist.case.v1' || !parsed.cardiacCase) {
-    throw new Error('Invalid CoroVIST case package: expected schemaVersion "corovist.case.v1".');
+  const parsed = JSON.parse(jsonText) as Partial<VasaCasePackageV1 | CoroVistCasePackageV1>;
+  const validSchema =
+    parsed?.schemaVersion === 'vasa.case.v1' || parsed?.schemaVersion === 'corovist.case.v1';
+  if (!validSchema || !parsed.cardiacCase) {
+    throw new Error(
+      'Invalid Vasa case package: expected schemaVersion "vasa.case.v1" or legacy "corovist.case.v1".'
+    );
   }
   const c = parsed.cardiacCase;
   if (!c.id || !c.graph || !c.graph.nodes || !c.graph.rootNodeId || !c.initialLesion) {
-    throw new Error('CoroVIST case package is missing required coronary graph or lesion fields.');
+    throw new Error('Vasa case package is missing required coronary graph or lesion fields.');
   }
   return { ...c, isUpcomingCase: true };
 }

@@ -780,7 +780,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
       }
 
       throw new Error(
-        `Unsupported format "${first.name}". Supported: .vtp, .vtk, .stl, .obj, .nii.gz, .nrrd, .dcm, .png, .jpg, .corovist.json.`
+        `Unsupported format "${first.name}". Supported: .vtp, .vtk, .stl, .obj, .nii.gz, .nrrd, .dcm, .png, .jpg, .vasa.json.`
       );
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Unable to parse selected file.');
@@ -863,7 +863,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
     const url = URL.createObjectURL(blob);
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${activeBuiltCase.patientProfile?.caseCode ?? activeBuiltCase.id}.corovist.json`;
+    a.download = `${activeBuiltCase.patientProfile?.caseCode ?? activeBuiltCase.id}.vasa.json`;
     a.click();
     window.setTimeout(() => URL.revokeObjectURL(url), 1200);
   };
@@ -960,7 +960,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         : 'Drop or choose local patient scans'}
                     </div>
                     <div className="truncate text-11 text-ink-3">
-                      .nii.gz · .nrrd · .dcm · .vtp / .vtk / .stl / .obj · 2D angio .png/.jpg · .corovist.json
+                      .nii.gz · .nrrd · .dcm · .vtp / .vtk / .stl / .obj · 2D angio .png/.jpg · .vasa.json
                     </div>
                   </div>
                 </div>
@@ -1006,7 +1006,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                     disabled={importBusy}
                     onClick={() => void handleLoadSample('tomorrow_lad_bifurcation.corovist.json')}
                   >
-                    .corovist.json
+                    Case .vasa.json
                   </Button>
                 </div>
               </div>
@@ -1523,7 +1523,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                     <div className="cv-inset w-[332px] shrink-0 space-y-2.5 p-4 text-12">
                       <div className="flex items-center gap-1.5 font-semibold text-accent">
                         <CheckCircle2 className="h-4 w-4" />
-                        <span>CoroVIST Case Package Loaded</span>
+                        <span>Vasa Case Package Loaded</span>
                       </div>
                       <div className="text-14 font-semibold text-ink-1">
                         {importedPackageCase.title}
@@ -2101,7 +2101,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
             icon={<Download className="h-3.5 w-3.5" />}
             onClick={handleDownloadJson}
           >
-            Export .corovist.json
+            Export .vasa.json
           </Button>
 
           <div className="flex items-center gap-2">

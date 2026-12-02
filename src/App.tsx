@@ -200,7 +200,7 @@ export default function App() {
       .replace(/[^a-z0-9_-]+/g, '_');
     const a = document.createElement('a');
     a.href = url;
-    a.download = `${slug}.corovist.json`;
+    a.download = `${slug}.vasa.json`;
     document.body.appendChild(a);
     a.click();
     a.remove();
