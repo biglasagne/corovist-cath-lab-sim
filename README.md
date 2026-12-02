@@ -9,11 +9,17 @@ A calm, Nordic, cardiology-first **cardiac cath lab simulator** built for interv
 ## Live App, Illustrated Operator Manual & 90-Second Walkthrough
 
 - **Live Cardiac Cath Lab Simulator:** [**https://biglasagne.github.io/vasa/**](https://biglasagne.github.io/vasa/)
-- **Illustrated Vasa Operator Manual (Web + 90s Video):** [**https://biglasagne.github.io/vasa/docs/**](https://biglasagne.github.io/vasa/docs/)
-- **90-Second Real-World Workflow Video (MP4):** [**`public/media/vasa-cath-lab-walkthrough.mp4`**](public/media/vasa-cath-lab-walkthrough.mp4) *(also playable directly inside the [Web Manual](https://biglasagne.github.io/vasa/docs/#walkthrough-video))*
+- **Illustrated Vasa Operator Manual (Web + Embedded 90s Video):** [**https://biglasagne.github.io/vasa/docs/**](https://biglasagne.github.io/vasa/docs/)
+- **90-Second Real-World Workflow Video (MP4, 1280×800):** [**Watch MP4 directly**](https://biglasagne.github.io/vasa/media/vasa-cath-lab-walkthrough.mp4) · [**In-repo file (`public/media/vasa-cath-lab-walkthrough.mp4`)**](public/media/vasa-cath-lab-walkthrough.mp4)
 - **Live Serverless GPU CT Auto-Segmentation API (`loztop`, NVIDIA L4, scale-to-zero):** [`https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health`](https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health)
 - **Brand Rules & SVG Assets:** [`docs/branding/VASA_BRAND.md`](docs/branding/VASA_BRAND.md) · [`public/brand/`](public/brand/)
 - **In-Repo Manual (Markdown):** [`docs/USER_MANUAL.md`](docs/USER_MANUAL.md)
+
+### Watch the 90-Second Real-World Workflow Walkthrough
+
+[![Watch the 90-second Vasa Cardiac Cath Lab Simulator walkthrough](public/media/vasa-walkthrough-poster.png)](https://biglasagne.github.io/vasa/media/vasa-cath-lab-walkthrough.mp4)
+
+*Click the preview above to watch the 90-second real-world CT-to-PCI walkthrough (`1280×800`, H.264 MP4), or watch it inline inside the [Vasa Operator Manual](https://biglasagne.github.io/vasa/docs/#walkthrough-video).*
 
 ---
 
