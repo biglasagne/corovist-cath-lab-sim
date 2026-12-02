@@ -297,7 +297,7 @@ export function exportCardiacReportHtml(
   </table>
   <h2 style="font-size:15px;margin-bottom:6px">Procedural Event Log</h2>
   <ul>${eventsHtml || '<li>No clinical alerts recorded.</li>'}</ul>
-  <div class="foot">Vasa — Cardiac Cath Lab Simulator · Quiet hands. Clear vessels. · Simulated procedure — For training only.</div>
+  <div class="foot">Vasa — Cardiac Cath Lab Simulator · Simulated procedure — For training only.</div>
 </body>
 </html>`;
 

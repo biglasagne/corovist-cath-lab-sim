@@ -566,7 +566,7 @@ export const CasePrepStudio: React.FC<CasePrepStudioProps> = ({
             <div className="min-w-0 flex-1">
               <div className="text-14 font-semibold text-ink-1">
                 Welcome to Vasa{' '}
-                <span className="font-normal text-ink-2">· Quiet hands. Clear vessels.</span>
+                <span className="font-normal text-ink-2">· Cardiac Cath Lab Simulator</span>
               </div>
               <p className="m-0 text-13 text-ink-2">
                 Practice real coronary angiography, physiology (iFR/FFR), and stenting step by step.

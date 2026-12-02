@@ -1037,7 +1037,7 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
           >
             Cases
           </Button>
-          <span className="inline-flex shrink-0 items-center gap-1.5 border-l border-line pl-2.5" title="Vasa — Quiet hands. Clear vessels.">
+          <span className="inline-flex shrink-0 items-center gap-1.5 border-l border-line pl-2.5" title="Vasa — Cardiac Cath Lab Simulator">
             <CoroMark size={20} />
             <span className="hidden text-[16px] font-light tracking-[0.02em] text-ink-1 2xl:inline">
               Vasa

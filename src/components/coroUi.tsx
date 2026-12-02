@@ -470,7 +470,7 @@ export const VasaMark = CoroMark;
 export function CoroWordmark({
   className,
   showTagline = false,
-  tagline = 'Quiet hands. Clear vessels.',
+  tagline = 'Cardiac Cath Lab Simulator',
 }: {
   className?: string;
   showTagline?: boolean;

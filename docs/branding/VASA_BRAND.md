@@ -1,9 +1,7 @@
 # Vasa Brand Guide
 
 **Product:** Vasa  
-**Studio:** Vasa Labs  
-**Tagline:** *Quiet hands. Clear vessels.*  
-**Voice line:** *Calm is a skill. Practise it.*  
+**Descriptor:** Cardiac Cath Lab Simulator  
 **Modules:** `Vasa Cases` · `Vasa Exam` · `Vasa Bench` · `Vasa Kiosk` · `Vasa Debrief`  
 **Links:**
 - Repository: `https://github.com/biglasagne/vasa`

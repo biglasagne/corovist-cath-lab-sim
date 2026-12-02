@@ -1,4 +1,4 @@
-# Vasa — Quiet hands. Clear vessels.
+# Vasa — Cardiac Cath Lab Simulator
 
 A calm, Nordic, cardiology-first **cardiac cath lab simulator** built for interventional cardiology trainees, fellows, and first-time users — powered by **13 real anonymized human cardiac CT anatomies**, **voxel-exact TotalSegmentator v2 + MIT nnU-Net AI segmentation overlays**, **genuine CT-extracted 5-part 3D heart meshes**, a **live serverless GCP Cloud Run NVIDIA L4 auto-segmentation pipeline**, **WebGL2 Real Human CT DRR**, live **Cardiology Coach guidance**, **GE Mac-Lab `ECG / Ao / Pd / iFR / FFR`**, **`40 MHz HD-IVUS` & `1310 nm FD-OCT`**, and ***StentBoost Live***.
 

@@ -5,7 +5,7 @@
 > **90-Second Walkthrough Video (MP4):** [`public/media/vasa-cath-lab-walkthrough.mp4`](../public/media/vasa-cath-lab-walkthrough.mp4)  
 > **Live Serverless GPU CT Auto-Segmentation API (`loztop`, NVIDIA L4):** [`https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health`](https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health)
 
-**Vasa** (*Quiet hands. Clear vessels.*) is a calm, cardiology-first browser simulator built specifically for **interventional cardiology trainees, fellows, and first-time newcomers**.
+**Vasa** is a browser-based **Cardiac Cath Lab Simulator** built specifically for **interventional cardiology trainees, fellows, and first-time newcomers**.
 
 ![Vasa Ice Case Briefing showing grouped Start here case list, real CT 3D heart mesh, and plain-English briefing cards](../public/media/screenshots/vasa_01_briefing_ice.png)
 
