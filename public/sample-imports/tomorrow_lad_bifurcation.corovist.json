@@ -1,0 +1,6418 @@
+{
+  "schemaVersion": "corovist.case.v1",
+  "exportedAtIso": "2026-12-02T07:33:30.368Z",
+  "cardiacCase": {
+    "id": "upcoming-tomorrow-lad-bif",
+    "title": "Tomorrow 08:30 — Calcific Mid-LAD / D1 Bifurcation Rehearsal",
+    "shortTitle": "THU-0830-LAD · mLAD 85%",
+    "clinicalSyndrome": "Upcoming Rehearsal",
+    "urgencyTag": "COMPLEX",
+    "patientAge": 68,
+    "patientSex": "M",
+    "presentation": "Predil 2.5 NC, fracture 240 deg calcium ring, verify IVUS MSA >80%, protect D1 carina; eGFR 48 -> strict 144 mL max contrast.",
+    "ecgSummary": "Baseline HR 74 bpm · BP 132/78 mmHg",
+    "baselineStElevationMm": 0,
+    "troponinLabel": "hs-TnI Baseline",
+    "lvefPct": 52,
+    "accessRoute": "Right Radial (6F)",
+    "recommendedGuide": "6F EBU 3.5",
+    "recommendedStentLabel": "3.00×28 mm DES",
+    "targetVesselLabel": "Mid LAD (Seg 7 · mLAD)",
+    "shouldDeferPci": false,
+    "defaultView": {
+      "laoRaoDeg": -30,
+      "cranCaudDeg": 25,
+      "fovCm": 18,
+      "panX": 0,
+      "panY": 0,
+      "collimationX": 0.06,
+      "collimationY": 0.06,
+      "viewName": "RAO Cran"
+    },
+    "graph": {
+      "rootNodeId": "ao_0",
+      "targetOstiumNodeId": "lmca_0",
+      "aorticRootNodeId": "ao_2",
+      "targetSystem": "LCA",
+      "nodes": {
+        "ao_0": {
+          "id": "ao_0",
+          "position": {
+            "x": 5.5,
+            "y": 2,
+            "z": 62
+          },
+          "radius": 14.5,
+          "parentId": null,
+          "childrenIds": [
+            "ao_1"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Ascending Aorta",
+          "arcLengthFromRoot": 0,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "ao_1": {
+          "id": "ao_1",
+          "position": {
+            "x": 4.5,
+            "y": 1,
+            "z": 50
+          },
+          "radius": 14.8,
+          "parentId": "ao_0",
+          "childrenIds": [
+            "ao_2"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Ascending Aorta",
+          "arcLengthFromRoot": 12.083045973594572,
+          "curvature": 0.0024650012518684697,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "ao_2": {
+          "id": "ao_2",
+          "position": {
+            "x": 3.2,
+            "y": 0.2,
+            "z": 38
+          },
+          "radius": 15,
+          "parentId": "ao_1",
+          "childrenIds": [
+            "ao_3"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Ascending Aorta",
+          "arcLengthFromRoot": 24.17973973676805,
+          "curvature": 0.005033430074249099,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "ao_3": {
+          "id": "ao_3",
+          "position": {
+            "x": 1.8,
+            "y": 0,
+            "z": 28
+          },
+          "radius": 15.2,
+          "parentId": "ao_2",
+          "childrenIds": [
+            "ao_4"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Ascending Aorta",
+          "arcLengthFromRoot": 34.27924467513013,
+          "curvature": 0.003145870851881786,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "ao_4": {
+          "id": "ao_4",
+          "position": {
+            "x": 0.6,
+            "y": 0,
+            "z": 20.5
+          },
+          "radius": 15.6,
+          "parentId": "ao_3",
+          "childrenIds": [
+            "ao_5"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Ascending Aorta",
+          "arcLengthFromRoot": 41.874638015833426,
+          "curvature": 0.00943082383490284,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "ao_5": {
+          "id": "ao_5",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 14
+          },
+          "radius": 16,
+          "parentId": "ao_4",
+          "childrenIds": [
+            "ao_ann_0",
+            "lsinus_0",
+            "rsinus_0"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Ascending Aorta",
+          "arcLengthFromRoot": 48.402271583980465,
+          "curvature": 0.013603892791219947,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "ao_ann_0": {
+          "id": "ao_ann_0",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 7
+          },
+          "radius": 14.8,
+          "parentId": "ao_5",
+          "childrenIds": [
+            "ao_ann_1"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Aortic Valve Annulus",
+          "arcLengthFromRoot": 55.402271583980465,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "ao_ann_1": {
+          "id": "ao_ann_1",
+          "position": {
+            "x": 0,
+            "y": 0,
+            "z": 0
+          },
+          "radius": 12.5,
+          "parentId": "ao_ann_0",
+          "childrenIds": [],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Aortic Valve Annulus",
+          "arcLengthFromRoot": 62.402271583980465,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "Ao"
+        },
+        "lsinus_0": {
+          "id": "lsinus_0",
+          "position": {
+            "x": 1.16,
+            "y": 3.44,
+            "z": 16.27
+          },
+          "radius": 10.07,
+          "parentId": "ao_5",
+          "childrenIds": [
+            "lsinus_1"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Left Coronary Sinus",
+          "arcLengthFromRoot": 52.6838717521419,
+          "curvature": 0.0007576229732612831,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "L-Sinus"
+        },
+        "lsinus_1": {
+          "id": "lsinus_1",
+          "position": {
+            "x": 2.32,
+            "y": 6.87,
+            "z": 18.55
+          },
+          "radius": 7.65,
+          "parentId": "lsinus_0",
+          "childrenIds": [
+            "lsinus_2"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Left Coronary Sinus",
+          "arcLengthFromRoot": 56.96276179513202,
+          "curvature": 0.0007576229732612962,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "L-Sinus"
+        },
+        "lsinus_2": {
+          "id": "lsinus_2",
+          "position": {
+            "x": 3.48,
+            "y": 10.31,
+            "z": 20.82
+          },
+          "radius": 5.22,
+          "parentId": "lsinus_1",
+          "childrenIds": [
+            "lmca_0"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Left Coronary Sinus",
+          "arcLengthFromRoot": 61.24436196329345,
+          "curvature": 3.8373446815262605e-17,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "L-Sinus"
+        },
+        "rsinus_0": {
+          "id": "rsinus_0",
+          "position": {
+            "x": -1.16,
+            "y": -3.44,
+            "z": 11.73
+          },
+          "radius": 9.97,
+          "parentId": "ao_5",
+          "childrenIds": [
+            "rsinus_1"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Right Coronary Sinus",
+          "arcLengthFromRoot": 52.6838717521419,
+          "curvature": 0.0007576229732612831,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "R-Sinus"
+        },
+        "rsinus_1": {
+          "id": "rsinus_1",
+          "position": {
+            "x": -2.32,
+            "y": -6.87,
+            "z": 9.45
+          },
+          "radius": 7.45,
+          "parentId": "rsinus_0",
+          "childrenIds": [
+            "rsinus_2"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Right Coronary Sinus",
+          "arcLengthFromRoot": 56.96276179513202,
+          "curvature": 0.0007576229732612962,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "R-Sinus"
+        },
+        "rsinus_2": {
+          "id": "rsinus_2",
+          "position": {
+            "x": -3.48,
+            "y": -10.31,
+            "z": 7.18
+          },
+          "radius": 4.92,
+          "parentId": "rsinus_1",
+          "childrenIds": [
+            "rca_0"
+          ],
+          "territory": "AORTA",
+          "zone": "aorta_root",
+          "segmentName": "Right Coronary Sinus",
+          "arcLengthFromRoot": 61.24436196329345,
+          "curvature": 3.8373446815262605e-17,
+          "isTargetTerritory": false,
+          "contractility": 0.25,
+          "apexFrac": 0,
+          "scctAbbr": "R-Sinus"
+        },
+        "lmca_0": {
+          "id": "lmca_0",
+          "position": {
+            "x": 4.64,
+            "y": 13.75,
+            "z": 23.09
+          },
+          "radius": 2.05,
+          "parentId": "lsinus_2",
+          "childrenIds": [
+            "lmca_1"
+          ],
+          "territory": "LMCA",
+          "zone": "ostium",
+          "segmentName": "LMCA Ostium",
+          "arcLengthFromRoot": 65.52596213145488,
+          "curvature": 0.28246030788894627,
+          "isTargetTerritory": true,
+          "contractility": 0.65,
+          "apexFrac": 0,
+          "scctSegment": 5,
+          "scctAbbr": "LM"
+        },
+        "lmca_1": {
+          "id": "lmca_1",
+          "position": {
+            "x": 6.78,
+            "y": 14.37,
+            "z": 23.45
+          },
+          "radius": 2.09,
+          "parentId": "lmca_0",
+          "childrenIds": [
+            "lmca_2"
+          ],
+          "territory": "LMCA",
+          "zone": "lmca",
+          "segmentName": "Left Main Coronary Artery",
+          "arcLengthFromRoot": 67.78286266094216,
+          "curvature": 0.08457462121737241,
+          "isTargetTerritory": true,
+          "contractility": 0.65,
+          "apexFrac": 0,
+          "scctSegment": 5,
+          "scctAbbr": "LM"
+        },
+        "lmca_2": {
+          "id": "lmca_2",
+          "position": {
+            "x": 8.87,
+            "y": 14.83,
+            "z": 24.21
+          },
+          "radius": 2.08,
+          "parentId": "lmca_1",
+          "childrenIds": [
+            "lmca_3"
+          ],
+          "territory": "LMCA",
+          "zone": "lmca",
+          "segmentName": "Left Main Coronary Artery",
+          "arcLengthFromRoot": 70.05383161713685,
+          "curvature": 0.1112777081240124,
+          "isTargetTerritory": true,
+          "contractility": 0.65,
+          "apexFrac": 0,
+          "scctSegment": 5,
+          "scctAbbr": "LM"
+        },
+        "lmca_3": {
+          "id": "lmca_3",
+          "position": {
+            "x": 11.06,
+            "y": 15.32,
+            "z": 24.41
+          },
+          "radius": 2.02,
+          "parentId": "lmca_2",
+          "childrenIds": [
+            "lmca_4"
+          ],
+          "territory": "LMCA",
+          "zone": "lmca",
+          "segmentName": "Left Main Coronary Artery",
+          "arcLengthFromRoot": 72.30687400466533,
+          "curvature": 0.10111970426321426,
+          "isTargetTerritory": true,
+          "contractility": 0.65,
+          "apexFrac": 0,
+          "scctSegment": 5,
+          "scctAbbr": "LM"
+        },
+        "lmca_4": {
+          "id": "lmca_4",
+          "position": {
+            "x": 13.09,
+            "y": 16.25,
+            "z": 24.41
+          },
+          "radius": 2.2,
+          "parentId": "lmca_3",
+          "childrenIds": [
+            "lcx_0",
+            "lad_0"
+          ],
+          "territory": "LMCA",
+          "zone": "lmca",
+          "segmentName": "Left Main Coronary Artery",
+          "arcLengthFromRoot": 74.5397645080264,
+          "curvature": 0.45,
+          "isTargetTerritory": true,
+          "contractility": 0.65,
+          "apexFrac": 0,
+          "scctSegment": 5,
+          "scctAbbr": "LM"
+        },
+        "lcx_0": {
+          "id": "lcx_0",
+          "position": {
+            "x": 13.45,
+            "y": 17.48,
+            "z": 22.28
+          },
+          "radius": 1.26,
+          "parentId": "lmca_4",
+          "childrenIds": [
+            "lcx_1"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Proximal Left Circumflex",
+          "arcLengthFromRoot": 77.02560440633039,
+          "curvature": 0.133649809113066,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 11,
+          "scctAbbr": "pLCx"
+        },
+        "lcx_1": {
+          "id": "lcx_1",
+          "position": {
+            "x": 14.51,
+            "y": 18.93,
+            "z": 20.54
+          },
+          "radius": 1.18,
+          "parentId": "lcx_0",
+          "childrenIds": [
+            "lcx_2"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Proximal Left Circumflex",
+          "arcLengthFromRoot": 79.5263442968428,
+          "curvature": 0.12046429990002888,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 11,
+          "scctAbbr": "pLCx"
+        },
+        "lcx_2": {
+          "id": "lcx_2",
+          "position": {
+            "x": 16.16,
+            "y": 20.3,
+            "z": 19.26
+          },
+          "radius": 1.18,
+          "parentId": "lcx_1",
+          "childrenIds": [
+            "lcx_3"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Proximal Left Circumflex",
+          "arcLengthFromRoot": 82.02390310495923,
+          "curvature": 0.17907393610194994,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 11,
+          "scctAbbr": "pLCx"
+        },
+        "lcx_3": {
+          "id": "lcx_3",
+          "position": {
+            "x": 18.34,
+            "y": 21.38,
+            "z": 18.9
+          },
+          "radius": 1.18,
+          "parentId": "lcx_2",
+          "childrenIds": [
+            "lcx_4"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Proximal Left Circumflex",
+          "arcLengthFromRoot": 84.483252612451,
+          "curvature": 0.05897181885932546,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 11,
+          "scctAbbr": "pLCx"
+        },
+        "lcx_4": {
+          "id": "lcx_4",
+          "position": {
+            "x": 20.47,
+            "y": 22.46,
+            "z": 18.18
+          },
+          "radius": 1.18,
+          "parentId": "lcx_3",
+          "childrenIds": [
+            "lcx_5"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Proximal Left Circumflex",
+          "arcLengthFromRoot": 86.9775861907841,
+          "curvature": 0.09525439036013311,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 11,
+          "scctAbbr": "pLCx"
+        },
+        "lcx_5": {
+          "id": "lcx_5",
+          "position": {
+            "x": 22.7,
+            "y": 23.42,
+            "z": 18.02
+          },
+          "radius": 1.18,
+          "parentId": "lcx_4",
+          "childrenIds": [
+            "lcx_6"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Proximal Left Circumflex",
+          "arcLengthFromRoot": 89.41071175269002,
+          "curvature": 0.010356133034185564,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 11,
+          "scctAbbr": "pLCx"
+        },
+        "lcx_6": {
+          "id": "lcx_6",
+          "position": {
+            "x": 24.96,
+            "y": 24.43,
+            "z": 17.91
+          },
+          "radius": 1.18,
+          "parentId": "lcx_5",
+          "childrenIds": [
+            "lcx_7"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Proximal Left Circumflex",
+          "arcLengthFromRoot": 91.88857373431854,
+          "curvature": 0.11038119990729148,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 11,
+          "scctAbbr": "pLCx"
+        },
+        "lcx_7": {
+          "id": "lcx_7",
+          "position": {
+            "x": 27.04,
+            "y": 25.67,
+            "z": 18.41
+          },
+          "radius": 1.18,
+          "parentId": "lcx_6",
+          "childrenIds": [
+            "lcx_8",
+            "om1_0"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 94.36122413419314,
+          "curvature": 0.27608541050186025,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_8": {
+          "id": "lcx_8",
+          "position": {
+            "x": 28.08,
+            "y": 27.8,
+            "z": 18
+          },
+          "radius": 1.18,
+          "parentId": "lcx_7",
+          "childrenIds": [
+            "lcx_9"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 96.76675941765917,
+          "curvature": 0.12321944852000222,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_9": {
+          "id": "lcx_9",
+          "position": {
+            "x": 29.41,
+            "y": 29.86,
+            "z": 18.26
+          },
+          "radius": 1.18,
+          "parentId": "lcx_8",
+          "childrenIds": [
+            "lcx_10"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 99.23254529644103,
+          "curvature": 0.0879044319105822,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_10": {
+          "id": "lcx_10",
+          "position": {
+            "x": 30.43,
+            "y": 32.08,
+            "z": 18.12
+          },
+          "radius": 1.18,
+          "parentId": "lcx_9",
+          "childrenIds": [
+            "lcx_11"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 101.67966605357583,
+          "curvature": 0.09565797824926431,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_11": {
+          "id": "lcx_11",
+          "position": {
+            "x": 31.09,
+            "y": 34.44,
+            "z": 18.41
+          },
+          "radius": 1.18,
+          "parentId": "lcx_10",
+          "childrenIds": [
+            "lcx_12"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 104.14731675819348,
+          "curvature": 0.143088503444754,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_12": {
+          "id": "lcx_12",
+          "position": {
+            "x": 31.39,
+            "y": 36.83,
+            "z": 17.91
+          },
+          "radius": 1.18,
+          "parentId": "lcx_11",
+          "childrenIds": [
+            "lcx_13"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 106.60741838211068,
+          "curvature": 0.05201273208152349,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_13": {
+          "id": "lcx_13",
+          "position": {
+            "x": 31.59,
+            "y": 39.15,
+            "z": 17.12
+          },
+          "radius": 1.18,
+          "parentId": "lcx_12",
+          "childrenIds": [
+            "lcx_14"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 109.06638157825657,
+          "curvature": 0.04852769122923605,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_14": {
+          "id": "lcx_14",
+          "position": {
+            "x": 31.97,
+            "y": 41.37,
+            "z": 16.12
+          },
+          "radius": 1.18,
+          "parentId": "lcx_13",
+          "childrenIds": [
+            "lcx_15"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 111.53068675416316,
+          "curvature": 0.07381199581947083,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_15": {
+          "id": "lcx_15",
+          "position": {
+            "x": 32.23,
+            "y": 43.4,
+            "z": 14.73
+          },
+          "radius": 1.18,
+          "parentId": "lcx_14",
+          "childrenIds": [
+            "lcx_16"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 114.00467139437417,
+          "curvature": 0.1192384391500361,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_16": {
+          "id": "lcx_16",
+          "position": {
+            "x": 32.3,
+            "y": 44.97,
+            "z": 12.8
+          },
+          "radius": 1.18,
+          "parentId": "lcx_15",
+          "childrenIds": [
+            "lcx_17"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 116.49358682082,
+          "curvature": 0.08879753234586524,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_17": {
+          "id": "lcx_17",
+          "position": {
+            "x": 31.9,
+            "y": 46.29,
+            "z": 10.74
+          },
+          "radius": 1.18,
+          "parentId": "lcx_16",
+          "childrenIds": [
+            "lcx_18"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 118.97269956533164,
+          "curvature": 0.0664972694228451,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_18": {
+          "id": "lcx_18",
+          "position": {
+            "x": 31.45,
+            "y": 47.25,
+            "z": 8.49
+          },
+          "radius": 1.18,
+          "parentId": "lcx_17",
+          "childrenIds": [
+            "lcx_19"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 121.45998724471254,
+          "curvature": 0.04966536474343657,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_19": {
+          "id": "lcx_19",
+          "position": {
+            "x": 31.28,
+            "y": 48.32,
+            "z": 6.29
+          },
+          "radius": 1.18,
+          "parentId": "lcx_18",
+          "childrenIds": [
+            "lcx_20"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 123.91229228283484,
+          "curvature": 0.07426804162061348,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_20": {
+          "id": "lcx_20",
+          "position": {
+            "x": 30.87,
+            "y": 49.03,
+            "z": 3.98
+          },
+          "radius": 1.18,
+          "parentId": "lcx_19",
+          "childrenIds": [
+            "lcx_21"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 126.36347567050701,
+          "curvature": 0.16591728446089615,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_21": {
+          "id": "lcx_21",
+          "position": {
+            "x": 31.17,
+            "y": 49.04,
+            "z": 1.52
+          },
+          "radius": 1.18,
+          "parentId": "lcx_20",
+          "childrenIds": [
+            "lcx_22"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 128.8417210175217,
+          "curvature": 0.06552835728477592,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_22": {
+          "id": "lcx_22",
+          "position": {
+            "x": 31.21,
+            "y": 49.36,
+            "z": -0.95
+          },
+          "radius": 1.18,
+          "parentId": "lcx_21",
+          "childrenIds": [
+            "lcx_23"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 131.3326846864659,
+          "curvature": 0.03735103593116129,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_23": {
+          "id": "lcx_23",
+          "position": {
+            "x": 31.23,
+            "y": 49.45,
+            "z": -3.43
+          },
+          "radius": 1.18,
+          "parentId": "lcx_22",
+          "childrenIds": [
+            "lcx_24"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 133.81439780445518,
+          "curvature": 0.12733801341832754,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_24": {
+          "id": "lcx_24",
+          "position": {
+            "x": 31.58,
+            "y": 50.23,
+            "z": -5.75
+          },
+          "radius": 1.18,
+          "parentId": "lcx_23",
+          "childrenIds": [
+            "lcx_25"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 136.28690665175986,
+          "curvature": 0.013594709436495704,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_25": {
+          "id": "lcx_25",
+          "position": {
+            "x": 31.94,
+            "y": 50.93,
+            "z": -8.09
+          },
+          "radius": 1.18,
+          "parentId": "lcx_24",
+          "childrenIds": [
+            "om2_0",
+            "lcx_26"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 138.75575253597378,
+          "curvature": 0.1867293581825606,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "om2_0": {
+          "id": "om2_0",
+          "position": {
+            "x": 34.24,
+            "y": 51.43,
+            "z": -10.73
+          },
+          "radius": 0.74,
+          "parentId": "lcx_25",
+          "childrenIds": [
+            "om2_1"
+          ],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "Second Obtuse Marginal",
+          "arcLengthFromRoot": 142.2926438263586,
+          "curvature": 0.03055045033330409,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 14,
+          "scctAbbr": "OM2"
+        },
+        "om2_1": {
+          "id": "om2_1",
+          "position": {
+            "x": 36.65,
+            "y": 51.62,
+            "z": -13.17
+          },
+          "radius": 0.74,
+          "parentId": "om2_0",
+          "childrenIds": [
+            "om2_2"
+          ],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "Second Obtuse Marginal",
+          "arcLengthFromRoot": 145.72743639651478,
+          "curvature": 0.10424919628258147,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 14,
+          "scctAbbr": "OM2"
+        },
+        "om2_2": {
+          "id": "om2_2",
+          "position": {
+            "x": 39.85,
+            "y": 51.98,
+            "z": -14.63
+          },
+          "radius": 0.74,
+          "parentId": "om2_1",
+          "childrenIds": [
+            "om2_3"
+          ],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "Second Obtuse Marginal",
+          "arcLengthFromRoot": 149.26314000400225,
+          "curvature": 0.136394567318197,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 14,
+          "scctAbbr": "OM2"
+        },
+        "om2_3": {
+          "id": "om2_3",
+          "position": {
+            "x": 43.25,
+            "y": 51.68,
+            "z": -14.59
+          },
+          "radius": 0.74,
+          "parentId": "om2_2",
+          "childrenIds": [],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "Second Obtuse Marginal",
+          "arcLengthFromRoot": 152.67658401262463,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 14,
+          "scctAbbr": "OM2"
+        },
+        "lcx_26": {
+          "id": "lcx_26",
+          "position": {
+            "x": 30.5,
+            "y": 51.26,
+            "z": -10.06
+          },
+          "radius": 1.18,
+          "parentId": "lcx_25",
+          "childrenIds": [
+            "lcx_27"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 141.2181497419501,
+          "curvature": 0.171424860907088,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_27": {
+          "id": "lcx_27",
+          "position": {
+            "x": 29.96,
+            "y": 51.3,
+            "z": -12.43
+          },
+          "radius": 1.18,
+          "parentId": "lcx_26",
+          "childrenIds": [
+            "lcx_28"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 143.6492194653435,
+          "curvature": 0.06956907367874672,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_28": {
+          "id": "lcx_28",
+          "position": {
+            "x": 29.31,
+            "y": 50.94,
+            "z": -14.77
+          },
+          "radius": 1.18,
+          "parentId": "lcx_27",
+          "childrenIds": [
+            "lcx_29"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 146.1043569360363,
+          "curvature": 0.04608878835997257,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_29": {
+          "id": "lcx_29",
+          "position": {
+            "x": 28.7,
+            "y": 50.31,
+            "z": -17.06
+          },
+          "radius": 1.18,
+          "parentId": "lcx_28",
+          "childrenIds": [
+            "lcx_30"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 148.55651924714053,
+          "curvature": 0.15294066777043194,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_30": {
+          "id": "lcx_30",
+          "position": {
+            "x": 29,
+            "y": 49.72,
+            "z": -19.4
+          },
+          "radius": 1.18,
+          "parentId": "lcx_29",
+          "childrenIds": [
+            "lcx_31"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 150.98832927261537,
+          "curvature": 0.07632491115451186,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_31": {
+          "id": "lcx_31",
+          "position": {
+            "x": 29.74,
+            "y": 49.25,
+            "z": -21.7
+          },
+          "radius": 1.18,
+          "parentId": "lcx_30",
+          "childrenIds": [
+            "lcx_32"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 153.44973131210426,
+          "curvature": 0.0633415315484186,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_32": {
+          "id": "lcx_32",
+          "position": {
+            "x": 30.81,
+            "y": 48.69,
+            "z": -23.83
+          },
+          "radius": 1.18,
+          "parentId": "lcx_31",
+          "childrenIds": [
+            "lcx_33"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 155.89828190378088,
+          "curvature": 0.11982321598674477,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_33": {
+          "id": "lcx_33",
+          "position": {
+            "x": 32.18,
+            "y": 48.78,
+            "z": -25.87
+          },
+          "radius": 1.18,
+          "parentId": "lcx_32",
+          "childrenIds": [
+            "lcx_34"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 158.35726543361594,
+          "curvature": 0.26943640491592047,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_34": {
+          "id": "lcx_34",
+          "position": {
+            "x": 34.39,
+            "y": 48.66,
+            "z": -26.62
+          },
+          "radius": 1.18,
+          "parentId": "lcx_33",
+          "childrenIds": [
+            "lcx_35"
+          ],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 160.69414369317505,
+          "curvature": 0.2328874354818612,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "lcx_35": {
+          "id": "lcx_35",
+          "position": {
+            "x": 36.46,
+            "y": 47.53,
+            "z": -26.59
+          },
+          "radius": 1.18,
+          "parentId": "lcx_34",
+          "childrenIds": [],
+          "territory": "LCx",
+          "zone": "lcx",
+          "segmentName": "Mid / Distal LCx",
+          "arcLengthFromRoot": 163.0526813757233,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.014776648298145734,
+          "scctSegment": 13,
+          "scctAbbr": "dLCx"
+        },
+        "om1_0": {
+          "id": "om1_0",
+          "position": {
+            "x": 28.75,
+            "y": 25.49,
+            "z": 19.65
+          },
+          "radius": 0.74,
+          "parentId": "lcx_7",
+          "childrenIds": [
+            "om1_1"
+          ],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "First Obtuse Marginal",
+          "arcLengthFromRoot": 96.4811533782954,
+          "curvature": 0.3152352800057981,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 12,
+          "scctAbbr": "OM1"
+        },
+        "om1_1": {
+          "id": "om1_1",
+          "position": {
+            "x": 30.84,
+            "y": 26.58,
+            "z": 19.97
+          },
+          "radius": 0.74,
+          "parentId": "om1_0",
+          "childrenIds": [
+            "om1_2"
+          ],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "First Obtuse Marginal",
+          "arcLengthFromRoot": 98.85993457882647,
+          "curvature": 0.07097810742117819,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 12,
+          "scctAbbr": "OM1"
+        },
+        "om1_2": {
+          "id": "om1_2",
+          "position": {
+            "x": 32.72,
+            "y": 27.99,
+            "z": 20.42
+          },
+          "radius": 0.74,
+          "parentId": "om1_1",
+          "childrenIds": [
+            "om1_3"
+          ],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "First Obtuse Marginal",
+          "arcLengthFromRoot": 101.25263180162754,
+          "curvature": 0.05356006674846977,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 12,
+          "scctAbbr": "OM1"
+        },
+        "om1_3": {
+          "id": "om1_3",
+          "position": {
+            "x": 34.4,
+            "y": 29.63,
+            "z": 20.91
+          },
+          "radius": 0.74,
+          "parentId": "om1_2",
+          "childrenIds": [
+            "om1_4"
+          ],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "First Obtuse Marginal",
+          "arcLengthFromRoot": 103.65098540358035,
+          "curvature": 0.10595743412581399,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 12,
+          "scctAbbr": "OM1"
+        },
+        "om1_4": {
+          "id": "om1_4",
+          "position": {
+            "x": 36.09,
+            "y": 30.95,
+            "z": 21.91
+          },
+          "radius": 0.74,
+          "parentId": "om1_3",
+          "childrenIds": [],
+          "territory": "LCx",
+          "zone": "om",
+          "segmentName": "First Obtuse Marginal",
+          "arcLengthFromRoot": 106.01710036274865,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 12,
+          "scctAbbr": "OM1"
+        },
+        "lad_0": {
+          "id": "lad_0",
+          "position": {
+            "x": 15.28,
+            "y": 16.19,
+            "z": 25.21
+          },
+          "radius": 2.4,
+          "parentId": "lmca_4",
+          "childrenIds": [
+            "lad_1"
+          ],
+          "territory": "LAD",
+          "zone": "lad_prox",
+          "segmentName": "Proximal LAD",
+          "arcLengthFromRoot": 76.87208095310841,
+          "curvature": 0.12097411935979922,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 6,
+          "scctAbbr": "pLAD"
+        },
+        "lad_1": {
+          "id": "lad_1",
+          "position": {
+            "x": 17.64,
+            "y": 16.38,
+            "z": 25.41
+          },
+          "radius": 2.31,
+          "parentId": "lad_0",
+          "childrenIds": [
+            "lad_2"
+          ],
+          "territory": "LAD",
+          "zone": "lad_prox",
+          "segmentName": "Proximal LAD",
+          "arcLengthFromRoot": 79.24814913394835,
+          "curvature": 0.05830277478503781,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 6,
+          "scctAbbr": "pLAD"
+        },
+        "lad_2": {
+          "id": "lad_2",
+          "position": {
+            "x": 19.88,
+            "y": 16.62,
+            "z": 25.91
+          },
+          "radius": 1.88,
+          "parentId": "lad_1",
+          "childrenIds": [
+            "lad_3",
+            "d1_0"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 81.55578862052332,
+          "curvature": 0.3200945248404916,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_3": {
+          "id": "lad_3",
+          "position": {
+            "x": 21.75,
+            "y": 15.04,
+            "z": 26.41
+          },
+          "radius": 1.83,
+          "parentId": "lad_2",
+          "childrenIds": [
+            "lad_4"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 84.0544482612107,
+          "curvature": 0.10493983427138441,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_4": {
+          "id": "lad_4",
+          "position": {
+            "x": 23.98,
+            "y": 14.01,
+            "z": 26.91
+          },
+          "radius": 1.91,
+          "parentId": "lad_3",
+          "childrenIds": [
+            "lad_5"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 86.56119914632075,
+          "curvature": 0.08379152657777174,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_5": {
+          "id": "lad_5",
+          "position": {
+            "x": 26.2,
+            "y": 12.8,
+            "z": 26.91
+          },
+          "radius": 2.1,
+          "parentId": "lad_4",
+          "childrenIds": [
+            "lad_6"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 89.08953852227485,
+          "curvature": 0.050885398374429826,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_6": {
+          "id": "lad_6",
+          "position": {
+            "x": 28.24,
+            "y": 11.33,
+            "z": 26.98
+          },
+          "radius": 2.09,
+          "parentId": "lad_5",
+          "childrenIds": [
+            "lad_7"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 91.60497089067596,
+          "curvature": 0.07243956836368233,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_7": {
+          "id": "lad_7",
+          "position": {
+            "x": 30.38,
+            "y": 10.12,
+            "z": 27.41
+          },
+          "radius": 1.95,
+          "parentId": "lad_6",
+          "childrenIds": [
+            "lad_8"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 94.10068722071028,
+          "curvature": 0.07431292873080225,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_8": {
+          "id": "lad_8",
+          "position": {
+            "x": 32.49,
+            "y": 8.72,
+            "z": 27.41
+          },
+          "radius": 1.98,
+          "parentId": "lad_7",
+          "childrenIds": [
+            "lad_9"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 96.63289969204834,
+          "curvature": 0.01471694294776875,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_9": {
+          "id": "lad_9",
+          "position": {
+            "x": 34.65,
+            "y": 7.4,
+            "z": 27.41
+          },
+          "radius": 1.96,
+          "parentId": "lad_8",
+          "childrenIds": [
+            "lad_10"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 99.16430246521581,
+          "curvature": 0.0688824945673237,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_10": {
+          "id": "lad_10",
+          "position": {
+            "x": 36.67,
+            "y": 5.97,
+            "z": 27.81
+          },
+          "radius": 2.05,
+          "parentId": "lad_9",
+          "childrenIds": [
+            "lad_11"
+          ],
+          "territory": "LAD",
+          "zone": "lad_mid",
+          "segmentName": "Mid LAD",
+          "arcLengthFromRoot": 101.6713525245485,
+          "curvature": 0.04840604961525411,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 7,
+          "scctAbbr": "mLAD"
+        },
+        "lad_11": {
+          "id": "lad_11",
+          "position": {
+            "x": 38.73,
+            "y": 4.56,
+            "z": 27.91
+          },
+          "radius": 1.63,
+          "parentId": "lad_10",
+          "childrenIds": [
+            "lad_12",
+            "d2_0"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 104.16969197306224,
+          "curvature": 0.07805523080251489,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_12": {
+          "id": "lad_12",
+          "position": {
+            "x": 40.34,
+            "y": 2.96,
+            "z": 27.91
+          },
+          "radius": 1.26,
+          "parentId": "lad_11",
+          "childrenIds": [
+            "lad_13"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 106.43951575476866,
+          "curvature": 0.05485407850592854,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_13": {
+          "id": "lad_13",
+          "position": {
+            "x": 42.14,
+            "y": 1.57,
+            "z": 27.91
+          },
+          "radius": 0.89,
+          "parentId": "lad_12",
+          "childrenIds": [
+            "lad_14"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 108.71374089753708,
+          "curvature": 0.07713530877414838,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_14": {
+          "id": "lad_14",
+          "position": {
+            "x": 44.13,
+            "y": 0.51,
+            "z": 28.02
+          },
+          "radius": 1.01,
+          "parentId": "lad_13",
+          "childrenIds": [
+            "lad_15"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 110.97112876850653,
+          "curvature": 0.1102866072720978,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_15": {
+          "id": "lad_15",
+          "position": {
+            "x": 45.81,
+            "y": -0.92,
+            "z": 28.41
+          },
+          "radius": 1.34,
+          "parentId": "lad_14",
+          "childrenIds": [
+            "lad_16"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 113.2115305181934,
+          "curvature": 0.1274905532868569,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_16": {
+          "id": "lad_16",
+          "position": {
+            "x": 47.52,
+            "y": -2.35,
+            "z": 28.16
+          },
+          "radius": 1.12,
+          "parentId": "lad_15",
+          "childrenIds": [
+            "lad_17"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 115.4546310509382,
+          "curvature": 0.18784164176396617,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_17": {
+          "id": "lad_17",
+          "position": {
+            "x": 48.77,
+            "y": -3.91,
+            "z": 27.08
+          },
+          "radius": 1.22,
+          "parentId": "lad_16",
+          "childrenIds": [
+            "lad_18"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 117.72674460443855,
+          "curvature": 0.07804620299648252,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_18": {
+          "id": "lad_18",
+          "position": {
+            "x": 49.66,
+            "y": -5.62,
+            "z": 25.91
+          },
+          "radius": 1.1,
+          "parentId": "lad_17",
+          "childrenIds": [
+            "lad_19",
+            "br_l_0"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 119.98176123408898,
+          "curvature": 0.2547644851120864,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_19": {
+          "id": "lad_19",
+          "position": {
+            "x": 49.22,
+            "y": -7.35,
+            "z": 24.22
+          },
+          "radius": 1.29,
+          "parentId": "lad_18",
+          "childrenIds": [
+            "lad_20"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 122.43993128516355,
+          "curvature": 0.08278830748472597,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.010332036357592722,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_20": {
+          "id": "lad_20",
+          "position": {
+            "x": 49.28,
+            "y": -9.11,
+            "z": 22.49
+          },
+          "radius": 1.19,
+          "parentId": "lad_19",
+          "childrenIds": [
+            "lad_21"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 124.90855438316778,
+          "curvature": 0.023048191860592197,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.037471901175034225,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_21": {
+          "id": "lad_21",
+          "position": {
+            "x": 49.28,
+            "y": -10.96,
+            "z": 20.85
+          },
+          "radius": 0.94,
+          "parentId": "lad_20",
+          "childrenIds": [
+            "lad_22"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 127.38082055006811,
+          "curvature": 0.07475506560114668,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.06406087395599899,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_22": {
+          "id": "lad_22",
+          "position": {
+            "x": 49.33,
+            "y": -13.05,
+            "z": 19.59
+          },
+          "radius": 0.86,
+          "parentId": "lad_21",
+          "childrenIds": [
+            "lad_23"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 129.82176299101178,
+          "curvature": 0.016634293588580578,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.08921577857851667,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_23": {
+          "id": "lad_23",
+          "position": {
+            "x": 49.28,
+            "y": -15.16,
+            "z": 18.32
+          },
+          "radius": 0.86,
+          "parentId": "lad_22",
+          "childrenIds": [
+            "lad_24"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 132.2849925783625,
+          "curvature": 0.0629673059467816,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.11399092996047,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_24": {
+          "id": "lad_24",
+          "position": {
+            "x": 49.53,
+            "y": -17.34,
+            "z": 17.27
+          },
+          "radius": 0.86,
+          "parentId": "lad_23",
+          "childrenIds": [
+            "lad_25"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 134.71756323509584,
+          "curvature": 0.05260657205564815,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.13910461136937377,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_25": {
+          "id": "lad_25",
+          "position": {
+            "x": 49.58,
+            "y": -19.64,
+            "z": 16.43
+          },
+          "radius": 0.86,
+          "parentId": "lad_24",
+          "childrenIds": [
+            "lad_26"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 137.16666511129455,
+          "curvature": 0.015013027823278296,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.16197724898363103,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_26": {
+          "id": "lad_26",
+          "position": {
+            "x": 49.69,
+            "y": -21.91,
+            "z": 15.53
+          },
+          "radius": 0.86,
+          "parentId": "lad_25",
+          "childrenIds": [
+            "lad_27"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 139.61104642361062,
+          "curvature": 0.06877674324070784,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.1855356909698286,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_27": {
+          "id": "lad_27",
+          "position": {
+            "x": 50.16,
+            "y": -24.07,
+            "z": 14.46
+          },
+          "radius": 0.86,
+          "parentId": "lad_26",
+          "childrenIds": [
+            "lad_28"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 142.06693730066522,
+          "curvature": 0.036808442932847484,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.21201098761628243,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_28": {
+          "id": "lad_28",
+          "position": {
+            "x": 50.58,
+            "y": -26.31,
+            "z": 13.59
+          },
+          "radius": 0.86,
+          "parentId": "lad_27",
+          "childrenIds": [
+            "lad_29"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 144.50638395923352,
+          "curvature": 0.03459698030063241,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.23696727130047862,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_29": {
+          "id": "lad_29",
+          "position": {
+            "x": 51.15,
+            "y": -28.57,
+            "z": 12.86
+          },
+          "radius": 0.86,
+          "parentId": "lad_28",
+          "childrenIds": [
+            "lad_30"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 146.94880079507462,
+          "curvature": 0.08351054656495145,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.26173117998780987,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_30": {
+          "id": "lad_30",
+          "position": {
+            "x": 51.54,
+            "y": -30.68,
+            "z": 11.69
+          },
+          "radius": 0.87,
+          "parentId": "lad_29",
+          "childrenIds": [
+            "lad_31"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 149.39279343008806,
+          "curvature": 0.03591176891918383,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.28827018523712156,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_31": {
+          "id": "lad_31",
+          "position": {
+            "x": 51.87,
+            "y": -32.69,
+            "z": 10.34
+          },
+          "radius": 0.86,
+          "parentId": "lad_30",
+          "childrenIds": [
+            "lad_32"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 151.83645870994945,
+          "curvature": 0.009521266283186499,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.31536133171120106,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_32": {
+          "id": "lad_32",
+          "position": {
+            "x": 52.26,
+            "y": -34.71,
+            "z": 8.98
+          },
+          "radius": 0.87,
+          "parentId": "lad_31",
+          "childrenIds": [
+            "lad_33"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 154.3026501056039,
+          "curvature": 0.04056386811519305,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.34296589457301746,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_33": {
+          "id": "lad_33",
+          "position": {
+            "x": 52.51,
+            "y": -36.62,
+            "z": 7.45
+          },
+          "radius": 0.99,
+          "parentId": "lad_32",
+          "childrenIds": [
+            "lad_34"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 156.76262978031667,
+          "curvature": 0.14605973053977958,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.37048926019589745,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_34": {
+          "id": "lad_34",
+          "position": {
+            "x": 53.54,
+            "y": -38.13,
+            "z": 5.8
+          },
+          "radius": 0.86,
+          "parentId": "lad_33",
+          "childrenIds": [
+            "lad_35"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 159.22504729162543,
+          "curvature": 0.02659070048739604,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.401090625768615,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_35": {
+          "id": "lad_35",
+          "position": {
+            "x": 54.71,
+            "y": -39.63,
+            "z": 4.23
+          },
+          "radius": 0.86,
+          "parentId": "lad_34",
+          "childrenIds": [
+            "lad_36"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 161.6915833242023,
+          "curvature": 0.16963348000637374,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.43176569345052124,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_36": {
+          "id": "lad_36",
+          "position": {
+            "x": 56.41,
+            "y": -40.26,
+            "z": 2.6
+          },
+          "radius": 0.88,
+          "parentId": "lad_35",
+          "childrenIds": [
+            "lad_37"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 164.1295743003956,
+          "curvature": 0.05328843198103949,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.4603833480166064,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_37": {
+          "id": "lad_37",
+          "position": {
+            "x": 58.31,
+            "y": -40.67,
+            "z": 1.09
+          },
+          "radius": 0.97,
+          "parentId": "lad_36",
+          "childrenIds": [
+            "lad_38"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 166.59091539825263,
+          "curvature": 0.027541490758908636,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.4876943516299603,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_38": {
+          "id": "lad_38",
+          "position": {
+            "x": 60.31,
+            "y": -41.05,
+            "z": -0.29
+          },
+          "radius": 0.86,
+          "parentId": "lad_37",
+          "childrenIds": [
+            "lad_39"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 169.0503462267168,
+          "curvature": 0.04150720673901976,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.5142695833397204,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_39": {
+          "id": "lad_39",
+          "position": {
+            "x": 62.15,
+            "y": -41.55,
+            "z": -1.82
+          },
+          "radius": 0.86,
+          "parentId": "lad_38",
+          "childrenIds": [
+            "lad_40"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 171.49503434588456,
+          "curvature": 0.1367378766172767,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.5419915699009217,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_40": {
+          "id": "lad_40",
+          "position": {
+            "x": 63.38,
+            "y": -42.4,
+            "z": -3.78
+          },
+          "radius": 0.86,
+          "parentId": "lad_39",
+          "childrenIds": [
+            "lad_41"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 173.96019154168366,
+          "curvature": 0.10343668462627513,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.5721332341824299,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_41": {
+          "id": "lad_41",
+          "position": {
+            "x": 64.04,
+            "y": -43.46,
+            "z": -5.88
+          },
+          "radius": 0.86,
+          "parentId": "lad_40",
+          "childrenIds": [
+            "lad_42"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 176.4033861716712,
+          "curvature": 0.12016589390705155,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.6014716703926127,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_42": {
+          "id": "lad_42",
+          "position": {
+            "x": 63.99,
+            "y": -44.66,
+            "z": -8.04
+          },
+          "radius": 0.86,
+          "parentId": "lad_41",
+          "childrenIds": [
+            "lad_43"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 178.87484323178776,
+          "curvature": 0.03957615108787428,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.6280044297004677,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_43": {
+          "id": "lad_43",
+          "position": {
+            "x": 64.04,
+            "y": -45.66,
+            "z": -10.29
+          },
+          "radius": 0.86,
+          "parentId": "lad_42",
+          "childrenIds": [
+            "lad_44"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 181.33756530299272,
+          "curvature": 0.05921630748605221,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.6545996484228891,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_44": {
+          "id": "lad_44",
+          "position": {
+            "x": 64.21,
+            "y": -46.34,
+            "z": -12.65
+          },
+          "radius": 0.86,
+          "parentId": "lad_43",
+          "childrenIds": [
+            "lad_45"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 183.79945482122866,
+          "curvature": 0.03282543324207203,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.6807576512433451,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_45": {
+          "id": "lad_45",
+          "position": {
+            "x": 64.36,
+            "y": -46.83,
+            "z": -15.07
+          },
+          "radius": 0.86,
+          "parentId": "lad_44",
+          "childrenIds": [
+            "lad_46"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 186.27311607532147,
+          "curvature": 0.06850961605460622,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.7060624584608223,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_46": {
+          "id": "lad_46",
+          "position": {
+            "x": 64.92,
+            "y": -47.29,
+            "z": -17.42
+          },
+          "radius": 0.86,
+          "parentId": "lad_45",
+          "childrenIds": [
+            "lad_47"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 188.73232326464083,
+          "curvature": 0.06901617850476896,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.7330149450345644,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_47": {
+          "id": "lad_47",
+          "position": {
+            "x": 65.13,
+            "y": -47.98,
+            "z": -19.78
+          },
+          "radius": 0.86,
+          "parentId": "lad_46",
+          "childrenIds": [
+            "lad_48"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 191.20007527811381,
+          "curvature": 0.12601636411395084,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.759478998986396,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_48": {
+          "id": "lad_48",
+          "position": {
+            "x": 65.94,
+            "y": -48.21,
+            "z": -22.07
+          },
+          "radius": 0.86,
+          "parentId": "lad_47",
+          "childrenIds": [
+            "lad_49"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 193.63997281694614,
+          "curvature": 0.04851720569247208,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.7858830919002441,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_49": {
+          "id": "lad_49",
+          "position": {
+            "x": 66.75,
+            "y": -48.15,
+            "z": -24.39
+          },
+          "radius": 0.86,
+          "parentId": "lad_48",
+          "childrenIds": [
+            "lad_50"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 196.09804116424652,
+          "curvature": 0.06434605892740995,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8106295119514968,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_50": {
+          "id": "lad_50",
+          "position": {
+            "x": 67.19,
+            "y": -48.02,
+            "z": -26.81
+          },
+          "radius": 0.92,
+          "parentId": "lad_49",
+          "childrenIds": [
+            "lad_51"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 198.56114895725923,
+          "curvature": 0.01727695642283359,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8335683565451946,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_51": {
+          "id": "lad_51",
+          "position": {
+            "x": 67.72,
+            "y": -47.84,
+            "z": -29.21
+          },
+          "radius": 0.95,
+          "parentId": "lad_50",
+          "childrenIds": [
+            "lad_52"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 201.0255555795519,
+          "curvature": 0.0868019179221533,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8565409292227582,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_52": {
+          "id": "lad_52",
+          "position": {
+            "x": 67.74,
+            "y": -47.78,
+            "z": -31.68
+          },
+          "radius": 0.94,
+          "parentId": "lad_51",
+          "childrenIds": [
+            "lad_53"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 203.49636516347374,
+          "curvature": 0.12428308328848035,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8778620749791832,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_53": {
+          "id": "lad_53",
+          "position": {
+            "x": 67.12,
+            "y": -47.35,
+            "z": -34.01
+          },
+          "radius": 0.94,
+          "parentId": "lad_52",
+          "childrenIds": [
+            "lad_54"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 205.9454874552346,
+          "curvature": 0.045486264084711084,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8916718515398394,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_54": {
+          "id": "lad_54",
+          "position": {
+            "x": 66.27,
+            "y": -46.78,
+            "z": -36.27
+          },
+          "radius": 1.11,
+          "parentId": "lad_53",
+          "childrenIds": [
+            "lad_55"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 208.42641470124568,
+          "curvature": 0.04443329172146558,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.9025635242519481,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_55": {
+          "id": "lad_55",
+          "position": {
+            "x": 65.25,
+            "y": -46.06,
+            "z": -38.38
+          },
+          "radius": 1.01,
+          "parentId": "lad_54",
+          "childrenIds": [
+            "lad_56"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 210.87812838762915,
+          "curvature": 0.08428920456141192,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.9101311069208269,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_56": {
+          "id": "lad_56",
+          "position": {
+            "x": 63.9,
+            "y": -45.08,
+            "z": -40.2
+          },
+          "radius": 1.13,
+          "parentId": "lad_55",
+          "childrenIds": [
+            "lad_57"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 213.34699452413798,
+          "curvature": 0.05113004538641527,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.911462741639385,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_57": {
+          "id": "lad_57",
+          "position": {
+            "x": 62.6,
+            "y": -43.82,
+            "z": -41.89
+          },
+          "radius": 1.04,
+          "parentId": "lad_56",
+          "childrenIds": [
+            "lad_58"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 215.82362530001072,
+          "curvature": 0.04346153878279507,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.9101036247784176,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_58": {
+          "id": "lad_58",
+          "position": {
+            "x": 61.13,
+            "y": -42.52,
+            "z": -43.38
+          },
+          "radius": 0.86,
+          "parentId": "lad_57",
+          "childrenIds": [
+            "lad_59"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 218.28756523434353,
+          "curvature": 0.1180328449642586,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.9057114787461005,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_59": {
+          "id": "lad_59",
+          "position": {
+            "x": 59.89,
+            "y": -40.69,
+            "z": -44.45
+          },
+          "radius": 0.86,
+          "parentId": "lad_58",
+          "childrenIds": [
+            "lad_60"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 220.74345611139813,
+          "curvature": 0.08342051235933627,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8955168531005541,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_60": {
+          "id": "lad_60",
+          "position": {
+            "x": 59.08,
+            "y": -38.78,
+            "z": -45.77
+          },
+          "radius": 0.86,
+          "parentId": "lad_59",
+          "childrenIds": [
+            "lad_61"
+          ],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 223.20243964123318,
+          "curvature": 0.14052289533461326,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8895569757626174,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "lad_61": {
+          "id": "lad_61",
+          "position": {
+            "x": 59.08,
+            "y": -36.9,
+            "z": -47.09
+          },
+          "radius": 0.86,
+          "parentId": "lad_60",
+          "childrenIds": [],
+          "territory": "LAD",
+          "zone": "lad_dist",
+          "segmentName": "Distal / Apical LAD",
+          "arcLengthFromRoot": 225.499568283691,
+          "curvature": 0,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.8886525634396942,
+          "scctSegment": 8,
+          "scctAbbr": "dLAD"
+        },
+        "br_l_0": {
+          "id": "br_l_0",
+          "position": {
+            "x": 52.52,
+            "y": -5.93,
+            "z": 24.35
+          },
+          "radius": 0.74,
+          "parentId": "lad_18",
+          "childrenIds": [
+            "br_l_1"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 123.25426791857413,
+          "curvature": 0.19289696459309572,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.019581026466602047,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_1": {
+          "id": "br_l_1",
+          "position": {
+            "x": 54.39,
+            "y": -8.1,
+            "z": 22.62
+          },
+          "radius": 0.74,
+          "parentId": "br_l_0",
+          "childrenIds": [
+            "br_l_2"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 126.6007137944251,
+          "curvature": 0.0679666348648151,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.060288325316181536,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_2": {
+          "id": "br_l_2",
+          "position": {
+            "x": 55.67,
+            "y": -10.74,
+            "z": 21
+          },
+          "radius": 0.85,
+          "parentId": "br_l_1",
+          "childrenIds": [
+            "br_l_3"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 129.95219108063785,
+          "curvature": 0.10244618904367635,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.09960777597409325,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_3": {
+          "id": "br_l_3",
+          "position": {
+            "x": 56.07,
+            "y": -13.89,
+            "z": 19.92
+          },
+          "radius": 0.74,
+          "parentId": "br_l_2",
+          "childrenIds": [
+            "br_l_4"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 133.30612906456062,
+          "curvature": 0.029248596841292895,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.1323052794996631,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_4": {
+          "id": "br_l_4",
+          "position": {
+            "x": 56.19,
+            "y": -17.1,
+            "z": 19
+          },
+          "radius": 0.74,
+          "parentId": "br_l_3",
+          "childrenIds": [
+            "br_l_5"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 136.64752099009107,
+          "curvature": 0.046870134798405794,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.1623220249520382,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_5": {
+          "id": "br_l_5",
+          "position": {
+            "x": 56.79,
+            "y": -20.21,
+            "z": 17.89
+          },
+          "radius": 0.74,
+          "parentId": "br_l_4",
+          "childrenIds": [
+            "br_l_6"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 140.0037390998092,
+          "curvature": 0.07044519704847911,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.19621625086070246,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_6": {
+          "id": "br_l_6",
+          "position": {
+            "x": 58.07,
+            "y": -22.99,
+            "z": 16.55
+          },
+          "radius": 0.79,
+          "parentId": "br_l_5",
+          "childrenIds": [
+            "br_l_7"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 143.34475690880095,
+          "curvature": 0.07800845080175974,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.23401419017977387,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_7": {
+          "id": "br_l_7",
+          "position": {
+            "x": 59.85,
+            "y": -25.2,
+            "z": 14.78
+          },
+          "radius": 0.8,
+          "parentId": "br_l_6",
+          "childrenIds": [
+            "br_l_8"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 146.68921501139394,
+          "curvature": 0.09126284356671169,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.27479644032683326,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_8": {
+          "id": "br_l_8",
+          "position": {
+            "x": 62.2,
+            "y": -26.58,
+            "z": 12.81
+          },
+          "radius": 0.74,
+          "parentId": "br_l_7",
+          "childrenIds": [
+            "br_l_9"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 150.05192225407802,
+          "curvature": 0.042840840838489096,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.3152501539532728,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_9": {
+          "id": "br_l_9",
+          "position": {
+            "x": 64.28,
+            "y": -27.74,
+            "z": 10.51
+          },
+          "radius": 0.86,
+          "parentId": "br_l_8",
+          "childrenIds": [
+            "br_l_10"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 153.36281337279516,
+          "curvature": 0.07159126742813088,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.35551399095943015,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_10": {
+          "id": "br_l_10",
+          "position": {
+            "x": 65.85,
+            "y": -28.59,
+            "z": 7.69
+          },
+          "radius": 0.9,
+          "parentId": "br_l_9",
+          "childrenIds": [
+            "br_l_11"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 156.7004472652405,
+          "curvature": 0.2739390918852891,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.39521444404619743,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_11": {
+          "id": "br_l_11",
+          "position": {
+            "x": 68.24,
+            "y": -26.91,
+            "z": 6.23
+          },
+          "radius": 0.74,
+          "parentId": "br_l_10",
+          "childrenIds": [
+            "br_l_12"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 159.96634683503748,
+          "curvature": 0.08174081749260952,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.41118906391572885,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_12": {
+          "id": "br_l_12",
+          "position": {
+            "x": 71.19,
+            "y": -25.63,
+            "z": 5.34
+          },
+          "radius": 0.74,
+          "parentId": "br_l_11",
+          "childrenIds": [
+            "br_l_13"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 163.3029618862533,
+          "curvature": 0.16644136107888008,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.4281855198075687,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_13": {
+          "id": "br_l_13",
+          "position": {
+            "x": 73.72,
+            "y": -25.6,
+            "z": 3.13
+          },
+          "radius": 0.74,
+          "parentId": "br_l_12",
+          "childrenIds": [
+            "br_l_14"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 166.66241124589547,
+          "curvature": 0.02509020347703556,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.4624819843460412,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_14": {
+          "id": "br_l_14",
+          "position": {
+            "x": 76.09,
+            "y": -25.4,
+            "z": 0.76
+          },
+          "radius": 0.74,
+          "parentId": "br_l_13",
+          "childrenIds": [
+            "br_l_15"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 170.0200592322097,
+          "curvature": 0.14102863798939527,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.4960926445125735,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "br_l_15": {
+          "id": "br_l_15",
+          "position": {
+            "x": 78.31,
+            "y": -23.71,
+            "z": -1.09
+          },
+          "radius": 0.74,
+          "parentId": "br_l_14",
+          "childrenIds": [],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 173.36774500002005,
+          "curvature": 0,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.5143920037922707,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d2_0": {
+          "id": "d2_0",
+          "position": {
+            "x": 41.8,
+            "y": 6.06,
+            "z": 27.42
+          },
+          "radius": 0.79,
+          "parentId": "lad_11",
+          "childrenIds": [
+            "d2_1"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "Second Diagonal Branch",
+          "arcLengthFromRoot": 107.62150309188088,
+          "curvature": 0.19752984055023623,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 10,
+          "scctAbbr": "D2"
+        },
+        "d2_1": {
+          "id": "d2_1",
+          "position": {
+            "x": 45.13,
+            "y": 5.2,
+            "z": 26.87
+          },
+          "radius": 0.76,
+          "parentId": "d2_0",
+          "childrenIds": [
+            "d2_2"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "Second Diagonal Branch",
+          "arcLengthFromRoot": 111.10446160441015,
+          "curvature": 0.10437323808228292,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 10,
+          "scctAbbr": "D2"
+        },
+        "d2_2": {
+          "id": "d2_2",
+          "position": {
+            "x": 48.23,
+            "y": 4.94,
+            "z": 25.21
+          },
+          "radius": 0.74,
+          "parentId": "d2_1",
+          "childrenIds": [
+            "d2_3"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "Second Diagonal Branch",
+          "arcLengthFromRoot": 114.63053590878889,
+          "curvature": 0.10918658198850457,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 10,
+          "scctAbbr": "D2"
+        },
+        "d2_3": {
+          "id": "d2_3",
+          "position": {
+            "x": 51.54,
+            "y": 5.69,
+            "z": 24.41
+          },
+          "radius": 0.74,
+          "parentId": "d2_2",
+          "childrenIds": [],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "Second Diagonal Branch",
+          "arcLengthFromRoot": 118.11745431907612,
+          "curvature": 0,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 10,
+          "scctAbbr": "D2"
+        },
+        "d1_0": {
+          "id": "d1_0",
+          "position": {
+            "x": 21.68,
+            "y": 17.77,
+            "z": 24.92
+          },
+          "radius": 0.92,
+          "parentId": "lad_2",
+          "childrenIds": [
+            "d1_1"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 83.9100613319992,
+          "curvature": 0.1934020035198913,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_1": {
+          "id": "d1_1",
+          "position": {
+            "x": 24,
+            "y": 18.13,
+            "z": 24.47
+          },
+          "radius": 0.79,
+          "parentId": "d1_0",
+          "childrenIds": [
+            "d1_2"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 86.30056337132065,
+          "curvature": 0.1488623918848708,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_2": {
+          "id": "d1_2",
+          "position": {
+            "x": 26.37,
+            "y": 17.73,
+            "z": 24.41
+          },
+          "radius": 0.91,
+          "parentId": "d1_1",
+          "childrenIds": [
+            "d1_3"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 88.70483041139752,
+          "curvature": 0.055114329585787276,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_3": {
+          "id": "d1_3",
+          "position": {
+            "x": 28.67,
+            "y": 17.02,
+            "z": 24.32
+          },
+          "radius": 1.12,
+          "parentId": "d1_2",
+          "childrenIds": [
+            "d1_4"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 91.11360603399088,
+          "curvature": 0.1085040085622909,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_4": {
+          "id": "d1_4",
+          "position": {
+            "x": 30.72,
+            "y": 15.83,
+            "z": 23.91
+          },
+          "radius": 0.93,
+          "parentId": "d1_3",
+          "childrenIds": [
+            "d1_5"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 93.51916210276167,
+          "curvature": 0.092404308527557,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_5": {
+          "id": "d1_5",
+          "position": {
+            "x": 32.96,
+            "y": 14.89,
+            "z": 23.94
+          },
+          "radius": 0.87,
+          "parentId": "d1_4",
+          "childrenIds": [
+            "d1_6"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 95.94858590276034,
+          "curvature": 0.02569335413472161,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_6": {
+          "id": "d1_6",
+          "position": {
+            "x": 35.11,
+            "y": 13.83,
+            "z": 24
+          },
+          "radius": 0.75,
+          "parentId": "d1_5",
+          "childrenIds": [
+            "d1_7"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 98.34643910927653,
+          "curvature": 0.07180531865958203,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_7": {
+          "id": "d1_7",
+          "position": {
+            "x": 37.39,
+            "y": 13.13,
+            "z": 23.91
+          },
+          "radius": 0.82,
+          "parentId": "d1_6",
+          "childrenIds": [
+            "d1_8"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 100.73317327964406,
+          "curvature": 0.07880145068321934,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_8": {
+          "id": "d1_8",
+          "position": {
+            "x": 39.77,
+            "y": 12.85,
+            "z": 23.95
+          },
+          "radius": 0.92,
+          "parentId": "d1_7",
+          "childrenIds": [
+            "d1_9"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 103.1299210761383,
+          "curvature": 0.0860841686655908,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_9": {
+          "id": "d1_9",
+          "position": {
+            "x": 42.09,
+            "y": 12.73,
+            "z": 24.45
+          },
+          "radius": 0.86,
+          "parentId": "d1_8",
+          "childrenIds": [
+            "d1_10"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 105.50622072054344,
+          "curvature": 0.18125995030365075,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_10": {
+          "id": "d1_10",
+          "position": {
+            "x": 44.24,
+            "y": 13.62,
+            "z": 24.94
+          },
+          "radius": 0.81,
+          "parentId": "d1_9",
+          "childrenIds": [
+            "d1_11"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 107.88418203225564,
+          "curvature": 0.08318621733692343,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_11": {
+          "id": "d1_11",
+          "position": {
+            "x": 46.2,
+            "y": 14.94,
+            "z": 25.36
+          },
+          "radius": 0.74,
+          "parentId": "d1_10",
+          "childrenIds": [
+            "d1_12"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 110.28426536414226,
+          "curvature": 0.21263537511829733,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_12": {
+          "id": "d1_12",
+          "position": {
+            "x": 48.11,
+            "y": 16.18,
+            "z": 24.55
+          },
+          "radius": 0.78,
+          "parentId": "d1_11",
+          "childrenIds": [
+            "d1_13"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 112.70124695281851,
+          "curvature": 0.1636694790584757,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_13": {
+          "id": "d1_13",
+          "position": {
+            "x": 50.09,
+            "y": 16.61,
+            "z": 23.24
+          },
+          "radius": 0.95,
+          "parentId": "d1_12",
+          "childrenIds": [
+            "d1_14"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 115.11400471106943,
+          "curvature": 0.21459890875340135,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_14": {
+          "id": "d1_14",
+          "position": {
+            "x": 51.85,
+            "y": 15.82,
+            "z": 21.8
+          },
+          "radius": 0.74,
+          "parentId": "d1_13",
+          "childrenIds": [
+            "d1_15"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 117.52134764467901,
+          "curvature": 0.07435305074042568,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_15": {
+          "id": "d1_15",
+          "position": {
+            "x": 53.3,
+            "y": 14.94,
+            "z": 20.07
+          },
+          "radius": 0.76,
+          "parentId": "d1_14",
+          "childrenIds": [
+            "d1_16"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 119.9441146578274,
+          "curvature": 0.007992244343896386,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_16": {
+          "id": "d1_16",
+          "position": {
+            "x": 54.73,
+            "y": 14.09,
+            "z": 18.31
+          },
+          "radius": 0.74,
+          "parentId": "d1_15",
+          "childrenIds": [
+            "d1_17"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 122.36589086548986,
+          "curvature": 0.24583623677973745,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_17": {
+          "id": "d1_17",
+          "position": {
+            "x": 56.84,
+            "y": 14.28,
+            "z": 17.23
+          },
+          "radius": 0.74,
+          "parentId": "d1_16",
+          "childrenIds": [
+            "d1_18"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 124.74383115069469,
+          "curvature": 0.17622906938102856,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_18": {
+          "id": "d1_18",
+          "position": {
+            "x": 58.63,
+            "y": 15.43,
+            "z": 16.08
+          },
+          "radius": 0.74,
+          "parentId": "d1_17",
+          "childrenIds": [
+            "d1_19"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 127.16232241592597,
+          "curvature": 0.07712547695702009,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_19": {
+          "id": "d1_19",
+          "position": {
+            "x": 60.2,
+            "y": 16.96,
+            "z": 15.04
+          },
+          "radius": 0.74,
+          "parentId": "d1_18",
+          "childrenIds": [
+            "d1_20"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 129.58871892103392,
+          "curvature": 0.1038733501794155,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_20": {
+          "id": "d1_20",
+          "position": {
+            "x": 62.02,
+            "y": 17.97,
+            "z": 13.8
+          },
+          "radius": 0.74,
+          "parentId": "d1_19",
+          "childrenIds": [
+            "d1_21"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 132.01154784607175,
+          "curvature": 0.09822088622353933,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.010561887003197467,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_21": {
+          "id": "d1_21",
+          "position": {
+            "x": 63.89,
+            "y": 18.45,
+            "z": 12.34
+          },
+          "radius": 0.74,
+          "parentId": "d1_20",
+          "childrenIds": [
+            "d1_22"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 134.43206431988472,
+          "curvature": 0.11008015581702875,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.03136337043042912,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_22": {
+          "id": "d1_22",
+          "position": {
+            "x": 65.76,
+            "y": 18.29,
+            "z": 10.83
+          },
+          "radius": 0.8,
+          "parentId": "d1_21",
+          "childrenIds": [
+            "d1_23"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 136.84092297078143,
+          "curvature": 0.09617640143950348,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.0568393164438187,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_23": {
+          "id": "d1_23",
+          "position": {
+            "x": 67.29,
+            "y": 17.8,
+            "z": 9.02
+          },
+          "radius": 0.79,
+          "parentId": "d1_22",
+          "childrenIds": [
+            "d1_24"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 139.2610675945591,
+          "curvature": 0.09705249484929862,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.0850847128990875,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_24": {
+          "id": "d1_24",
+          "position": {
+            "x": 68.44,
+            "y": 17.65,
+            "z": 6.99
+          },
+          "radius": 0.83,
+          "parentId": "d1_23",
+          "childrenIds": [
+            "d1_25"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 141.59899402625024,
+          "curvature": 0.31972695886516567,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.11072430257864126,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_25": {
+          "id": "d1_25",
+          "position": {
+            "x": 68.81,
+            "y": 19.11,
+            "z": 5.12
+          },
+          "radius": 0.74,
+          "parentId": "d1_24",
+          "childrenIds": [
+            "d1_26"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 144.0001187627019,
+          "curvature": 0.08515624663753146,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.1196285167192435,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_26": {
+          "id": "d1_26",
+          "position": {
+            "x": 69.08,
+            "y": 20.93,
+            "z": 3.57
+          },
+          "radius": 0.74,
+          "parentId": "d1_25",
+          "childrenIds": [
+            "d1_27"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 146.40590345797287,
+          "curvature": 0.17416933961471462,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.12275148744756911,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_27": {
+          "id": "d1_27",
+          "position": {
+            "x": 70.11,
+            "y": 22.14,
+            "z": 1.77
+          },
+          "radius": 0.92,
+          "parentId": "d1_26",
+          "childrenIds": [
+            "d1_28"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 148.80694489868145,
+          "curvature": 0.2619313161142284,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.1366562023183664,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_28": {
+          "id": "d1_28",
+          "position": {
+            "x": 71.43,
+            "y": 21.91,
+            "z": -0.15
+          },
+          "radius": 0.87,
+          "parentId": "d1_27",
+          "childrenIds": [
+            "d1_29"
+          ],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 151.148247954674,
+          "curvature": 0.24276541856824085,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.1628829104948455,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "d1_29": {
+          "id": "d1_29",
+          "position": {
+            "x": 72.65,
+            "y": 20.39,
+            "z": -1.59
+          },
+          "radius": 0.74,
+          "parentId": "d1_28",
+          "childrenIds": [],
+          "territory": "LAD",
+          "zone": "diagonal",
+          "segmentName": "First Diagonal Branch",
+          "arcLengthFromRoot": 153.5715514849813,
+          "curvature": 0,
+          "isTargetTerritory": true,
+          "contractility": 1,
+          "apexFrac": 0.19285343598044138,
+          "scctSegment": 9,
+          "scctAbbr": "D1"
+        },
+        "rca_0": {
+          "id": "rca_0",
+          "position": {
+            "x": -4.64,
+            "y": -13.75,
+            "z": 4.91
+          },
+          "radius": 1.65,
+          "parentId": "rsinus_2",
+          "childrenIds": [
+            "rca_1"
+          ],
+          "territory": "RCA",
+          "zone": "ostium",
+          "segmentName": "RCA Ostium",
+          "arcLengthFromRoot": 65.52596213145488,
+          "curvature": 0.16981630286470697,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_1": {
+          "id": "rca_1",
+          "position": {
+            "x": -5.28,
+            "y": -16.12,
+            "z": 4.96
+          },
+          "radius": 2.12,
+          "parentId": "rca_0",
+          "childrenIds": [
+            "rca_2"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 67.98136433883354,
+          "curvature": 0.14478540594659067,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_2": {
+          "id": "rca_2",
+          "position": {
+            "x": -6.44,
+            "y": -18.16,
+            "z": 5.62
+          },
+          "radius": 1.88,
+          "parentId": "rca_1",
+          "childrenIds": [
+            "rca_3"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 70.41915021950477,
+          "curvature": 0.08745594909641853,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_3": {
+          "id": "rca_3",
+          "position": {
+            "x": -7.7,
+            "y": -19.94,
+            "z": 6.72
+          },
+          "radius": 1.91,
+          "parentId": "rca_2",
+          "childrenIds": [
+            "rca_4"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 72.86168988141407,
+          "curvature": 0.14430035675382155,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_4": {
+          "id": "rca_4",
+          "position": {
+            "x": -9.6,
+            "y": -21.2,
+            "z": 7.58
+          },
+          "radius": 1.56,
+          "parentId": "rca_3",
+          "childrenIds": [
+            "rca_5"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 75.29832690813758,
+          "curvature": 0.04697050430087839,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_5": {
+          "id": "rca_5",
+          "position": {
+            "x": -11.62,
+            "y": -22.21,
+            "z": 8.44
+          },
+          "radius": 1.57,
+          "parentId": "rca_4",
+          "childrenIds": [
+            "rca_6"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 77.71495679291515,
+          "curvature": 0.07430773252590685,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_6": {
+          "id": "rca_6",
+          "position": {
+            "x": -13.81,
+            "y": -23.13,
+            "z": 8.91
+          },
+          "radius": 1.49,
+          "parentId": "rca_5",
+          "childrenIds": [
+            "rca_7"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 80.13640264198962,
+          "curvature": 0.15550082379329203,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_7": {
+          "id": "rca_7",
+          "position": {
+            "x": -16.11,
+            "y": -23.71,
+            "z": 8.55
+          },
+          "radius": 1.42,
+          "parentId": "rca_6",
+          "childrenIds": [
+            "rca_8"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 82.5355691639301,
+          "curvature": 0.13056892080957672,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_8": {
+          "id": "rca_8",
+          "position": {
+            "x": -18.22,
+            "y": -24.16,
+            "z": 7.47
+          },
+          "radius": 1.51,
+          "parentId": "rca_7",
+          "childrenIds": [
+            "rca_9"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 84.94824402805912,
+          "curvature": 0.07180541096036608,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_9": {
+          "id": "rca_9",
+          "position": {
+            "x": -20.28,
+            "y": -25.01,
+            "z": 6.51
+          },
+          "radius": 1.52,
+          "parentId": "rca_8",
+          "childrenIds": [
+            "rca_10"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 87.37470235244881,
+          "curvature": 0.17861180621796588,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_10": {
+          "id": "rca_10",
+          "position": {
+            "x": -21.75,
+            "y": -25.71,
+            "z": 4.68
+          },
+          "radius": 1.58,
+          "parentId": "rca_9",
+          "childrenIds": [
+            "rca_11"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 89.82415127006273,
+          "curvature": 0.055580227352792944,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_11": {
+          "id": "rca_11",
+          "position": {
+            "x": -22.96,
+            "y": -26.33,
+            "z": 2.66
+          },
+          "radius": 1.6,
+          "parentId": "rca_10",
+          "childrenIds": [
+            "rca_12"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 92.25908453403528,
+          "curvature": 0.10917625196483643,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_12": {
+          "id": "rca_12",
+          "position": {
+            "x": -23.81,
+            "y": -26.48,
+            "z": 0.37
+          },
+          "radius": 1.65,
+          "parentId": "rca_11",
+          "childrenIds": [
+            "rca_13"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 94.70634831221695,
+          "curvature": 0.06372336009051763,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_13": {
+          "id": "rca_13",
+          "position": {
+            "x": -24.29,
+            "y": -26.64,
+            "z": -2
+          },
+          "radius": 1.58,
+          "parentId": "rca_12",
+          "childrenIds": [
+            "rca_14"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 97.12975500528354,
+          "curvature": 0.09694043995654739,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_14": {
+          "id": "rca_14",
+          "position": {
+            "x": -25.15,
+            "y": -26.37,
+            "z": -4.29
+          },
+          "radius": 1.49,
+          "parentId": "rca_13",
+          "childrenIds": [
+            "rca_15"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 99.59077105561722,
+          "curvature": 0.020498852292241642,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_15": {
+          "id": "rca_15",
+          "position": {
+            "x": -25.98,
+            "y": -26.22,
+            "z": -6.59
+          },
+          "radius": 1.57,
+          "parentId": "rca_14",
+          "childrenIds": [
+            "rca_16"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 102.04054655553553,
+          "curvature": 0.03383171614231987,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_16": {
+          "id": "rca_16",
+          "position": {
+            "x": -26.96,
+            "y": -25.96,
+            "z": -8.81
+          },
+          "radius": 1.49,
+          "parentId": "rca_15",
+          "childrenIds": [
+            "rca_17"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 104.4811202585816,
+          "curvature": 0.06474352437643302,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_17": {
+          "id": "rca_17",
+          "position": {
+            "x": -28.23,
+            "y": -25.92,
+            "z": -10.9
+          },
+          "radius": 1.52,
+          "parentId": "rca_16",
+          "childrenIds": [
+            "rca_18"
+          ],
+          "territory": "RCA",
+          "zone": "rca_prox",
+          "segmentName": "Proximal RCA",
+          "arcLengthFromRoot": 106.92705566247108,
+          "curvature": 0.05166876461195787,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 1,
+          "scctAbbr": "pRCA"
+        },
+        "rca_18": {
+          "id": "rca_18",
+          "position": {
+            "x": -29.69,
+            "y": -25.68,
+            "z": -12.85
+          },
+          "radius": 1.42,
+          "parentId": "rca_17",
+          "childrenIds": [
+            "rca_19"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 109.37485058852187,
+          "curvature": 0.0033177427899096744,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_19": {
+          "id": "rca_19",
+          "position": {
+            "x": -31.15,
+            "y": -25.42,
+            "z": -14.8
+          },
+          "radius": 1.43,
+          "parentId": "rca_18",
+          "childrenIds": [
+            "rca_20"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 111.82468731777547,
+          "curvature": 0.058826644287224755,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_20": {
+          "id": "rca_20",
+          "position": {
+            "x": -32.37,
+            "y": -24.93,
+            "z": -16.87
+          },
+          "radius": 1.31,
+          "parentId": "rca_19",
+          "childrenIds": [
+            "rca_21"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 114.27691079861893,
+          "curvature": 0.0626557235946133,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_21": {
+          "id": "rca_21",
+          "position": {
+            "x": -33.76,
+            "y": -24.17,
+            "z": -18.74
+          },
+          "radius": 1.19,
+          "parentId": "rca_20",
+          "childrenIds": [
+            "rca_22"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 116.72774739047894,
+          "curvature": 0.023710440493281377,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_22": {
+          "id": "rca_22",
+          "position": {
+            "x": -35.26,
+            "y": -23.4,
+            "z": -20.52
+          },
+          "radius": 1.18,
+          "parentId": "rca_21",
+          "childrenIds": [
+            "rca_23"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 119.17954265109921,
+          "curvature": 0.035570181760074274,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.0012641785508263003,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_23": {
+          "id": "rca_23",
+          "position": {
+            "x": -36.58,
+            "y": -22.56,
+            "z": -22.39
+          },
+          "radius": 1.23,
+          "parentId": "rca_22",
+          "childrenIds": [
+            "rca_24"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 121.61775921244072,
+          "curvature": 0.02174930736730091,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.004139809997468591,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_24": {
+          "id": "rca_24",
+          "position": {
+            "x": -37.89,
+            "y": -21.83,
+            "z": -24.33
+          },
+          "radius": 1.18,
+          "parentId": "rca_23",
+          "childrenIds": [
+            "rca_25"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 124.06981957058854,
+          "curvature": 0.08445144845342471,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.008415781518692022,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_25": {
+          "id": "rca_25",
+          "position": {
+            "x": -38.77,
+            "y": -21.18,
+            "z": -26.53
+          },
+          "radius": 1.18,
+          "parentId": "rca_24",
+          "childrenIds": [
+            "rca_26"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 126.526829949077,
+          "curvature": 0.13389264104163562,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.01807325619896638,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_26": {
+          "id": "rca_26",
+          "position": {
+            "x": -38.92,
+            "y": -20.79,
+            "z": -28.9
+          },
+          "radius": 1.55,
+          "parentId": "rca_25",
+          "childrenIds": [
+            "rca_27"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 128.93338350135878,
+          "curvature": 0.23061684796718926,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.035315802184198095,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_27": {
+          "id": "rca_27",
+          "position": {
+            "x": -38.27,
+            "y": -21.47,
+            "z": -31.13
+          },
+          "radius": 1.35,
+          "parentId": "rca_26",
+          "childrenIds": [
+            "rca_28"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 131.35367274027217,
+          "curvature": 0.12727696588384096,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.06321517348276844,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_28": {
+          "id": "rca_28",
+          "position": {
+            "x": -37.09,
+            "y": -22.54,
+            "z": -32.99
+          },
+          "radius": 1.32,
+          "parentId": "rca_27",
+          "childrenIds": [
+            "rca_29"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 133.8025296164493,
+          "curvature": 0.13081839415948798,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.09363915431811717,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_29": {
+          "id": "rca_29",
+          "position": {
+            "x": -35.44,
+            "y": -23.82,
+            "z": -34.26
+          },
+          "radius": 1.18,
+          "parentId": "rca_28",
+          "childrenIds": [
+            "rca_30"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 136.24666545555482,
+          "curvature": 0.13342258962865336,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.12311250286376366,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_30": {
+          "id": "rca_30",
+          "position": {
+            "x": -33.37,
+            "y": -24.93,
+            "z": -34.88
+          },
+          "radius": 1.19,
+          "parentId": "rca_29",
+          "childrenIds": [
+            "rca_31"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 138.6759451841987,
+          "curvature": 0.13081887975935494,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.14829488962869064,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_31": {
+          "id": "rca_31",
+          "position": {
+            "x": -31.06,
+            "y": -25.58,
+            "z": -34.94
+          },
+          "radius": 1.24,
+          "parentId": "rca_30",
+          "childrenIds": [
+            "rca_32"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 141.0764034737759,
+          "curvature": 0.12848350044000592,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.16697400214895214,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_32": {
+          "id": "rca_32",
+          "position": {
+            "x": -28.67,
+            "y": -25.58,
+            "z": -34.65
+          },
+          "radius": 1.18,
+          "parentId": "rca_31",
+          "childrenIds": [
+            "rca_33"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 143.48393332821178,
+          "curvature": 0.18093961104204043,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.17876883799569257,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_33": {
+          "id": "rca_33",
+          "position": {
+            "x": -26.49,
+            "y": -24.64,
+            "z": -34.74
+          },
+          "radius": 1.18,
+          "parentId": "rca_32",
+          "childrenIds": [
+            "rca_34"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 145.85966479451852,
+          "curvature": 0.18942995025529585,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.18640387683230325,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_34": {
+          "id": "rca_34",
+          "position": {
+            "x": -24.89,
+            "y": -22.79,
+            "z": -34.59
+          },
+          "radius": 1.18,
+          "parentId": "rca_33",
+          "childrenIds": [
+            "rca_35"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 148.3101749454871,
+          "curvature": 0.16146815623872474,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.18243770400732964,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_35": {
+          "id": "rca_35",
+          "position": {
+            "x": -23.95,
+            "y": -20.61,
+            "z": -35.05
+          },
+          "radius": 1.18,
+          "parentId": "rca_34",
+          "childrenIds": [
+            "rca_36"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 150.72835608014182,
+          "curvature": 0.11898096128781477,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.17766330635786526,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_36": {
+          "id": "rca_36",
+          "position": {
+            "x": -23.68,
+            "y": -18.26,
+            "z": -35.48
+          },
+          "radius": 1.18,
+          "parentId": "rca_35",
+          "childrenIds": [
+            "rca_37"
+          ],
+          "territory": "RCA",
+          "zone": "rca_mid",
+          "segmentName": "Mid RCA",
+          "arcLengthFromRoot": 153.13258152714133,
+          "curvature": 0.07553577697961178,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1674836709718149,
+          "scctSegment": 2,
+          "scctAbbr": "mRCA"
+        },
+        "rca_37": {
+          "id": "rca_37",
+          "position": {
+            "x": -23.85,
+            "y": -15.87,
+            "z": -35.89
+          },
+          "radius": 0.95,
+          "parentId": "rca_36",
+          "childrenIds": [
+            "rca_38"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 155.56344557105658,
+          "curvature": 0.03738823462823704,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1542260356359267,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_38": {
+          "id": "rca_38",
+          "position": {
+            "x": -23.85,
+            "y": -13.5,
+            "z": -36.44
+          },
+          "radius": 0.91,
+          "parentId": "rca_37",
+          "childrenIds": [
+            "rca_39"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 157.99642728081108,
+          "curvature": 0.06990427263600373,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1433443564301487,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_39": {
+          "id": "rca_39",
+          "position": {
+            "x": -23.76,
+            "y": -11.07,
+            "z": -36.59
+          },
+          "radius": 1.03,
+          "parentId": "rca_38",
+          "childrenIds": [
+            "rca_40"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 160.4327154411074,
+          "curvature": 0.05941733214521589,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.12910735747385765,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_40": {
+          "id": "rca_40",
+          "position": {
+            "x": -23.35,
+            "y": -8.66,
+            "z": -36.59
+          },
+          "radius": 0.86,
+          "parentId": "rca_39",
+          "childrenIds": [
+            "rca_41"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 162.87734220198521,
+          "curvature": 0.10826666677311837,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.11560987798603406,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_41": {
+          "id": "rca_41",
+          "position": {
+            "x": -22.49,
+            "y": -6.42,
+            "z": -37.02
+          },
+          "radius": 0.89,
+          "parentId": "rca_40",
+          "childrenIds": [
+            "rca_42"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 165.31498450552363,
+          "curvature": 0.11055876009836398,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.10969622061487654,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_42": {
+          "id": "rca_42",
+          "position": {
+            "x": -21.69,
+            "y": -4.14,
+            "z": -36.8
+          },
+          "radius": 1,
+          "parentId": "rca_41",
+          "childrenIds": [
+            "rca_43"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 167.74125736734277,
+          "curvature": 0.16535903242769545,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.09747416237250106,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_43": {
+          "id": "rca_43",
+          "position": {
+            "x": -20.15,
+            "y": -2.3,
+            "z": -37.02
+          },
+          "radius": 0.91,
+          "parentId": "rca_42",
+          "childrenIds": [
+            "rca_44"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 170.15073863931812,
+          "curvature": 0.025877430327362266,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.09644982797361032,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_44": {
+          "id": "rca_44",
+          "position": {
+            "x": -18.58,
+            "y": -0.43,
+            "z": -37.09
+          },
+          "radius": 1.04,
+          "parentId": "rca_43",
+          "childrenIds": [
+            "rca_45"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 172.5934215905011,
+          "curvature": 0.10306657199959102,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.09409510804445279,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_45": {
+          "id": "rca_45",
+          "position": {
+            "x": -16.58,
+            "y": 1,
+            "z": -37.09
+          },
+          "radius": 1.2,
+          "parentId": "rca_44",
+          "childrenIds": [
+            "rca_46"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 175.05205942474996,
+          "curvature": 0.06982804834684207,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.09661971758123125,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_46": {
+          "id": "rca_46",
+          "position": {
+            "x": -14.58,
+            "y": 2.31,
+            "z": -37.49
+          },
+          "radius": 1.1,
+          "parentId": "rca_45",
+          "childrenIds": [
+            "rca_47"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 177.47612625551184,
+          "curvature": 0.08810273400027056,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.10343653808702054,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_47": {
+          "id": "rca_47",
+          "position": {
+            "x": -12.33,
+            "y": 3.25,
+            "z": -37.62
+          },
+          "radius": 1.2,
+          "parentId": "rca_46",
+          "childrenIds": [
+            "rca_48"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 179.9180517253,
+          "curvature": 0.03418360793837591,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.11184107691109058,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_48": {
+          "id": "rca_48",
+          "position": {
+            "x": -10.05,
+            "y": 4.01,
+            "z": -37.84
+          },
+          "radius": 1.09,
+          "parentId": "rca_47",
+          "childrenIds": [
+            "rca_49"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 182.33143109870983,
+          "curvature": 0.11046934617874032,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1224042131025794,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_49": {
+          "id": "rca_49",
+          "position": {
+            "x": -8.02,
+            "y": 4.56,
+            "z": -38.59
+          },
+          "radius": 1.23,
+          "parentId": "rca_48",
+          "childrenIds": [
+            "rpda_0",
+            "rca_50"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 184.56434399445834,
+          "curvature": 0.2524601673825896,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.13749315847355775,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rpda_0": {
+          "id": "rpda_0",
+          "position": {
+            "x": -5.48,
+            "y": 3.06,
+            "z": -40.51
+          },
+          "radius": 0.74,
+          "parentId": "rca_49",
+          "childrenIds": [
+            "rpda_1"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 188.08400306885744,
+          "curvature": 0.2226186940272939,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.17944339967301087,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_1": {
+          "id": "rpda_1",
+          "position": {
+            "x": -1.9,
+            "y": 3.43,
+            "z": -40.59
+          },
+          "radius": 0.74,
+          "parentId": "rpda_0",
+          "childrenIds": [
+            "rpda_2"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 191.68396140194966,
+          "curvature": 0.0691794634189144,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.19915933847507664,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_2": {
+          "id": "rpda_2",
+          "position": {
+            "x": 1.57,
+            "y": 3.72,
+            "z": -41.56
+          },
+          "radius": 0.74,
+          "parentId": "rpda_1",
+          "childrenIds": [
+            "rpda_3"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 195.29863981088178,
+          "curvature": 0.07336656575255737,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.2265278047498315,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_3": {
+          "id": "rpda_3",
+          "position": {
+            "x": 5.18,
+            "y": 4.18,
+            "z": -41.59
+          },
+          "radius": 0.74,
+          "parentId": "rpda_2",
+          "childrenIds": [],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 198.93795293288707,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.24539054794891862,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rca_50": {
+          "id": "rca_50",
+          "position": {
+            "x": -6.12,
+            "y": 6.16,
+            "z": -38.08
+          },
+          "radius": 1.14,
+          "parentId": "rca_49",
+          "childrenIds": [
+            "rca_51"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 187.10010817907803,
+          "curvature": 0.03792873148187126,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.13383303677996,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_51": {
+          "id": "rca_51",
+          "position": {
+            "x": -4.04,
+            "y": 7.59,
+            "z": -37.6
+          },
+          "radius": 1.12,
+          "parentId": "rca_50",
+          "childrenIds": [
+            "rca_52"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 189.66948553555957,
+          "curvature": 0.05959285106783319,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1326400619617396,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_52": {
+          "id": "rca_52",
+          "position": {
+            "x": -2.14,
+            "y": 9.3,
+            "z": -37.33
+          },
+          "radius": 1.14,
+          "parentId": "rca_51",
+          "childrenIds": [
+            "rca_53"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 192.239894063401,
+          "curvature": 0.043085252287407526,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.13035029982373117,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_53": {
+          "id": "rca_53",
+          "position": {
+            "x": -0.44,
+            "y": 11.21,
+            "z": -37.09
+          },
+          "radius": 1.13,
+          "parentId": "rca_52",
+          "childrenIds": [
+            "rca_54"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 194.8081035564136,
+          "curvature": 0.12357891549235593,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.12579950687841504,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rca_54": {
+          "id": "rca_54",
+          "position": {
+            "x": 1.41,
+            "y": 12.85,
+            "z": -37.59
+          },
+          "radius": 0.99,
+          "parentId": "rca_53",
+          "childrenIds": [
+            "rpla_0",
+            "rpda_4"
+          ],
+          "territory": "RCA",
+          "zone": "rca_dist",
+          "segmentName": "Distal RCA",
+          "arcLengthFromRoot": 197.3304239167168,
+          "curvature": 0.2665772739241881,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1304065132968411,
+          "scctSegment": 3,
+          "scctAbbr": "dRCA"
+        },
+        "rpla_0": {
+          "id": "rpla_0",
+          "position": {
+            "x": 2.55,
+            "y": 15.36,
+            "z": -36.28
+          },
+          "radius": 1.02,
+          "parentId": "rca_54",
+          "childrenIds": [
+            "rpla_1"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 200.38260346582592,
+          "curvature": 0.058154801775944814,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.10916906315593508,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_1": {
+          "id": "rpla_1",
+          "position": {
+            "x": 4.14,
+            "y": 17.92,
+            "z": -35.32
+          },
+          "radius": 0.97,
+          "parentId": "rpla_0",
+          "childrenIds": [
+            "rpla_2"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 203.54540285876882,
+          "curvature": 0.034246789109260434,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.09335933614085916,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_2": {
+          "id": "rpla_2",
+          "position": {
+            "x": 6,
+            "y": 20.29,
+            "z": -34.25
+          },
+          "radius": 0.95,
+          "parentId": "rpla_1",
+          "childrenIds": [
+            "rpla_3"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 206.74249528783622,
+          "curvature": 0.06830973190680116,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.07946461477639258,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_3": {
+          "id": "rpla_3",
+          "position": {
+            "x": 8.29,
+            "y": 22.39,
+            "z": -33.65
+          },
+          "radius": 0.96,
+          "parentId": "rpla_2",
+          "childrenIds": [
+            "rpla_4"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 209.90700156844304,
+          "curvature": 0.11178141007469218,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.07404563596860181,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_4": {
+          "id": "rpla_4",
+          "position": {
+            "x": 10.3,
+            "y": 24.74,
+            "z": -34.09
+          },
+          "radius": 0.83,
+          "parentId": "rpla_3",
+          "childrenIds": [
+            "rpla_5"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 213.0304932044171,
+          "curvature": 0.02091806086509927,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.07438666437213504,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_5": {
+          "id": "rpla_5",
+          "position": {
+            "x": 12.44,
+            "y": 27,
+            "z": -34.67
+          },
+          "radius": 0.86,
+          "parentId": "rpla_4",
+          "childrenIds": [
+            "rpla_6"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 216.1965001532408,
+          "curvature": 0.07261930083635983,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.07732725360992647,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_6": {
+          "id": "rpla_6",
+          "position": {
+            "x": 14.76,
+            "y": 28.87,
+            "z": -35.85
+          },
+          "radius": 0.74,
+          "parentId": "rpla_5",
+          "childrenIds": [
+            "rpla_7"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 219.40144945081167,
+          "curvature": 0.029892237927569714,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.08917580455319407,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_7": {
+          "id": "rpla_7",
+          "position": {
+            "x": 17.14,
+            "y": 30.5,
+            "z": -37.21
+          },
+          "radius": 0.82,
+          "parentId": "rpla_6",
+          "childrenIds": [
+            "rpla_8"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 222.59063429964058,
+          "curvature": 0.07748074610541313,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.10454706647801307,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_8": {
+          "id": "rpla_8",
+          "position": {
+            "x": 19.94,
+            "y": 31.47,
+            "z": -38.44
+          },
+          "radius": 0.74,
+          "parentId": "rpla_7",
+          "childrenIds": [
+            "rpla_9"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 225.7990295371386,
+          "curvature": 0.0766487435435156,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.12566959129611663,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_9": {
+          "id": "rpla_9",
+          "position": {
+            "x": 22.99,
+            "y": 32.04,
+            "z": -39.05
+          },
+          "radius": 0.81,
+          "parentId": "rpla_8",
+          "childrenIds": [
+            "rpla_10"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 228.96122813937725,
+          "curvature": 0.09968984802218094,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1455179440570633,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_10": {
+          "id": "rpla_10",
+          "position": {
+            "x": 26.15,
+            "y": 31.7,
+            "z": -39.25
+          },
+          "radius": 0.74,
+          "parentId": "rpla_9",
+          "childrenIds": [
+            "rpla_11"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 232.145753221709,
+          "curvature": 0.053995228751924536,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.16846553296880043,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_11": {
+          "id": "rpla_11",
+          "position": {
+            "x": 29.18,
+            "y": 30.85,
+            "z": -39.59
+          },
+          "radius": 0.74,
+          "parentId": "rpla_10",
+          "childrenIds": [
+            "rpla_12"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 235.31103362003074,
+          "curvature": 0.04113166397883575,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.19523438886371686,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_12": {
+          "id": "rpla_12",
+          "position": {
+            "x": 32.08,
+            "y": 29.65,
+            "z": -40.11
+          },
+          "radius": 0.74,
+          "parentId": "rpla_11",
+          "childrenIds": [
+            "rpla_13"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 238.49229123298824,
+          "curvature": 0.061069569821837075,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.22511497279233694,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_13": {
+          "id": "rpla_13",
+          "position": {
+            "x": 34.82,
+            "y": 28.09,
+            "z": -40.16
+          },
+          "radius": 0.74,
+          "parentId": "rpla_12",
+          "childrenIds": [
+            "rpla_14"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 241.64565451684882,
+          "curvature": 0.043950568225606584,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.25230980189459695,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_14": {
+          "id": "rpla_14",
+          "position": {
+            "x": 37.58,
+            "y": 26.56,
+            "z": -39.77
+          },
+          "radius": 0.74,
+          "parentId": "rpla_13",
+          "childrenIds": [
+            "rpla_15"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 244.8253714853855,
+          "curvature": 0.07213063720700905,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.2755784321972059,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpla_15": {
+          "id": "rpla_15",
+          "position": {
+            "x": 40.61,
+            "y": 25.67,
+            "z": -39.59
+          },
+          "radius": 0.74,
+          "parentId": "rpla_14",
+          "childrenIds": [],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterolateral Branch",
+          "arcLengthFromRoot": 247.9885028452882,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.2980650706294422,
+          "scctSegment": 16,
+          "scctAbbr": "R-PLB"
+        },
+        "rpda_4": {
+          "id": "rpda_4",
+          "position": {
+            "x": 4.19,
+            "y": 12.95,
+            "z": -38.82
+          },
+          "radius": 0.74,
+          "parentId": "rca_54",
+          "childrenIds": [
+            "rpda_5"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 200.3720188930409,
+          "curvature": 0.12395840447109698,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.1571691232503008,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_5": {
+          "id": "rpda_5",
+          "position": {
+            "x": 6.92,
+            "y": 14.19,
+            "z": -39.73
+          },
+          "radius": 0.74,
+          "parentId": "rpda_4",
+          "childrenIds": [
+            "rpda_6"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 203.50548342930102,
+          "curvature": 0.1473126525758864,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.17328615058504393,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_6": {
+          "id": "rpda_6",
+          "position": {
+            "x": 9.97,
+            "y": 14.53,
+            "z": -39.59
+          },
+          "radius": 0.74,
+          "parentId": "rpda_5",
+          "childrenIds": [
+            "rpda_7"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 206.57756741252805,
+          "curvature": 0.07831746238934491,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.18809902534363837,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_7": {
+          "id": "rpda_7",
+          "position": {
+            "x": 13.09,
+            "y": 14.39,
+            "z": -40.04
+          },
+          "radius": 0.74,
+          "parentId": "rpda_6",
+          "childrenIds": [
+            "rpda_8"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 209.73295962269782,
+          "curvature": 0.04587730628683519,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.21166871002445792,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_8": {
+          "id": "rpda_8",
+          "position": {
+            "x": 16.18,
+            "y": 13.93,
+            "z": -40.17
+          },
+          "radius": 0.74,
+          "parentId": "rpda_7",
+          "childrenIds": [
+            "rpda_9"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 212.8597151296091,
+          "curvature": 0.14766307833280934,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.23437895316084228,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_9": {
+          "id": "rpda_9",
+          "position": {
+            "x": 18.87,
+            "y": 13.17,
+            "z": -41.68
+          },
+          "radius": 0.74,
+          "parentId": "rpda_8",
+          "childrenIds": [
+            "rpda_10"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 216.03678925527882,
+          "curvature": 0.06482405145469175,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.268744123055338,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_10": {
+          "id": "rpda_10",
+          "position": {
+            "x": 21.57,
+            "y": 11.92,
+            "z": -42.76
+          },
+          "radius": 0.74,
+          "parentId": "rpda_9",
+          "childrenIds": [
+            "rpda_11"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 219.2020538571723,
+          "curvature": 0.07744002070477535,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.3026533392234983,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_11": {
+          "id": "rpda_11",
+          "position": {
+            "x": 24.16,
+            "y": 10.25,
+            "z": -43.21
+          },
+          "radius": 0.74,
+          "parentId": "rpda_10",
+          "childrenIds": [
+            "rpda_12"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 222.31645588645497,
+          "curvature": 0.03352423285218822,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.33317475674557084,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_12": {
+          "id": "rpda_12",
+          "position": {
+            "x": 26.9,
+            "y": 8.66,
+            "z": -43.37
+          },
+          "radius": 0.74,
+          "parentId": "rpda_11",
+          "childrenIds": [
+            "rpda_13"
+          ],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 225.48841111943037,
+          "curvature": 0.06851593729023411,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.36153008177047663,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        },
+        "rpda_13": {
+          "id": "rpda_13",
+          "position": {
+            "x": 29.68,
+            "y": 7.58,
+            "z": -43.09
+          },
+          "radius": 0.74,
+          "parentId": "rpda_12",
+          "childrenIds": [],
+          "territory": "RCA",
+          "zone": "pda_plv",
+          "segmentName": "Right Posterior Descending",
+          "arcLengthFromRoot": 228.48394112261846,
+          "curvature": 0,
+          "isTargetTerritory": false,
+          "contractility": 1,
+          "apexFrac": 0.3829011950585549,
+          "scctSegment": 4,
+          "scctAbbr": "R-PDA"
+        }
+      },
+      "orderedNodeIds": [
+        "ao_0",
+        "ao_1",
+        "ao_2",
+        "ao_3",
+        "ao_4",
+        "ao_5",
+        "ao_ann_0",
+        "lsinus_0",
+        "rsinus_0",
+        "ao_ann_1",
+        "lsinus_1",
+        "rsinus_1",
+        "lsinus_2",
+        "rsinus_2",
+        "lmca_0",
+        "rca_0",
+        "lmca_1",
+        "rca_1",
+        "lmca_2",
+        "rca_2",
+        "lmca_3",
+        "rca_3",
+        "lmca_4",
+        "rca_4",
+        "lcx_0",
+        "lad_0",
+        "rca_5",
+        "lcx_1",
+        "lad_1",
+        "rca_6",
+        "lcx_2",
+        "lad_2",
+        "rca_7",
+        "lcx_3",
+        "lad_3",
+        "d1_0",
+        "rca_8",
+        "lcx_4",
+        "lad_4",
+        "d1_1",
+        "rca_9",
+        "lcx_5",
+        "lad_5",
+        "d1_2",
+        "rca_10",
+        "lcx_6",
+        "lad_6",
+        "d1_3",
+        "rca_11",
+        "lcx_7",
+        "lad_7",
+        "d1_4",
+        "rca_12",
+        "lcx_8",
+        "om1_0",
+        "lad_8",
+        "d1_5",
+        "rca_13",
+        "lcx_9",
+        "om1_1",
+        "lad_9",
+        "d1_6",
+        "rca_14",
+        "lcx_10",
+        "om1_2",
+        "lad_10",
+        "d1_7",
+        "rca_15",
+        "lcx_11",
+        "om1_3",
+        "lad_11",
+        "d1_8",
+        "rca_16",
+        "lcx_12",
+        "om1_4",
+        "lad_12",
+        "d2_0",
+        "d1_9",
+        "rca_17",
+        "lcx_13",
+        "lad_13",
+        "d2_1",
+        "d1_10",
+        "rca_18",
+        "lcx_14",
+        "lad_14",
+        "d2_2",
+        "d1_11",
+        "rca_19",
+        "lcx_15",
+        "lad_15",
+        "d2_3",
+        "d1_12",
+        "rca_20",
+        "lcx_16",
+        "lad_16",
+        "d1_13",
+        "rca_21",
+        "lcx_17",
+        "lad_17",
+        "d1_14",
+        "rca_22",
+        "lcx_18",
+        "lad_18",
+        "d1_15",
+        "rca_23",
+        "lcx_19",
+        "lad_19",
+        "br_l_0",
+        "d1_16",
+        "rca_24",
+        "lcx_20",
+        "lad_20",
+        "br_l_1",
+        "d1_17",
+        "rca_25",
+        "lcx_21",
+        "lad_21",
+        "br_l_2",
+        "d1_18",
+        "rca_26",
+        "lcx_22",
+        "lad_22",
+        "br_l_3",
+        "d1_19",
+        "rca_27",
+        "lcx_23",
+        "lad_23",
+        "br_l_4",
+        "d1_20",
+        "rca_28",
+        "lcx_24",
+        "lad_24",
+        "br_l_5",
+        "d1_21",
+        "rca_29",
+        "lcx_25",
+        "lad_25",
+        "br_l_6",
+        "d1_22",
+        "rca_30",
+        "om2_0",
+        "lcx_26",
+        "lad_26",
+        "br_l_7",
+        "d1_23",
+        "rca_31",
+        "om2_1",
+        "lcx_27",
+        "lad_27",
+        "br_l_8",
+        "d1_24",
+        "rca_32",
+        "om2_2",
+        "lcx_28",
+        "lad_28",
+        "br_l_9",
+        "d1_25",
+        "rca_33",
+        "om2_3",
+        "lcx_29",
+        "lad_29",
+        "br_l_10",
+        "d1_26",
+        "rca_34",
+        "lcx_30",
+        "lad_30",
+        "br_l_11",
+        "d1_27",
+        "rca_35",
+        "lcx_31",
+        "lad_31",
+        "br_l_12",
+        "d1_28",
+        "rca_36",
+        "lcx_32",
+        "lad_32",
+        "br_l_13",
+        "d1_29",
+        "rca_37",
+        "lcx_33",
+        "lad_33",
+        "br_l_14",
+        "rca_38",
+        "lcx_34",
+        "lad_34",
+        "br_l_15",
+        "rca_39",
+        "lcx_35",
+        "lad_35",
+        "rca_40",
+        "lad_36",
+        "rca_41",
+        "lad_37",
+        "rca_42",
+        "lad_38",
+        "rca_43",
+        "lad_39",
+        "rca_44",
+        "lad_40",
+        "rca_45",
+        "lad_41",
+        "rca_46",
+        "lad_42",
+        "rca_47",
+        "lad_43",
+        "rca_48",
+        "lad_44",
+        "rca_49",
+        "lad_45",
+        "rpda_0",
+        "rca_50",
+        "lad_46",
+        "rpda_1",
+        "rca_51",
+        "lad_47",
+        "rpda_2",
+        "rca_52",
+        "lad_48",
+        "rpda_3",
+        "rca_53",
+        "lad_49",
+        "rca_54",
+        "lad_50",
+        "rpla_0",
+        "rpda_4",
+        "lad_51",
+        "rpla_1",
+        "rpda_5",
+        "lad_52",
+        "rpla_2",
+        "rpda_6",
+        "lad_53",
+        "rpla_3",
+        "rpda_7",
+        "lad_54",
+        "rpla_4",
+        "rpda_8",
+        "lad_55",
+        "rpla_5",
+        "rpda_9",
+        "lad_56",
+        "rpla_6",
+        "rpda_10",
+        "lad_57",
+        "rpla_7",
+        "rpda_11",
+        "lad_58",
+        "rpla_8",
+        "rpda_12",
+        "lad_59",
+        "rpla_9",
+        "rpda_13",
+        "lad_60",
+        "rpla_10",
+        "lad_61",
+        "rpla_11",
+        "rpla_12",
+        "rpla_13",
+        "rpla_14",
+        "rpla_15"
+      ],
+      "targetTerritory": "LAD",
+      "dominance": "right",
+      "anatomyTemplateId": "right_dom"
+    },
+    "initialLesion": {
+      "anchorNodeId": "lad_13",
+      "coveredNodeIds": [
+        "lad_9",
+        "lad_10",
+        "lad_11",
+        "lad_12",
+        "lad_13",
+        "lad_14",
+        "lad_15",
+        "lad_16",
+        "lad_17"
+      ],
+      "centerArcMm": 108.71374089753708,
+      "lengthMm": 22,
+      "referenceDiameterMm": 3.1,
+      "percentDiameterStenosis": 85,
+      "initialStenosisPct": 85,
+      "calcificationArcDeg": 240,
+      "calcificationThicknessMm": 0.8,
+      "calciumFractured": false,
+      "thrombusBurden": 0.1,
+      "morphology": "calcific_nodule",
+      "preDilated": false,
+      "stented": false,
+      "stentExpansionPct": 0,
+      "stentMalappositionMm": 0,
+      "postDilated": false,
+      "sideBranchNodeId": "d2_0",
+      "sideBranchJailed": false
+    },
+    "preOpHighlights": [
+      "SYNTAX I 10 (Low (≤22)) · Fujino Ca²⁺ 4/4 · ACC/AHA Type C",
+      "Renal contrast ceiling 144 mL (3× eGFR 48) · Est. iFR 0.26 / FFR 0.18",
+      "Predil 2.5 NC, fracture 240 deg calcium ring, verify IVUS MSA >80%, protect D1 carina; eGFR 48 -> strict 144 mL max contrast."
+    ],
+    "provenance": {
+      "sourceKind": "USER_CASE_BUILDER",
+      "isRealHumanAnatomy": true,
+      "repositoryLabel": "Local Rehearsal (Right-Dom)",
+      "sourceSubjectId": "THU-0830-LAD",
+      "licenseLabel": "Local Device Only (Zero PHI Upload)",
+      "geometrySummary": "261 nodes · right dominance"
+    },
+    "patientProfile": {
+      "caseCode": "THU-0830-LAD",
+      "dominance": "right",
+      "baselineHrBpm": 74,
+      "baselineBpSys": 132,
+      "baselineBpDia": 78,
+      "egfrMlMin": 48,
+      "contrastBudgetMl": 144,
+      "scheduledAtLabel": "Tomorrow 08:30 · Lab 2",
+      "operatorNotes": "Predil 2.5 NC, fracture 240 deg calcium ring, verify IVUS MSA >80%, protect D1 carina; eGFR 48 -> strict 144 mL max contrast."
+    },
+    "lesionAnnotation": {
+      "scctSegment": 7,
+      "scctLabel": "Seg 7 · mLAD",
+      "syntaxSegmentId": "7",
+      "accAhaClass": "C",
+      "medinaClass": "1,1,0",
+      "bifurcationAngleDeg": 58,
+      "fujinoCalciumScore": 4,
+      "syntax": {
+        "totalScore": 10,
+        "tier": "Low (≤22)",
+        "baseSegmentScore": 5,
+        "modifiers": [
+          {
+            "label": "Bifurcation Medina 1,1,0",
+            "points": 1
+          },
+          {
+            "label": "Bifurcation angle <70° (58°)",
+            "points": 1
+          },
+          {
+            "label": "Long lesion (>20 mm)",
+            "points": 1
+          },
+          {
+            "label": "Heavy calcification (240°)",
+            "points": 2
+          }
+        ]
+      },
+      "qca": {
+        "rvdProxMm": 3.66,
+        "rvdDistMm": 2.58,
+        "mldMm": 0.47,
+        "lesionLengthMm": 22,
+        "recommendedStentLengthMm": 28,
+        "landingZoneProxNodeId": "lad_7",
+        "landingZoneDistNodeId": "lad_19",
+        "optimalViewForeshorteningPct": 8
+      },
+      "baselineExpectedIfr": 0.26,
+      "baselineExpectedFfr": 0.18
+    },
+    "calloutPins": [
+      {
+        "id": "pin_landing_prox",
+        "nodeId": "lad_7",
+        "kind": "landing_prox",
+        "shortLabel": "Prox LZ 3.7mm",
+        "detail": "Healthy proximal stent landing zone (QCA RVD 3.66 mm · Target DES length 28 mm).",
+        "severity": "info"
+      },
+      {
+        "id": "pin_landing_dist",
+        "nodeId": "lad_19",
+        "kind": "landing_dist",
+        "shortLabel": "Dist LZ 2.6mm",
+        "detail": "Healthy distal landing zone (QCA RVD 2.58 mm · MLD 0.47 mm).",
+        "severity": "info"
+      },
+      {
+        "id": "pin_calcium_ring",
+        "nodeId": "lad_13",
+        "kind": "ostial_calcium",
+        "shortLabel": "Ca²⁺ 240° F4",
+        "detail": "Fujino 4/4 heavy concentric calcification (240° arc, 0.80 mm thick). Crack with high-pressure NC balloon before/after DES.",
+        "severity": "hazard"
+      },
+      {
+        "id": "pin_side_branch",
+        "nodeId": "d2_0",
+        "kind": "carina_shift",
+        "shortLabel": "Medina 1,1,0",
+        "detail": "Protected bifurcation side branch (Second Diagonal Branch). Monitor carina shift during main-vessel stent deployment.",
+        "severity": "caution"
+      }
+    ],
+    "isUpcomingCase": true
+  }
+}

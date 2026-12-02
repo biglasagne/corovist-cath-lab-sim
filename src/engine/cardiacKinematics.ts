@@ -112,8 +112,8 @@ function getTerritoryParams(territory: CoronaryTerritory): TerritoryKinematicsPa
       // MAPSE-driven AV groove sweep (~6.5–9.8 mm)
       return { alphaRad: 0.102, avDescentMm: 7.7, twistScale: 0.85 };
     case 'LAD':
-      // LV anterior wall contraction + apical twist (~5.2–8.2 mm)
-      return { alphaRad: 0.155, avDescentMm: 6.8, twistScale: 1.0 };
+      // LV anterior wall contraction + apical twist (~5.2–8.4 mm on real human CCTA)
+      return { alphaRad: 0.122, avDescentMm: 5.4, twistScale: 0.92 };
     case 'LMCA':
       // Tethered to aortic root (~2.4–3.2 mm excursion with contractility 0.65)
       return { alphaRad: 0.036, avDescentMm: 3.9, twistScale: 0.3 };

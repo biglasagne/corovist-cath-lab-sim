@@ -49,6 +49,8 @@ function makeStubCanvas2DContext(): CanvasRenderingContext2D {
     stroke: noop,
     fillRect: noop,
     strokeRect: noop,
+    fillText: vi.fn(),
+    measureText: vi.fn((txt: string) => ({ width: txt.length * 5.2 })),
     drawImage: noop,
     setLineDash: noop,
     setTransform: noop,
@@ -56,6 +58,7 @@ function makeStubCanvas2DContext(): CanvasRenderingContext2D {
     createLinearGradient: vi.fn(() => grad),
     fillStyle: '',
     strokeStyle: '',
+    font: '',
     lineWidth: 1,
     lineCap: 'round',
     lineJoin: 'round',
@@ -365,5 +368,212 @@ describe('webglThoracicEngine — fallback rendering & AEC kVp response', () => 
     const resDcr = renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim);
     expect(resDcr.kVp).toBeGreaterThanOrEqual(70);
     expect(resDcr.mA).toBeLessThan(resSpider.mA);
+
+    // Practice-mode Pins overlay renders Prox/Dist LZ & callout pin labels, suppressed in examMode
+    const fillTextSpy = ctx.fillText as ReturnType<typeof vi.fn>;
+    fillTextSpy.mockClear();
+    renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim, {
+      showPins: true,
+      calloutPins: cardiacCase.calloutPins,
+      lesionAnnotation: cardiacCase.lesionAnnotation,
+    });
+    expect(fillTextSpy.mock.calls.length).toBeGreaterThanOrEqual(2);
+
+    fillTextSpy.mockClear();
+    sim.examMode = true;
+    renderThoracicFluoroFrame(ctx, 640, 480, cardiacCase, sim, {
+      showPins: true,
+      calloutPins: cardiacCase.calloutPins,
+      lesionAnnotation: cardiacCase.lesionAnnotation,
+    });
+    expect(fillTextSpy.mock.calls.length).toBe(0);
+  });
+
+  it('renders real Kawasaki giant aneurysm (r <= 10.5 mm) and Post-CABG bypass cases cleanly', () => {
+    const cases = getCardiacCases();
+    const specialCases = cases.filter(
+      (c) => c.id === 'kawasaki-giant-aneurysm' || c.id === 'post-cabg-svg-pci'
+    );
+    expect(specialCases.length).toBe(2);
+
+    for (const c of specialCases) {
+      const kin = createInitialKinematics(c.graph, c.initialLesion, 72);
+      const nodeConc: Record<string, number> = {};
+      const nodeFlow: Record<string, number> = {};
+      for (const id of c.graph.orderedNodeIds) {
+        nodeConc[id] = 0.85;
+        nodeFlow[id] = 0.9;
+      }
+      const emptyDev = (id: PciDeviceId): PciDeviceState => ({
+        id,
+        name: id,
+        shortName: id,
+        modelName: id,
+        outerDiameterMm: id === 'guide' ? 2.0 : 0.36,
+        color: '#ffffff',
+        insertionMm: 0,
+        pathNodeIds: [],
+        tipPosition: { x: 0, y: 0, z: 0 },
+        tipNodeId: c.graph.rootNodeId,
+        tipSubT: 0,
+        curvePoints: [],
+        torqueDeg: 0,
+        distalTorqueDeg: 0,
+        inserted: false,
+        tipForceN: 0,
+        buckling: false,
+      });
+
+      const sim: CardiacSimulationState = {
+        caseId: c.id,
+        running: true,
+        fluoroPedalDown: true,
+        fluoroMode: 'cine',
+        auxPanelMode: 'heart3d',
+        proctorEnabled: true,
+        examMode: false,
+        autopilotActive: false,
+        autopilotPhase: '',
+        cArm: { ...c.defaultView },
+        coaxial: {
+          activeDevice: 'guide',
+          devices: {
+            guide: emptyDev('guide'),
+            wire: emptyDev('wire'),
+            balloon: emptyDev('balloon'),
+            stent: emptyDev('stent'),
+            nc_balloon: emptyDev('nc_balloon'),
+          },
+          guideSeating: { status: 'coaxial', backupSupportN: 1.0, ostialDepthMm: 2 },
+          indeflator: {
+            connectedDevice: null,
+            pressureAtm: 0,
+            targetAtm: 0,
+            inflatedDiameterMm: 0,
+            dogBoning: 0,
+            inflationDurationSec: 0,
+            ruptured: false,
+          },
+          deployedStent: null,
+          hapticForceN: 0,
+          maxWallStress: 0,
+          upcomingBifurcation: null,
+        },
+        lesion: { ...c.initialLesion },
+        kinematics: kin,
+        hemo: {
+          heartRateBpm: 72,
+          systolicAo: 124,
+          diastolicAo: 76,
+          meanAo: 92,
+          systolicPd: 100,
+          diastolicPd: 58,
+          meanPd: 72,
+          spo2: 98,
+          stElevationMm: 0,
+          rhythm: 'sinus',
+          pressureStatus: 'normal',
+          pdPaResting: 0.9,
+          ifrValue: 0.85,
+          ffrValue: 0.74,
+          pressureWireDistal: false,
+          wireEqualized: true,
+          hyperemiaActiveSec: 0,
+          wfpActive: false,
+          timiGrade: 3,
+          mbgGrade: 3,
+          ctfcFrames: 22,
+          stripSamples: 200,
+          ecgStrip: new Float32Array(200),
+          aoStrip: new Float32Array(200),
+          pdStrip: new Float32Array(200),
+          wfpStrip: new Uint8Array(200),
+          stripHead: 0,
+          stripTimeSec: 0,
+        },
+        contrast: {
+          injecting: true,
+          rateMlPerSec: 4,
+          nodeConcentration: nodeConc,
+          nodeFlowFactor: nodeFlow,
+          myocardialBlush: 0.6,
+          roadmapConcentrations: nodeConc,
+          roadmapCaptured: true,
+          cineElapsedSec: 1.0,
+          cineActive: true,
+          octFlushActiveSec: 0,
+          aorticReflux: 0.2,
+        },
+        complications: {
+          vasospasm: {
+            active: false,
+            severity: 0,
+            segmentName: '',
+            affectedNodeIds: [],
+            ntgActiveSec: 0,
+            ntgDosesMcg: 0,
+          },
+          noReflow: { active: false, severity: 0, adenosineActiveSec: 0 },
+          perforation: {
+            active: false,
+            sealed: false,
+            ellisGrade: 0,
+            position: null,
+            nodeId: null,
+            segmentName: '',
+            extravasationMl: 0,
+            plumeIntensity: 0,
+            tamponadeProgress: 0,
+            hypotensionDeltaMmHg: 0,
+          },
+          ischemia: { active: false, balloonIschemiaSec: 0, stSurgeMm: 0 },
+          ostialDissection: false,
+        },
+        skinDose: {
+          cols: 18,
+          rows: 9,
+          gridMgy: new Float32Array(18 * 9),
+          peakSkinDoseMgy: 60,
+          hotspotLaoRaoDeg: 0,
+          hotspotCranCaudDeg: 0,
+          alaraAdvice: null,
+        },
+        metrics: {
+          procedureElapsedSec: 10,
+          fluoroTimeSec: 5,
+          cineTimeSec: 2,
+          cineRunsCount: 1,
+          dapMgyCm2: 4000,
+          contrastUsedMl: 12,
+          peakForceN: 0.2,
+          complicationEvents: 0,
+          timiGrade: 3,
+          mbgGrade: 3,
+          finalStenosisPct: c.initialLesion.percentDiameterStenosis,
+          finalStentExpansionPct: 0,
+          finalFfr: 0.74,
+          finalIfr: 0.85,
+          physiologyAssessed: false,
+          intravascularImagingUsed: false,
+          stentBoostUsed: false,
+          deferredPciAppropriately: false,
+          finalCinePerformed: false,
+          warnings: [],
+          proctorSteps: [],
+          overallScore: 0,
+        },
+        imagingPullbackFrac: 0.5,
+      };
+
+      const ctx = makeStubCanvas2DContext();
+      const res = renderThoracicFluoroFrame(ctx, 640, 480, c, sim, {
+        showPins: true,
+        calloutPins: c.calloutPins,
+        lesionAnnotation: c.lesionAnnotation,
+      });
+      expect(Number.isFinite(res.kVp)).toBe(true);
+      expect(Number.isFinite(res.mA)).toBe(true);
+      expect((ctx.fillText as ReturnType<typeof vi.fn>).mock.calls.length).toBeGreaterThanOrEqual(2);
+    }
   });
 });

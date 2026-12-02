@@ -12,6 +12,143 @@ export interface Vec3 {
 
 export type CoronaryTerritory = 'AORTA' | 'LMCA' | 'LAD' | 'LCx' | 'RCA';
 
+export type ScctSegmentNumber =
+  | 1
+  | 2
+  | 3
+  | 4
+  | 5
+  | 6
+  | 7
+  | 8
+  | 9
+  | 10
+  | 11
+  | 12
+  | 13
+  | 14
+  | 15
+  | 16
+  | 17
+  | 18;
+
+export type CoronaryDominance = 'right' | 'left' | 'co_dominant';
+export type AccAhaLesionClass = 'A' | 'B1' | 'B2' | 'C';
+export type MedinaClass =
+  | '1,1,1'
+  | '1,1,0'
+  | '1,0,1'
+  | '0,1,1'
+  | '1,0,0'
+  | '0,1,0'
+  | '0,0,1';
+
+export type AnatomyTemplateId =
+  | 'right_dom'
+  | 'left_dom'
+  | 'co_dom'
+  | 'shepherds_crook'
+  | 'lm_trifurcation'
+  | 'post_cabg'
+  | 'normal_full_aorta';
+
+export type CaseSourceKind =
+  | 'IMAGECAS_X_REAL_CTA'
+  | 'VMR_REAL_CTA'
+  | 'ASOCA_REAL_CTA'
+  | 'ARCADE_ANGIO_REF'
+  | 'USER_MESH_IMPORT'
+  | 'USER_CTA_IMPORT'
+  | 'USER_ANGIO_TRACE'
+  | 'USER_CASE_BUILDER'
+  | 'SYNTHETIC_CURRICULUM';
+
+export interface DatasetProvenance {
+  sourceKind: CaseSourceKind;
+  isRealHumanAnatomy: boolean;
+  repositoryLabel: string;
+  sourceSubjectId?: string;
+  licenseLabel: string;
+  attributionUrl?: string;
+  geometrySummary?: string;
+  clonedFromCaseId?: string;
+}
+
+export interface PatientClinicalProfile {
+  caseCode: string;
+  dominance: CoronaryDominance;
+  baselineHrBpm: number;
+  baselineBpSys: number;
+  baselineBpDia: number;
+  egfrMlMin: number;
+  contrastBudgetMl: number;
+  scheduledAtLabel?: string;
+  operatorNotes?: string;
+}
+
+export interface QcaLandingMetrics {
+  rvdProxMm: number;
+  rvdDistMm: number;
+  mldMm: number;
+  lesionLengthMm: number;
+  recommendedStentLengthMm: number;
+  landingZoneProxNodeId: string;
+  landingZoneDistNodeId: string;
+  optimalViewForeshorteningPct: number;
+}
+
+export interface SyntaxScoreBreakdown {
+  totalScore: number;
+  tier: 'Low (≤22)' | 'Intermediate (23–32)' | 'High (≥33)';
+  baseSegmentScore: number;
+  modifiers: Array<{ label: string; points: number }>;
+}
+
+export interface JCtoBreakdown {
+  totalScore: number;
+  difficulty: 'Easy' | 'Intermediate' | 'Hard' | 'Very Hard';
+  bluntStump: boolean;
+  calcification: boolean;
+  bendGe45Deg: boolean;
+  lengthGe15Mm: boolean;
+  priorFailedAttempt: boolean;
+}
+
+export type CalloutPinKind =
+  | 'ostial_calcium'
+  | 'carina_shift'
+  | 'septal_takeoff'
+  | 'tortuous_bend'
+  | 'landing_prox'
+  | 'landing_dist'
+  | 'collateral_channel'
+  | 'shepherds_crook'
+  | 'side_branch';
+
+export interface AnatomicalCalloutPin {
+  id: string;
+  nodeId: string;
+  kind: CalloutPinKind;
+  shortLabel: string;
+  detail: string;
+  severity: 'info' | 'caution' | 'hazard';
+}
+
+export interface LesionClinicalAnnotation {
+  scctSegment: ScctSegmentNumber;
+  scctLabel: string;
+  syntaxSegmentId: string;
+  accAhaClass: AccAhaLesionClass;
+  medinaClass?: MedinaClass;
+  bifurcationAngleDeg?: number;
+  fujinoCalciumScore: 0 | 1 | 2 | 3 | 4;
+  jCto?: JCtoBreakdown;
+  syntax: SyntaxScoreBreakdown;
+  qca: QcaLandingMetrics;
+  baselineExpectedIfr?: number;
+  baselineExpectedFfr?: number;
+}
+
 export type CoronaryZone =
   | 'aorta_root'
   | 'ostium'
@@ -44,6 +181,10 @@ export interface CoronaryNode {
   contractility: number;
   /** Epicardial fractional depth along LV/RV base-to-apex axis (0 = annulus, 1 = apex) */
   apexFrac: number;
+  /** Canonical SCCT 18-segment integer code (1..18, optional for aorta/grafts) */
+  scctSegment?: ScctSegmentNumber;
+  /** Short clinical SCCT/conduit label, e.g. "pLAD", "OM1", "RI", "SVG" */
+  scctAbbr?: string;
 }
 
 export interface CoronaryGraph {
@@ -57,6 +198,8 @@ export interface CoronaryGraph {
   nodes: Record<string, CoronaryNode>;
   orderedNodeIds: string[];
   targetTerritory: CoronaryTerritory;
+  dominance?: CoronaryDominance;
+  anatomyTemplateId?: AnatomyTemplateId;
 }
 
 export type PlaqueMorphology =
@@ -396,7 +539,16 @@ export interface CardiacCase {
   id: string;
   title: string;
   shortTitle: string;
-  clinicalSyndrome: 'STEMI' | 'NSTE-ACS' | 'Stable Angina' | 'Bifurcation PCI' | 'Physiology Deferral';
+  clinicalSyndrome:
+    | 'STEMI'
+    | 'NSTE-ACS'
+    | 'Stable Angina'
+    | 'Bifurcation PCI'
+    | 'Physiology Deferral'
+    | 'CTO PCI'
+    | 'Bypass Graft PCI'
+    | 'Aneurysm / Diagnostic'
+    | 'Upcoming Rehearsal';
   urgencyTag: 'EMERGENT' | 'ELECTIVE' | 'COMPLEX' | 'PHYSIOLOGY';
   patientAge: number;
   patientSex: 'M' | 'F';
@@ -406,7 +558,7 @@ export interface CardiacCase {
   troponinLabel: string;
   lvefPct: number;
   accessRoute: 'Right Radial (6F)' | 'Right Femoral (6F)';
-  recommendedGuide: '6F EBU 3.5' | '6F JL4' | '6F JR4';
+  recommendedGuide: '6F EBU 3.5' | '6F JL4' | '6F JR4' | '6F AL1' | '6F LIMA';
   recommendedStentLabel: string;
   targetVesselLabel: string;
   /** True when physiology (FFR > 0.80 / iFR > 0.89) favors medical therapy deferral over stenting */
@@ -415,6 +567,19 @@ export interface CardiacCase {
   graph: CoronaryGraph;
   initialLesion: CoronaryLesionState;
   preOpHighlights: string[];
+  provenance?: DatasetProvenance;
+  patientProfile?: PatientClinicalProfile;
+  lesionAnnotation?: LesionClinicalAnnotation;
+  calloutPins?: AnatomicalCalloutPin[];
+  isUpcomingCase?: boolean;
+  referenceAngioImageUrl?: string;
+}
+
+/** Portable versioned schema for localStorage ("corovist_upcoming_cases_v1") & .corovist.json export */
+export interface CoroVistCasePackageV1 {
+  schemaVersion: 'corovist.case.v1';
+  exportedAtIso: string;
+  cardiacCase: CardiacCase;
 }
 
 export interface CardiacSimulationState {
@@ -427,6 +592,8 @@ export interface CardiacSimulationState {
   examMode: boolean;
   autopilotActive: boolean;
   autopilotPhase: string;
+  /** Toggle 4D SCCT segment labels & anatomical callout pins (default true in Practice, false in Exam) */
+  showAnnotations?: boolean;
   cArm: CardiacCArmAngles;
   coaxial: PciCoaxialState;
   lesion: CoronaryLesionState;

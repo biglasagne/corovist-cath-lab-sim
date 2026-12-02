@@ -16,9 +16,11 @@
 // ============================================================================
 
 import {
+  AnatomicalCalloutPin,
   CardiacCase,
   CardiacSimulationState,
   CoronaryGraph,
+  LesionClinicalAnnotation,
   PciDeviceState,
   Vec3,
   WallBulgeContact,
@@ -33,6 +35,12 @@ export interface ThoracicRenderResult {
   kVp: number;
   mA: number;
   gpuActive: boolean;
+}
+
+export interface ThoracicOverlayOptions {
+  showPins?: boolean;
+  calloutPins?: AnatomicalCalloutPin[];
+  lesionAnnotation?: LesionClinicalAnnotation;
 }
 
 function clamp(v: number, min: number, max: number): number {
@@ -723,6 +731,47 @@ function drawCoronaryTreeAndContrast(
   // 4. Native Polychromatic Beer-Lambert Coronary Iodine Opacification
   //    2-pass 'darken' (min(dst, src)) on white iodineCanvas: penumbra pass -> dense core pass.
   //    Zero joint dot-beading — seamless liquid-ink arterial silhouette!
+  //    Wide aneurysms (Kawasaki r <= 11 mm) & abrupt caliber transitions use smooth tapered tangent capsules.
+  const drawIodineSegment = (
+    x0: number,
+    y0: number,
+    r0: number,
+    x1: number,
+    y1: number,
+    r1: number,
+    color: string
+  ) => {
+    const maxR = Math.max(r0, r1);
+    if (maxR > 4.2 && Math.abs(r1 - r0) > 1.1) {
+      const dx = x1 - x0;
+      const dy = y1 - y0;
+      const dist = Math.hypot(dx, dy);
+      ictx.fillStyle = color;
+      if (dist > 0.5) {
+        const nx = -dy / dist;
+        const ny = dx / dist;
+        ictx.beginPath();
+        ictx.moveTo(x0 + nx * r0, y0 + ny * r0);
+        ictx.lineTo(x1 + nx * r1, y1 + ny * r1);
+        ictx.lineTo(x1 - nx * r1, y1 - ny * r1);
+        ictx.lineTo(x0 - nx * r0, y0 - ny * r0);
+        ictx.closePath();
+        ictx.fill();
+      }
+      ictx.beginPath();
+      ictx.arc(x0, y0, r0, 0, Math.PI * 2);
+      ictx.arc(x1, y1, r1, 0, Math.PI * 2);
+      ictx.fill();
+    } else {
+      ictx.strokeStyle = color;
+      ictx.lineWidth = Math.max(0.95, r0 + r1);
+      ictx.beginPath();
+      ictx.moveTo(x0, y0);
+      ictx.lineTo(x1, y1);
+      ictx.stroke();
+    }
+  };
+
   ictx.save();
   ictx.globalCompositeOperation = iodineLayer ? 'darken' : 'multiply';
   ictx.lineCap = 'round';
@@ -742,21 +791,26 @@ function drawCoronaryTreeAndContrast(
     const conc = (c0 + c1) * 0.5;
     if (conc <= 0.015) continue;
 
-    const rAvgMm =
+    const rAvgMm = Math.min(
+      11.0,
       ((sim.kinematics.liveRadii[pIdx] ?? graph.nodes[node.parentId].radius) +
         (sim.kinematics.liveRadii[i] ?? node.radius)) *
-      0.5;
-    const diaPx = Math.max(1.15, projR[pIdx] + projR[i]);
-    const tauIodine = 2.0 * rAvgMm * conc * 0.42 * kvAttenGain;
+        0.5
+    );
+    const tauIodine = 2.0 * Math.min(rAvgMm, 7.5) * conc * 0.42 * kvAttenGain;
     const transEdge = Math.exp(-tauIodine * 0.48);
 
     const edgeGray = Math.round(clamp(transEdge, 0.22, 0.96) * 255);
-    ictx.strokeStyle = `rgb(${edgeGray}, ${edgeGray}, ${Math.min(255, edgeGray + 4)})`;
-    ictx.lineWidth = diaPx + 1.45;
-    ictx.beginPath();
-    ictx.moveTo(projX[pIdx], projY[pIdx]);
-    ictx.lineTo(projX[i], projY[i]);
-    ictx.stroke();
+    const color = `rgb(${edgeGray}, ${edgeGray}, ${Math.min(255, edgeGray + 4)})`;
+    drawIodineSegment(
+      projX[pIdx],
+      projY[pIdx],
+      Math.max(0.65, projR[pIdx] + 0.72),
+      projX[i],
+      projY[i],
+      Math.max(0.65, projR[i] + 0.72),
+      color
+    );
   }
 
   // Pass 4b: Dense dark iodine lumen core across all opacified arterial segments
@@ -772,21 +826,26 @@ function drawCoronaryTreeAndContrast(
     const conc = (c0 + c1) * 0.5;
     if (conc <= 0.015) continue;
 
-    const rAvgMm =
+    const rAvgMm = Math.min(
+      11.0,
       ((sim.kinematics.liveRadii[pIdx] ?? graph.nodes[node.parentId].radius) +
         (sim.kinematics.liveRadii[i] ?? node.radius)) *
-      0.5;
-    const diaPx = Math.max(1.15, projR[pIdx] + projR[i]);
-    const tauIodine = 2.0 * rAvgMm * conc * 0.42 * kvAttenGain;
+        0.5
+    );
+    const tauIodine = 2.0 * Math.min(rAvgMm, 7.5) * conc * 0.42 * kvAttenGain;
     const transCenter = Math.exp(-tauIodine);
 
     const coreGray = Math.round(clamp(transCenter, 0.07, 0.92) * 255);
-    ictx.strokeStyle = `rgb(${coreGray}, ${coreGray}, ${Math.min(255, coreGray + 3)})`;
-    ictx.lineWidth = Math.max(0.95, diaPx * 0.88);
-    ictx.beginPath();
-    ictx.moveTo(projX[pIdx], projY[pIdx]);
-    ictx.lineTo(projX[i], projY[i]);
-    ictx.stroke();
+    const color = `rgb(${coreGray}, ${coreGray}, ${Math.min(255, coreGray + 3)})`;
+    drawIodineSegment(
+      projX[pIdx],
+      projY[pIdx],
+      Math.max(0.48, projR[pIdx] * 0.88),
+      projX[i],
+      projY[i],
+      Math.max(0.48, projR[i] * 0.88),
+      color
+    );
   }
 
   // Blunt convex TIMI 0 thrombotic meniscus cutoff at occluded lesion
@@ -1203,6 +1262,195 @@ function drawPciDevices(
   }
 }
 
+function drawFluoroPinsAndLandingZones(
+  ctx: CanvasRenderingContext2D,
+  cam: CardiacProjectionCamera,
+  cardiacCase: CardiacCase,
+  sim: CardiacSimulationState,
+  options: ThoracicOverlayOptions
+): void {
+  if (!options.showPins || sim.examMode) return;
+  const graph = cardiacCase.graph;
+  const ids = graph.orderedNodeIds;
+  const nodeIndex = new Map<string, number>();
+  for (let i = 0; i < ids.length; i++) nodeIndex.set(ids[i], i);
+  const contacts = sim.kinematics.wallContacts ?? [];
+
+  const getProj = (nodeId: string | undefined) => {
+    if (!nodeId) return null;
+    const idx = nodeIndex.get(nodeId);
+    if (idx === undefined || !graph.nodes[nodeId]) return null;
+    const { pos, radius } = getLiveNodePosition(graph, sim, idx, nodeId, contacts);
+    const pr = projectCardiac3DTo2D(pos, cam);
+    if (!pr.visible) return null;
+    return { pr, radiusPx: Math.max(4, radius * pr.scalePxPerMm), node: graph.nodes[nodeId] };
+  };
+
+  ctx.save();
+
+  // Collect all fluoro tags (Prox/Dist LZ + Callout Pins) for clean de-overlapping & edge clamping
+  const placedTags: Array<{
+    ax: number;
+    ay: number;
+    cx: number;
+    cy: number;
+    w: number;
+    h: number;
+    label: string;
+    color: string;
+    drawDot: boolean;
+  }> = [];
+
+  // 1. Crisp perpendicular Prox LZ / Dist LZ radiographic brackets
+  const qca = (options.lesionAnnotation ?? cardiacCase.lesionAnnotation)?.qca;
+  const drawLzBracket = (nodeId: string | undefined, label: string, strokeColor: string) => {
+    const info = getProj(nodeId);
+    if (!info) return;
+    const pNode = info.node.parentId ? getProj(info.node.parentId) : null;
+    const cId = info.node.childrenIds.find((cid) => nodeIndex.has(cid));
+    const cNode = cId ? getProj(cId) : null;
+    const ax = (cNode?.pr.x ?? info.pr.x) - (pNode?.pr.x ?? info.pr.x);
+    const ay = (cNode?.pr.y ?? info.pr.y) - (pNode?.pr.y ?? info.pr.y);
+    const al = Math.hypot(ax, ay) || 1;
+    // Normal perpendicular to projected arterial axis
+    const nx = -ay / al;
+    const ny = ax / al;
+    const halfLen = clamp(info.radiusPx + 5, 7, 18);
+
+    ctx.strokeStyle = strokeColor;
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(info.pr.x - nx * halfLen, info.pr.y - ny * halfLen);
+    ctx.lineTo(info.pr.x + nx * halfLen, info.pr.y + ny * halfLen);
+    ctx.stroke();
+
+    ctx.font = '600 8.5px ui-monospace, monospace';
+    const tw = ctx.measureText ? ctx.measureText(label).width : label.length * 5.2;
+    const pillW = tw + 8;
+    const pillH = 14;
+    placedTags.push({
+      ax: info.pr.x + nx * halfLen,
+      ay: info.pr.y + ny * halfLen,
+      cx: info.pr.x + nx * (halfLen + 18),
+      cy: info.pr.y + ny * (halfLen + 14),
+      w: pillW,
+      h: pillH,
+      label,
+      color: strokeColor,
+      drawDot: false,
+    });
+  };
+
+  if (qca) {
+    drawLzBracket(qca.landingZoneProxNodeId, 'Prox LZ', '#34d399');
+    drawLzBracket(qca.landingZoneDistNodeId, 'Dist LZ', '#5299d3');
+  }
+
+  // 2. Color-coded 4D AnatomicalCalloutPin markers (skipping duplicate landing_prox/dist brackets)
+  const pins = (options.calloutPins ?? cardiacCase.calloutPins ?? []).filter(
+    (p) => !qca || (p.kind !== 'landing_prox' && p.kind !== 'landing_dist')
+  );
+  for (let i = 0; i < pins.length && i < 5; i++) {
+    const pin = pins[i];
+    const info = getProj(pin.nodeId);
+    if (!info) continue;
+    const color =
+      pin.severity === 'hazard'
+        ? '#f87171'
+        : pin.severity === 'caution'
+        ? '#f5ce7a'
+        : '#7cc4fa';
+
+    ctx.font = '600 8.5px ui-monospace, monospace';
+    const tw = ctx.measureText ? ctx.measureText(pin.shortLabel).width : pin.shortLabel.length * 5.2;
+    const pillW = tw + 8;
+    const pillH = 14;
+    const offsetY = info.pr.y < 66 ? 18 : -16;
+    const offsetX = info.pr.x > cam.width * 0.72 ? -pillW * 0.5 - 12 : pillW * 0.5 + 12;
+    placedTags.push({
+      ax: info.pr.x,
+      ay: info.pr.y,
+      cx: info.pr.x + offsetX,
+      cy: info.pr.y + offsetY,
+      w: pillW,
+      h: pillH,
+      label: pin.shortLabel,
+      color,
+      drawDot: true,
+    });
+  }
+
+  // 3. Iterative box de-collision & strict margin clamping ([halfW+10, width-halfW-10], [36, height-34])
+  for (let pass = 0; pass < 6; pass++) {
+    for (let i = 0; i < placedTags.length; i++) {
+      for (let j = i + 1; j < placedTags.length; j++) {
+        const a = placedTags[i];
+        const b = placedTags[j];
+        const minDx = (a.w + b.w) * 0.5 + 6;
+        const minDy = (a.h + b.h) * 0.5 + 4;
+        const dx = b.cx - a.cx;
+        const dy = b.cy - a.cy;
+        const ovX = minDx - Math.abs(dx);
+        const ovY = minDy - Math.abs(dy);
+        if (ovX > 0 && ovY > 0) {
+          const dirY = dy === 0 ? 1 : dy > 0 ? 1 : -1;
+          a.cy -= dirY * ovY * 0.55;
+          b.cy += dirY * ovY * 0.55;
+        }
+      }
+    }
+    for (let i = 0; i < placedTags.length; i++) {
+      const t = placedTags[i];
+      const halfW = t.w * 0.5;
+      const halfH = t.h * 0.5;
+      // Keep clear of top-left/top-right fluoro HUD bands (y >= 46 if near top corners, else >= 28 + halfH)
+      const nearTopHud = t.cx - halfW < 230 || t.cx + halfW > cam.width - 150;
+      const minY = (nearTopHud ? 54 : 28) + halfH;
+      const maxY = cam.height - 28 - halfH;
+      t.cx = clamp(t.cx, halfW + 10, Math.max(halfW + 10, cam.width - halfW - 10));
+      t.cy = clamp(t.cy, minY, Math.max(minY, maxY));
+    }
+  }
+
+  // 4. Draw exact vessel anchor dots, subtle 1px leader lines & cleanly clamped scrimmed pills
+  ctx.font = '600 8.5px ui-monospace, monospace';
+  for (let i = 0; i < placedTags.length; i++) {
+    const t = placedTags[i];
+    const bx = t.cx - t.w * 0.5;
+    const by = t.cy - t.h * 0.5;
+
+    // Leader line from true 4D vessel point to nearest horizontal edge of clamped pill
+    const targetX = clamp(t.ax, bx, bx + t.w);
+    const targetY = clamp(t.ay, by, by + t.h);
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    ctx.moveTo(t.ax, t.ay);
+    ctx.lineTo(targetX, targetY);
+    ctx.stroke();
+
+    if (t.drawDot) {
+      ctx.fillStyle = t.color;
+      ctx.beginPath();
+      ctx.arc(t.ax, t.ay, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(9, 12, 16, 0.92)';
+      ctx.lineWidth = 1;
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = 'rgba(9, 12, 16, 0.88)';
+    ctx.fillRect(bx, by, t.w, t.h);
+    ctx.strokeStyle = t.color;
+    ctx.lineWidth = 0.9;
+    ctx.strokeRect(bx, by, t.w, t.h);
+    ctx.fillStyle = t.color;
+    ctx.fillText(t.label, bx + 4, by + 10);
+  }
+
+  ctx.restore();
+}
+
 // ============================================================================
 // Main Entrypoint: Render One Complete 4D Cardiac Fluoroscopy / Cine Frame
 // ============================================================================
@@ -1214,7 +1462,8 @@ export function renderThoracicFluoroFrame(
   width: number,
   height: number,
   cardiacCase: CardiacCase,
-  simState: CardiacSimulationState
+  simState: CardiacSimulationState,
+  options?: ThoracicOverlayOptions
 ): ThoracicRenderResult {
   const safeW = Math.max(120, Math.round(width));
   const safeH = Math.max(120, Math.round(height));
@@ -1290,6 +1539,9 @@ export function renderThoracicFluoroFrame(
 
   drawCoronaryTreeAndContrast(ctx, cam, cardiacCase, simState);
   drawPciDevices(ctx, cam, simState);
+  if (options?.showPins && !simState.examMode) {
+    drawFluoroPinsAndLandingZones(ctx, cam, cardiacCase, simState, options);
+  }
 
   ctx.restore();
 

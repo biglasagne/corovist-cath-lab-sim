@@ -486,16 +486,82 @@ export const WFP_END_TAU = 0.994;
 export const MACLAB_STRIP_SAMPLES = 200;
 export const MACLAB_SAMPLE_HZ = 50;
 
-export function evaluateAorticPressure(tauRaw: number, mapScale = 1.0): number {
+export function getBaselinePatientVitals(cardiacCase: CardiacCase): {
+  hrBpm: number;
+  sysMmHg: number;
+  diaMmHg: number;
+  meanMmHg: number;
+  contrastBudgetMl: number;
+} {
+  const isInferiorStemi =
+    cardiacCase.id === 'stemi_rca_mid' || cardiacCase.id === 'inferior-stemi-rca';
+  const isAnteriorStemi =
+    cardiacCase.id === 'stemi_lad_prox' || cardiacCase.id === 'stemi-lad';
+  const prof = cardiacCase.patientProfile;
+
+  const hrBpm = clamp(
+    prof && Number.isFinite(prof.baselineHrBpm)
+      ? prof.baselineHrBpm
+      : isInferiorStemi
+        ? 58
+        : isAnteriorStemi
+          ? 92
+          : 72,
+    42,
+    135,
+  );
+  const sysMmHg = clamp(
+    prof && Number.isFinite(prof.baselineBpSys)
+      ? prof.baselineBpSys
+      : isInferiorStemi
+        ? 106
+        : isAnteriorStemi
+          ? 118
+          : 126,
+    78,
+    195,
+  );
+  const diaMmHg = clamp(
+    prof && Number.isFinite(prof.baselineBpDia)
+      ? prof.baselineBpDia
+      : isInferiorStemi
+        ? 66
+        : isAnteriorStemi
+          ? 73
+          : 78,
+    42,
+    118,
+  );
+  const meanMmHg = Math.round(diaMmHg + (sysMmHg - diaMmHg) / 3);
+  const contrastBudgetMl =
+    prof && Number.isFinite(prof.contrastBudgetMl) && prof.contrastBudgetMl > 0
+      ? Math.round(prof.contrastBudgetMl)
+      : prof && Number.isFinite(prof.egfrMlMin) && prof.egfrMlMin > 0
+        ? Math.round(prof.egfrMlMin * 3)
+        : 150;
+
+  return { hrBpm, sysMmHg, diaMmHg, meanMmHg, contrastBudgetMl };
+}
+
+export function evaluateAorticPressure(
+  tauRaw: number,
+  mapScale = 1.0,
+  sysBase = 126.0,
+  diaBase = 78.0,
+): number {
   const tau = ((tauRaw % 1) + 1) % 1;
+  const pulse = Math.max(20.0, sysBase - diaBase);
   let ao: number;
   if (tau < 0.34) {
     const s = tau / 0.34;
-    ao = 78.0 + (126.0 - 78.0 - 4.0) * Math.pow(Math.sin(Math.PI * s), 0.85) + 15.0 * s * s;
+    ao =
+      diaBase +
+      (pulse - 4.0) * Math.pow(Math.sin(Math.PI * s), 0.85) +
+      pulse * 0.3125 * s * s;
   } else {
     const d = (tau - 0.34) / 0.66;
-    const notchBump = 7.5 * Math.exp(-Math.pow((d - 0.08) / 0.055, 2));
-    ao = 78.0 + 17.0 * Math.exp(-2.85 * d) + notchBump;
+    const notchBump = pulse * 0.15625 * Math.exp(-Math.pow((d - 0.08) / 0.055, 2));
+    ao = diaBase + pulse * 0.354 * Math.exp(-2.85 * d) + notchBump;
   }
   return Math.max(24.0, ao * mapScale);
 }
@@ -666,7 +732,7 @@ export function computeYoungTsaiPhysiology(
   }
 
   const sHyd = angiographicToHydraulicStenosis(effectiveDsPct);
-  const d0M = clamp(lesion.referenceDiameterMm, 2.2, 4.5) * 1e-3;
+  const d0M = clamp(lesion.referenceDiameterMm, 2.0, 5.2) * 1e-3;
   const a0 = (Math.PI / 4) * d0M * d0M;
   const dsM = Math.max(0.05e-3, d0M * (1 - sHyd));
   const aS = (Math.PI / 4) * dsM * dsM;
@@ -849,12 +915,14 @@ export function createInitialMacLabHemo(cardiacCase: CardiacCase): MacLabHemodyn
     ostialDissection: false,
   };
 
-  const isInferiorStemi = cardiacCase.id === 'stemi_rca_mid';
-  const isAnteriorStemi = cardiacCase.id === 'stemi_lad_prox';
-  const baseHr = isInferiorStemi ? 56 : isAnteriorStemi ? 92 : 72;
-  const mapScale = isInferiorStemi ? 0.84 : isAnteriorStemi ? 0.94 : 1.0;
+  const isInferiorStemi =
+    cardiacCase.id === 'stemi_rca_mid' || cardiacCase.id === 'inferior-stemi-rca';
+  const isAnteriorStemi =
+    cardiacCase.id === 'stemi_lad_prox' || cardiacCase.id === 'stemi-lad';
+  const vitals = getBaselinePatientVitals(cardiacCase);
+  const baseHr = vitals.hrBpm;
+  const meanAo = vitals.meanMmHg;
 
-  const meanAo = Math.round(95 * mapScale);
   const yt = computeYoungTsaiPhysiology(
     cardiacCase.initialLesion,
     cardiacCase.graph.targetSystem,
@@ -870,7 +938,7 @@ export function createInitialMacLabHemo(cardiacCase: CardiacCase): MacLabHemodyn
 
   const stInit = cardiacCase.baselineStElevationMm;
   const initRhythm: MacLabHemodynamics['rhythm'] =
-    isInferiorStemi
+    baseHr < 60
       ? 'bradycardia'
       : stInit >= 1.5
         ? 'stemi_sinus'
@@ -881,7 +949,7 @@ export function createInitialMacLabHemo(cardiacCase: CardiacCase): MacLabHemodyn
     const t = i / MACLAB_SAMPLE_HZ;
     const tau = (t % cycleSec) / cycleSec;
     const beatIdx = Math.floor(t / cycleSec);
-    const ao = evaluateAorticPressure(tau, mapScale);
+    const ao = evaluateAorticPressure(tau, 1.0, vitals.sysMmHg, vitals.diaMmHg);
     ecgStrip[i] = synthesizeLead2EcgMv(tau, stInit, initRhythm, beatIdx);
     aoStrip[i] = ao;
     pdStrip[i] = ao; // Wire starts proximal in guide before crossing lesion
@@ -890,11 +958,11 @@ export function createInitialMacLabHemo(cardiacCase: CardiacCase): MacLabHemodyn
 
   return {
     heartRateBpm: baseHr,
-    systolicAo: Math.round(126 * mapScale),
-    diastolicAo: Math.round(78 * mapScale),
+    systolicAo: Math.round(vitals.sysMmHg),
+    diastolicAo: Math.round(vitals.diaMmHg),
     meanAo,
-    systolicPd: Math.round(126 * mapScale),
-    diastolicPd: Math.round(78 * mapScale),
+    systolicPd: Math.round(vitals.sysMmHg),
+    diastolicPd: Math.round(vitals.diaMmHg),
     meanPd: meanAo,
     spo2: isAnteriorStemi ? 96 : isInferiorStemi ? 97 : 99,
     stElevationMm: stInit,
@@ -1072,21 +1140,20 @@ export function stepMacLabHemodynamics(
   const graph = cardiacCase.graph;
   const system = graph.targetSystem;
 
-  // 1. Systemic BP & Heart Rate physiology (STEMI, tamponade, NTG dip, RCA Bezold-Jarisch, Adenosine)
-  const isInferiorStemi = cardiacCase.id === 'stemi_rca_mid';
-  const isAnteriorStemi = cardiacCase.id === 'stemi_lad_prox';
+  // 1. Systemic BP & Heart Rate physiology driven by real patientProfile + dynamic events
+  const vitals = getBaselinePatientVitals(cardiacCase);
   const ntgHypotension = complications.vasospasm.ntgActiveSec > 0 ? 8.5 : 0.0;
   const perfHypotension = complications.perforation.hypotensionDeltaMmHg;
-  const baseMapScale = isInferiorStemi ? 0.88 : isAnteriorStemi ? 0.94 : 1.0;
-  const mapScale = clamp(
-    baseMapScale - (ntgHypotension + perfHypotension) / 96.0,
-    0.52,
+  const dynScale = clamp(
+    1.0 - (ntgHypotension + perfHypotension) / Math.max(70, vitals.meanMmHg),
+    0.50,
     1.08,
   );
+  const lvScale = clamp((vitals.sysMmHg / 126.0) * dynScale, 0.52, 1.35);
 
   const balloonOccluding =
     coaxial.indeflator.pressureAtm >= 2.5 && coaxial.indeflator.connectedDevice !== null;
-  const rawMeanAo = 95.0 * mapScale;
+  const rawMeanAo = Math.max(42.0, vitals.meanMmHg * dynScale);
 
   // 2. Young-Tsai FFR / iFR / Pd/Pa / TIMI
   const yt = computeYoungTsaiPhysiology(
@@ -1121,7 +1188,7 @@ export function stepMacLabHemodynamics(
     targetStMm = Math.max(targetStMm, 2.8 * complications.noReflow.severity);
   }
   targetStMm += complications.ischemia.stSurgeMm;
-  const stLerpRate = targetStMm < prevHemo.stElevationMm ? 0.85 : 1.25;
+  const stLerpRate = targetStMm < prevHemo.stElevationMm ? 1.65 : 1.25;
   const stElevationMm = Number(
     clamp(
       prevHemo.stElevationMm + (targetStMm - prevHemo.stElevationMm) * Math.min(1, dt * stLerpRate),
@@ -1130,8 +1197,12 @@ export function stepMacLabHemodynamics(
     ).toFixed(2),
   );
 
-  // 5. Heart Rate & Rhythm
-  let targetHr = isInferiorStemi ? (yt.timiGrade === 3 ? 66 : 56) : isAnteriorStemi ? (yt.timiGrade === 3 ? 78 : 92) : 72;
+  // 5. Heart Rate & Rhythm (anchored to patientProfile.baselineHrBpm, normalizing gently post-STEMI reperfusion)
+  let targetHr = vitals.hrBpm;
+  if (cardiacCase.baselineStElevationMm >= 1.5 && yt.timiGrade === 3) {
+    // Reperfused STEMI settles calmly toward 68-78 bpm
+    targetHr = vitals.hrBpm < 62 ? Math.min(68, vitals.hrBpm + 8) : Math.max(76, vitals.hrBpm - 10);
+  }
   if (complications.perforation.active && !complications.perforation.sealed) {
     targetHr += Math.min(54, complications.perforation.hypotensionDeltaMmHg * 1.45);
   }
@@ -1165,24 +1236,27 @@ export function stepMacLabHemodynamics(
         ? 'damped'
         : 'normal';
 
+  const liveBaseSys = vitals.sysMmHg * dynScale;
+  const liveBaseDia = vitals.diaMmHg * dynScale;
+
   const systolicAo =
     pressureStatus === 'ventricularized'
-      ? Math.round(96 * mapScale)
+      ? Math.round(liveBaseSys * 0.76)
       : pressureStatus === 'damped'
-        ? Math.round(74 * mapScale)
-        : Math.round(126 * mapScale);
+        ? Math.round(liveBaseSys * 0.59)
+        : Math.round(liveBaseSys);
   const diastolicAo =
     pressureStatus === 'ventricularized'
-      ? Math.round(18 * mapScale)
+      ? Math.round(18 * dynScale)
       : pressureStatus === 'damped'
-        ? Math.round(56 * mapScale)
-        : Math.round(78 * mapScale);
+        ? Math.round(liveBaseDia * 0.72)
+        : Math.round(liveBaseDia);
   const meanAo =
     pressureStatus === 'ventricularized'
-      ? Math.round(44 * mapScale)
+      ? Math.round(diastolicAo + (systolicAo - diastolicAo) / 3)
       : pressureStatus === 'damped'
-        ? Math.round(64 * mapScale)
-        : Math.round(95 * mapScale);
+        ? Math.round(diastolicAo + (systolicAo - diastolicAo) / 3)
+        : Math.round(rawMeanAo);
 
   // Active live Pd ratio depends on wire position & hyperemia state
   const activeRatio = !pressureWireDistal
@@ -1192,8 +1266,8 @@ export function stepMacLabHemodynamics(
       : yt.pdPaResting;
 
   const meanPd = Math.round(Math.max(COLLATERAL_WEDGE_MMHG, rawMeanAo * activeRatio));
-  const systolicPd = Math.round(Math.max(COLLATERAL_WEDGE_MMHG + 4, 126 * mapScale * (0.45 + 0.55 * activeRatio)));
-  const diastolicPd = Math.round(Math.max(COLLATERAL_WEDGE_MMHG, 78 * mapScale * (pressureWireDistal ? (hyperemiaActiveSec > 0.2 ? yt.ffrValue : yt.ifrValue) : 1.0)));
+  const systolicPd = Math.round(Math.max(COLLATERAL_WEDGE_MMHG + 4, liveBaseSys * (0.45 + 0.55 * activeRatio)));
+  const diastolicPd = Math.round(Math.max(COLLATERAL_WEDGE_MMHG, liveBaseDia * (pressureWireDistal ? (hyperemiaActiveSec > 0.2 ? yt.ffrValue : yt.ifrValue) : 1.0)));
 
   const spo2 = Math.round(
     clamp(
@@ -1226,8 +1300,8 @@ export function stepMacLabHemodynamics(
     const tSample = (prevTick + k) * sampleDt;
     const tau = (tSample % cycleSec) / cycleSec;
     const beatIndex = Math.floor(tSample / cycleSec);
-    const trueAo = evaluateAorticPressure(tau, mapScale);
-    const trueLvp = evaluateLvPressure(tau, mapScale);
+    const trueAo = evaluateAorticPressure(tau, dynScale, vitals.sysMmHg, vitals.diaMmHg);
+    const trueLvp = evaluateLvPressure(tau, lvScale);
 
     // First-order RC hydraulic low-pass filter for ostial pressure damping (tau_RC = 0.14 s)
     dampState += ((0.64 * trueAo - dampState) / 0.14) * sampleDt;

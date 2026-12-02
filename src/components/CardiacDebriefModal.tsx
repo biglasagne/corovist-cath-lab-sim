@@ -85,6 +85,11 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
   );
 
   const { metrics, hemo, lesion, skinDose } = simState;
+  const prov = cardiacCase.provenance;
+  const prof = cardiacCase.patientProfile;
+  const ann = cardiacCase.lesionAnnotation;
+  const contrastCeilingMl = prof?.contrastBudgetMl ?? 180;
+  const contrastOverBudget = metrics.contrastUsedMl > contrastCeilingMl;
 
   const hemoChart = useMemo(() => {
     const tl = safeReport.timeline;
@@ -171,9 +176,9 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
     { label: 'DAP', value: String(Math.round(metrics.dapMgyCm2)), sub: 'mGy·cm²' },
     {
       label: 'Contrast',
-      value: `${Math.round(metrics.contrastUsedMl)} mL`,
-      sub: 'Goal ≤ 120 mL',
-      warn: metrics.contrastUsedMl > 140,
+      value: `${Math.round(metrics.contrastUsedMl)}/${contrastCeilingMl}`,
+      sub: prof ? `mL (3×eGFR ${prof.egfrMlMin})` : 'mL ceiling',
+      warn: contrastOverBudget,
     },
     {
       label: 'Complications',
@@ -189,10 +194,15 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
         {/* Header */}
         <div className="px-4 py-2 border-b border-[#252f3f] flex items-center justify-between gap-4 shrink-0">
           <div className="min-w-0">
-            <div className="flex items-center gap-2">
+            <div className="flex items-center gap-2 flex-wrap">
               <h2 className="text-[14px] font-semibold text-slate-50 leading-tight">
                 ACC / SCAI Cardiac Cath Debrief
               </h2>
+              {prov && (
+                <span className="px-1.5 py-[1px] rounded border border-[#2f6ea8]/60 text-[#93c5fd] bg-[#122437] font-mono text-[9.5px] font-semibold">
+                  {prov.repositoryLabel} · {prov.licenseLabel}
+                </span>
+              )}
               {safeReport.examModeUsed && (
                 <span className="px-1.5 py-[1px] rounded border border-[#d99b26]/70 text-[#f5ce7a] bg-[#261d0c] font-mono text-[9.5px] font-semibold">
                   BLIND EXAM
@@ -200,8 +210,14 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
               )}
             </div>
             <p className="text-[11px] text-slate-400 truncate">
+              {prof?.caseCode ? `${prof.caseCode} · ` : ''}
               {cardiacCase.title} · {cardiacCase.patientAge}
               {cardiacCase.patientSex} · LVEF {cardiacCase.lvefPct}% · {cardiacCase.recommendedGuide}
+              {ann
+                ? ` · ${ann.scctLabel} · SYNTAX ${ann.syntax.totalScore} · Fujino ${ann.fujinoCalciumScore}/4${
+                    ann.jCto ? ` · J-CTO ${ann.jCto.totalScore}/5` : ''
+                  }`
+                : ''}
             </p>
           </div>
           <button
@@ -381,45 +397,64 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
               </div>
 
               {rightTab === 'events' ? (
-                metrics.warnings.length === 0 ? (
-                  <div className="flex-1 flex flex-col items-center justify-center text-center py-5 px-4 rounded bg-[#10281f]/60 border border-[#2d936c]/30">
-                    <ShieldCheck className="w-7 h-7 text-[#2d936c] mb-1.5" />
-                    <div className="text-[12.5px] font-semibold text-[#8ee5be]">
-                      Clean Cath-Lab Safety Record
-                    </div>
-                    <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
-                      No ostial damping injections, perforation, RBP exceed, or uncontrolled ischemia recorded.
-                    </p>
-                  </div>
-                ) : (
-                  <div className="flex-1 overflow-y-auto space-y-1 pr-1">
-                    {metrics.warnings.map((w) => {
-                      const tone =
-                        w.severity === 'critical'
-                          ? 'border-[#cf4a4a]/50 bg-[#2a1517] text-[#fca5a5]'
-                          : w.severity === 'warning'
-                            ? 'border-[#d99b26]/50 bg-[#2a2010] text-[#f5ce7a]'
-                            : 'border-[#324156] bg-[#151c27] text-slate-300';
-                      return (
-                        <div
-                          key={w.id}
-                          className={`px-2 py-1.5 rounded border text-[11px] flex items-start gap-2 ${tone}`}
-                        >
-                          <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                          <div className="min-w-0 flex-1">
-                            <div className="flex items-center justify-between gap-2">
-                              <span className="font-mono text-[10px] font-semibold">{w.code}</span>
-                              <span className="font-mono text-[10px] opacity-75 tabular-nums">
-                                T+{formatTime(w.timestampSec)}
-                              </span>
-                            </div>
-                            <div className="mt-0.5 leading-snug">{w.message}</div>
-                          </div>
+                <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
+                  {cardiacCase.referenceAngioImageUrl && (
+                    <div className="shrink-0 flex items-center gap-2 p-1.5 rounded bg-[#080c12] border border-[#243041]">
+                      <img
+                        src={cardiacCase.referenceAngioImageUrl}
+                        alt="Reference diagnostic angiogram"
+                        className="w-12 h-12 rounded object-cover border border-[#324156] shrink-0"
+                      />
+                      <div className="min-w-0 text-[10.5px] leading-snug">
+                        <div className="font-semibold text-slate-200 truncate">
+                          Reference Diagnostic Angiogram
                         </div>
-                      );
-                    })}
-                  </div>
-                )
+                        <div className="text-slate-400 truncate">
+                          {prov?.repositoryLabel ?? 'Local imported 2D cine frame'} · {ann?.scctLabel ?? cardiacCase.targetVesselLabel}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+                  {metrics.warnings.length === 0 ? (
+                    <div className="flex-1 flex flex-col items-center justify-center text-center py-4 px-4 rounded bg-[#10281f]/60 border border-[#2d936c]/30">
+                      <ShieldCheck className="w-7 h-7 text-[#2d936c] mb-1.5" />
+                      <div className="text-[12.5px] font-semibold text-[#8ee5be]">
+                        Clean Cath-Lab Safety Record
+                      </div>
+                      <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
+                        No ostial damping injections, perforation, RBP exceed, or uncontrolled ischemia recorded.
+                      </p>
+                    </div>
+                  ) : (
+                    <div className="flex-1 overflow-y-auto space-y-1 pr-1">
+                      {metrics.warnings.map((w) => {
+                        const tone =
+                          w.severity === 'critical'
+                            ? 'border-[#cf4a4a]/50 bg-[#2a1517] text-[#fca5a5]'
+                            : w.severity === 'warning'
+                              ? 'border-[#d99b26]/50 bg-[#2a2010] text-[#f5ce7a]'
+                              : 'border-[#324156] bg-[#151c27] text-slate-300';
+                        return (
+                          <div
+                            key={w.id}
+                            className={`px-2 py-1.5 rounded border text-[11px] flex items-start gap-2 ${tone}`}
+                          >
+                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
+                            <div className="min-w-0 flex-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="font-mono text-[10px] font-semibold">{w.code}</span>
+                                <span className="font-mono text-[10px] opacity-75 tabular-nums">
+                                  T+{formatTime(w.timestampSec)}
+                                </span>
+                              </div>
+                              <div className="mt-0.5 leading-snug">{w.message}</div>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  )}
+                </div>
               ) : rightTab === 'hemo' ? (
                 <div className="flex-1 flex flex-col justify-between gap-1.5">
                   <svg

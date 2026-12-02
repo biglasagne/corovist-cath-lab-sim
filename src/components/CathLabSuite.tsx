@@ -11,10 +11,12 @@ import {
   Info,
   Keyboard,
   ListChecks,
+  MapPin,
   Pause,
   Play,
   RotateCcw,
   ShieldAlert,
+  Tag,
   Wind,
   X,
 } from 'lucide-react';
@@ -104,6 +106,8 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
   const [proctorOpen, setProctorOpen] = useState(false);
   const [controlsOpen, setControlsOpen] = useState(false);
   const [cArmOpen, setCArmOpen] = useState(false);
+  const [showScctLabels, setShowScctLabels] = useState(true);
+  const [showCalloutPins, setShowCalloutPins] = useState(true);
   const [confirmReset, setConfirmReset] = useState(false);
   const confirmTimerRef = useRef<number | null>(null);
 
@@ -1219,6 +1223,8 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
                 inCineReplay ? `CINE LOOP F${clampedReplayIdx + 1}/${cineFrames.length} · 15 fps` : undefined
               }
               onExitReplay={exitCineReplay}
+              calloutPins={cardiacCase.calloutPins}
+              lesionAnnotation={cardiacCase.lesionAnnotation}
               className="w-full h-full"
             />
           </div>
@@ -1294,8 +1300,8 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
         {/* RIGHT SWITCHABLE AUXILIARY PANE (Hidden cleanly in Blind Exam Mode!) */}
         {!isExam && (
           <aside className="w-[388px] xl:w-[416px] shrink-0 hosp-panel flex flex-col overflow-hidden">
-            <div className="h-8 px-2 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between gap-2 shrink-0">
-              <div className="flex items-center bg-[#080c12] border border-[#243041] rounded p-0.5 w-full grid grid-cols-4 gap-0.5">
+            <div className="h-8 px-2 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between gap-1.5 shrink-0">
+              <div className="flex-1 min-w-0 grid grid-cols-4 gap-0.5 bg-[#080c12] border border-[#243041] rounded p-0.5">
                 {(
                   [
                     ['heart3d', '3D Heart'],
@@ -1318,6 +1324,44 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
                   </button>
                 ))}
               </div>
+              {simState.auxPanelMode === 'heart3d' && (
+                <div className="flex items-center gap-1 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showScctLabels;
+                      setShowScctLabels(next);
+                      mutateState((s) => ({ ...s, showAnnotations: next || showCalloutPins }));
+                    }}
+                    title="Toggle SCCT 1–18 segment labels on 3D Heart"
+                    className={`h-6 px-1.5 rounded border text-[10px] font-mono inline-flex items-center gap-1 transition-colors ${
+                      showScctLabels
+                        ? 'bg-[#163352] border-[#468ad4] text-[#dbeafe]'
+                        : 'bg-[#080c12] border-[#243041] text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <Tag className="w-2.5 h-2.5" />
+                    <span>Seg</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      const next = !showCalloutPins;
+                      setShowCalloutPins(next);
+                      mutateState((s) => ({ ...s, showAnnotations: showScctLabels || next }));
+                    }}
+                    title="Toggle anatomical callout pins & QCA landing zone rings"
+                    className={`h-6 px-1.5 rounded border text-[10px] font-mono inline-flex items-center gap-1 transition-colors ${
+                      showCalloutPins
+                        ? 'bg-[#163352] border-[#468ad4] text-[#dbeafe]'
+                        : 'bg-[#080c12] border-[#243041] text-slate-400 hover:text-slate-200'
+                    }`}
+                  >
+                    <MapPin className="w-2.5 h-2.5" />
+                    <span>Pins</span>
+                  </button>
+                </div>
+              )}
             </div>
 
             <div className="flex-1 min-h-0 relative bg-[#070a0f] overflow-hidden">
@@ -1326,6 +1370,11 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
                   cardiacCase={cardiacCase}
                   simState={simState}
                   compact
+                  calloutPins={cardiacCase.calloutPins}
+                  lesionAnnotation={cardiacCase.lesionAnnotation}
+                  showScctLabels={!isExam && showScctLabels}
+                  showCalloutPins={!isExam && showCalloutPins}
+                  examMode={isExam}
                   className="w-full h-full"
                 />
               )}
@@ -1520,7 +1569,17 @@ export const CathLabSuite: React.FC<CathLabSuiteProps> = ({
           <div className="overflow-y-auto p-3 space-y-3">
             {/* 6 One-Click Coronary Working Views with Dose Multipliers */}
             <div>
-              <div className="hosp-zone-label mb-1.5">Standard Coronary Projections</div>
+              <div className="flex items-center justify-between gap-2 mb-1.5">
+                <span className="hosp-zone-label">Standard Coronary Projections</span>
+                {!isExam && cardiacCase.defaultView.viewName && (
+                  <span className="text-[10px] font-mono text-[#8ee5be] truncate">
+                    Optimal: {cardiacCase.defaultView.viewName}
+                    {cardiacCase.lesionAnnotation?.qca
+                      ? ` (${cardiacCase.lesionAnnotation.qca.optimalViewForeshorteningPct}% fs)`
+                      : ''}
+                  </span>
+                )}
+              </div>
               <div className="grid grid-cols-3 gap-1.5">
                 {CARDIAC_WORKING_VIEWS.map((view) => {
                   const matched =

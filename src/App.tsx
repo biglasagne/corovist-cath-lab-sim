@@ -13,10 +13,19 @@ import {
 } from './engine/cardiacMetrics';
 import { createCardiacCathAudio } from './engine/cathLabSoundscape';
 import { isWebGlThoracicActive } from './engine/webglThoracicEngine';
+import {
+  cloneCaseForRehearsal,
+  deleteUpcomingCase,
+  exportCasePackageJson,
+  loadUpcomingCases,
+  saveUpcomingCase,
+  type UpcomingCaseDraft,
+} from './engine/realCaseImporters';
 import { CardiacHeaderBar, type CoroStage } from './components/CardiacHeaderBar';
 import { CasePrepStudio } from './components/CasePrepStudio';
 import { CathLabSuite } from './components/CathLabSuite';
 import { CardiacDebriefModal } from './components/CardiacDebriefModal';
+import { UpcomingCaseModal } from './components/UpcomingCaseModal';
 
 const SHORTCUT_ITEMS: Array<{ keys: string; action: string }> = [
   { keys: '1 – 5', action: 'Select: 1 Guide · 2 Wire · 3 Pre-Dil · 4 DES · 5 NC' },
@@ -32,15 +41,23 @@ const SHORTCUT_ITEMS: Array<{ keys: string; action: string }> = [
 ];
 
 export default function App() {
-  const cases = useMemo(() => getCardiacCases(), []);
+  const builtInCases = useMemo(() => getCardiacCases(), []);
+  const [upcomingCases, setUpcomingCases] = useState<CardiacCase[]>(() => loadUpcomingCases());
+  const cases = useMemo(() => [...builtInCases, ...upcomingCases], [builtInCases, upcomingCases]);
+
   const [stage, setStage] = useState<CoroStage>('prep');
-  const [activeCase, setActiveCase] = useState<CardiacCase>(() => cases[0]);
+  const [activeCase, setActiveCase] = useState<CardiacCase>(() => builtInCases[0]);
   const [simState, setSimState] = useState<CardiacSimulationState>(() =>
-    createInitialCardiacSimState(cases[0])
+    createInitialCardiacSimState(builtInCases[0])
   );
 
   const [showDebrief, setShowDebrief] = useState(false);
   const [showHelp, setShowHelp] = useState(false);
+  const [upcomingModal, setUpcomingModal] = useState<{
+    open: boolean;
+    initialTab: 'import' | 'builder';
+    initialDraft?: UpcomingCaseDraft;
+  }>({ open: false, initialTab: 'import' });
   const [gpuStatus, setGpuStatus] = useState<string>('Detecting…');
 
   // Procedural WebAudio cath-lab soundscape (strictly user-unlocked, muted by default)
@@ -141,18 +158,19 @@ export default function App() {
         return;
       }
       if (e.key === 'Escape') {
-        if (showHelp) setShowHelp(false);
+        if (upcomingModal.open) setUpcomingModal((prev) => ({ ...prev, open: false }));
+        else if (showHelp) setShowHelp(false);
         else if (showDebrief) setShowDebrief(false);
         return;
       }
-      if (stage === 'prep' && e.key === '?') {
+      if (stage === 'prep' && !upcomingModal.open && e.key === '?') {
         e.preventDefault();
         setShowHelp((v) => !v);
       }
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
-  }, [stage, showHelp, showDebrief]);
+  }, [stage, showHelp, showDebrief, upcomingModal.open]);
 
   const handleSelectCase = useCallback(
     (caseId: string) => {
@@ -165,6 +183,85 @@ export default function App() {
     [cases, resetReport]
   );
 
+  const handleOpenUpcomingModal = useCallback((mode: 'import' | 'builder') => {
+    setUpcomingModal({ open: true, initialTab: mode, initialDraft: undefined });
+  }, []);
+
+  const handleCloneCase = useCallback((sourceCase: CardiacCase) => {
+    const draft = cloneCaseForRehearsal(sourceCase);
+    setUpcomingModal({ open: true, initialTab: 'builder', initialDraft: draft });
+  }, []);
+
+  const handleEditUpcomingCase = useCallback((upcomingCase: CardiacCase) => {
+    const baseDraft = cloneCaseForRehearsal(upcomingCase);
+    const editDraft: UpcomingCaseDraft = {
+      ...baseDraft,
+      id: upcomingCase.id,
+      title: upcomingCase.title,
+      caseCode: upcomingCase.patientProfile?.caseCode ?? upcomingCase.shortTitle,
+      scheduledAtLabel: upcomingCase.patientProfile?.scheduledAtLabel ?? 'Upcoming Schedule',
+      operatorNotes: upcomingCase.patientProfile?.operatorNotes ?? upcomingCase.presentation,
+      referenceAngioImageUrl: upcomingCase.referenceAngioImageUrl,
+      customPins: upcomingCase.calloutPins,
+      clonedFromCaseId: undefined,
+    };
+    setUpcomingModal({ open: true, initialTab: 'builder', initialDraft: editDraft });
+  }, []);
+
+  const handleExportUpcomingCase = useCallback((upcomingCase: CardiacCase) => {
+    const json = exportCasePackageJson(upcomingCase);
+    const blob = new Blob([json], { type: 'application/json;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const slug = (upcomingCase.patientProfile?.caseCode ?? upcomingCase.id)
+      .toLowerCase()
+      .replace(/[^a-z0-9_-]+/g, '_');
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = `${slug}.corovist.json`;
+    document.body.appendChild(a);
+    a.click();
+    a.remove();
+    URL.revokeObjectURL(url);
+  }, []);
+
+  const handleDeleteUpcomingCase = useCallback(
+    (caseId: string) => {
+      const nextUpcoming = deleteUpcomingCase(caseId);
+      setUpcomingCases(nextUpcoming);
+      if (activeCase.id === caseId) {
+        const fallback = nextUpcoming[0] ?? builtInCases[0];
+        if (fallback) {
+          setActiveCase(fallback);
+          setSimState(createInitialCardiacSimState(fallback));
+          resetReport(false);
+        }
+      }
+    },
+    [activeCase.id, builtInCases, resetReport]
+  );
+
+  const handleSaveUpcomingCase = useCallback(
+    (savedCase: CardiacCase, launchImmediately: boolean) => {
+      const nextUpcoming = saveUpcomingCase(savedCase);
+      setUpcomingCases(nextUpcoming);
+      setActiveCase(savedCase);
+      const initial = createInitialCardiacSimState(savedCase);
+      setSimState({
+        ...initial,
+        examMode: false,
+        proctorEnabled: true,
+        showAnnotations: true,
+      });
+      resetReport(false);
+      setShowDebrief(false);
+      setUpcomingModal((prev) => ({ ...prev, open: false }));
+      if (launchImmediately) {
+        setStage('cathlab');
+      }
+    },
+    [resetReport]
+  );
+
   const handleLaunchCathLab = useCallback(
     (selectedCase: CardiacCase, examMode: boolean) => {
       setActiveCase(selectedCase);
@@ -173,6 +270,7 @@ export default function App() {
         ...initial,
         examMode,
         proctorEnabled: !examMode,
+        showAnnotations: !examMode,
       });
       resetReport(examMode);
       setShowDebrief(false);
@@ -191,6 +289,7 @@ export default function App() {
         ...prev,
         examMode: nextExam,
         proctorEnabled: !nextExam,
+        showAnnotations: !nextExam,
         autopilotActive: nextExam ? false : prev.autopilotActive,
       };
     });
@@ -203,6 +302,7 @@ export default function App() {
       ...initial,
       examMode: keepExam,
       proctorEnabled: !keepExam,
+      showAnnotations: !keepExam,
     });
     resetReport(keepExam);
     setShowDebrief(false);
@@ -212,13 +312,15 @@ export default function App() {
   const handleNextCase = useCallback(() => {
     if (cases.length === 0) return;
     const keepExam = Boolean(simStateRef.current.examMode);
-    const next = cases[(activeIdx + 1) % cases.length];
+    const safeIdx = activeIdx >= 0 ? activeIdx : 0;
+    const next = cases[(safeIdx + 1) % cases.length];
     const initial = createInitialCardiacSimState(next);
     setActiveCase(next);
     setSimState({
       ...initial,
       examMode: keepExam,
       proctorEnabled: !keepExam,
+      showAnnotations: !keepExam,
     });
     resetReport(keepExam);
     setShowDebrief(false);
@@ -244,6 +346,11 @@ export default function App() {
           activeCase={activeCase}
           onSelectCase={handleSelectCase}
           onLaunchCathLab={handleLaunchCathLab}
+          onOpenUpcomingModal={handleOpenUpcomingModal}
+          onCloneCase={handleCloneCase}
+          onEditUpcomingCase={handleEditUpcomingCase}
+          onExportUpcomingCase={handleExportUpcomingCase}
+          onDeleteUpcomingCase={handleDeleteUpcomingCase}
         />
       ) : (
         <CathLabSuite
@@ -259,6 +366,14 @@ export default function App() {
           onCaptureKeyframe={handleCaptureKeyframe}
         />
       )}
+
+      <UpcomingCaseModal
+        open={upcomingModal.open}
+        initialTab={upcomingModal.initialTab}
+        initialDraft={upcomingModal.initialDraft}
+        onClose={() => setUpcomingModal((prev) => ({ ...prev, open: false }))}
+        onSaveCase={handleSaveUpcomingCase}
+      />
 
       <CardiacDebriefModal
         open={showDebrief}

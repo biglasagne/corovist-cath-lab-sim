@@ -126,6 +126,7 @@ export function createInitialCardiacSimState(
     examMode: false,
     autopilotActive: false,
     autopilotPhase: '',
+    showAnnotations: true,
     cArm: { ...cardiacCase.defaultView },
     coaxial: proj.coaxial,
     lesion,
@@ -255,6 +256,16 @@ export function exportCardiacReportHtml(
     )
     .join('');
 
+  const provenanceLine = cardiacCase.provenance
+    ? ` · Source: ${cardiacCase.provenance.repositoryLabel} (${cardiacCase.provenance.licenseLabel})`
+    : '';
+  const profileLine = cardiacCase.patientProfile
+    ? ` · Case Code: ${cardiacCase.patientProfile.caseCode} · eGFR ${cardiacCase.patientProfile.egfrMlMin} (Budget ${cardiacCase.patientProfile.contrastBudgetMl} mL)`
+    : '';
+  const annotLine = cardiacCase.lesionAnnotation
+    ? ` · Target: ${cardiacCase.lesionAnnotation.scctLabel} · SYNTAX ${cardiacCase.lesionAnnotation.syntax.totalScore} · Fujino Ca²⁺ ${cardiacCase.lesionAnnotation.fujinoCalciumScore}/4`
+    : '';
+
   const html = `<!doctype html>
 <html lang="en">
 <head>
@@ -273,7 +284,7 @@ export function exportCardiacReportHtml(
 </head>
 <body>
   <h1>CoroVIST Cardiac Cath Lab — ACC/SCAI Procedure Debrief</h1>
-  <div class="meta">Case: ${escapeHtml(cardiacCase.title)} · Started: ${escapeHtml(report.startedAtIso)} · Mode: ${report.examModeUsed ? 'Blind Exam' : 'Guided Practice'}</div>
+  <div class="meta">Case: ${escapeHtml(cardiacCase.title)}${escapeHtml(profileLine)}${escapeHtml(annotLine)}${escapeHtml(provenanceLine)} · Started: ${escapeHtml(report.startedAtIso)} · Mode: ${report.examModeUsed ? 'Blind Exam' : 'Guided Practice'}</div>
   <div class="banner">
     <strong>Outcome:</strong> ${escapeHtml(score.outcomeLabel)} &nbsp;|&nbsp;
     <strong>Score:</strong> ${score.overallScore}/100 (${score.grade}) &nbsp;|&nbsp;
@@ -335,6 +346,18 @@ export function downloadCardiacDicomSrJson(
       targetVessel: cardiacCase.targetVesselLabel,
       recommendedGuide: cardiacCase.recommendedGuide,
       shouldDeferPci: Boolean(cardiacCase.shouldDeferPci),
+      provenance: cardiacCase.provenance ?? null,
+      patientProfile: cardiacCase.patientProfile ?? null,
+      lesionAnnotation: cardiacCase.lesionAnnotation
+        ? {
+            scctSegment: cardiacCase.lesionAnnotation.scctSegment,
+            scctLabel: cardiacCase.lesionAnnotation.scctLabel,
+            accAhaClass: cardiacCase.lesionAnnotation.accAhaClass,
+            syntaxTotal: cardiacCase.lesionAnnotation.syntax.totalScore,
+            fujinoCalciumScore: cardiacCase.lesionAnnotation.fujinoCalciumScore,
+            jCtoTotal: cardiacCase.lesionAnnotation.jCto?.totalScore ?? null,
+          }
+        : null,
     },
     outcome: {
       overallScore: score.overallScore,

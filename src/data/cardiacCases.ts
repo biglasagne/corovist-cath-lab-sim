@@ -1,10 +1,31 @@
+import realLibraryRaw from './realCoronaryLibrary.json';
+import {
+  autoGenerateCalloutPins,
+  computeContrastBudgetMl,
+  computeFujinoScore,
+  computeJCtoScore,
+  computeQcaLandingMetrics,
+  computeSyntaxIScore,
+  deriveAccAhaClass,
+  estimateBaselinePhysiology,
+  formatScctLabel,
+  pickOptimalWorkingView,
+  SCCT_SEGMENT_CATALOG,
+} from './scctSegments';
 import type {
+  AnatomyTemplateId,
   CardiacCase,
+  CoronaryDominance,
   CoronaryGraph,
   CoronaryLesionState,
   CoronaryNode,
   CoronaryTerritory,
   CoronaryZone,
+  DatasetProvenance,
+  LesionClinicalAnnotation,
+  MedinaClass,
+  PatientClinicalProfile,
+  ScctSegmentNumber,
   Vec3,
   WorkingViewPreset,
 } from '../types/coronary';
@@ -72,8 +93,135 @@ export const CARDIAC_WORKING_VIEWS: WorkingViewPreset[] = [
 ];
 
 // ============================================================================
-// Vector & Catmull-Rom Geometry Helpers (DICOM LPS mm, origin = Aortic Annulus)
+// Real Human Coronary Library Typing & Hydration Helpers
 // ============================================================================
+export type RealLibraryTreeKey =
+  | 'icx_1'
+  | 'icx_3'
+  | 'icx_16'
+  | 'icx_25'
+  | 'icx_56'
+  | 'icx_7'
+  | 'icx_326'
+  | 'icx_668'
+  | 'icx_312'
+  | 'icx_43'
+  | 'vmr_0066'
+  | 'vmr_0076'
+  | 'vmr_0074';
+
+// Compact tuple from scripts/extract_real_coronary_cases.py:
+// [id, parentId, x, y, z, radiusMm, territory, zone, scctSegment (0 if aorta), scctAbbr]
+type CompactNodeTuple = [
+  string,
+  string | null,
+  number,
+  number,
+  number,
+  number,
+  CoronaryTerritory,
+  CoronaryZone,
+  number,
+  string,
+];
+
+interface CompactRealTree {
+  key: RealLibraryTreeKey;
+  source: 'IMAGECAS_X_REAL_CTA' | 'VMR_REAL_CTA';
+  subjectId: string;
+  dominance: CoronaryDominance;
+  rootNodeId: string;
+  aorticRootNodeId: string;
+  lmcaOstiumId: string;
+  rcaOstiumId: string;
+  svgOstiumId?: string;
+  nodes: CompactNodeTuple[];
+}
+
+interface CompactRealLibrary {
+  version: string;
+  trees: Record<RealLibraryTreeKey, CompactRealTree>;
+}
+
+const REAL_LIBRARY = realLibraryRaw as unknown as CompactRealLibrary;
+
+export interface AnatomyTemplateDescriptor {
+  id: AnatomyTemplateId;
+  treeKey: RealLibraryTreeKey;
+  label: string;
+  shortLabel: string;
+  dominance: CoronaryDominance;
+  sourceLabel: string;
+  description: string;
+}
+
+export const ANATOMY_TEMPLATES: AnatomyTemplateDescriptor[] = [
+  {
+    id: 'right_dom',
+    treeKey: 'icx_1',
+    label: 'Right-Dominant Human CCTA (ImageCAS-X #1)',
+    shortLabel: 'Right-Dom',
+    dominance: 'right',
+    sourceLabel: 'ImageCAS-X v3 · CC BY 4.0',
+    description: 'Classic right-dominant anatomy with rich LAD/D1/D2, LCx/OM1/OM2, and dominant RCA-PDA.',
+  },
+  {
+    id: 'left_dom',
+    treeKey: 'icx_312',
+    label: 'Left-Dominant Human CCTA (ImageCAS-X #312)',
+    shortLabel: 'Left-Dom',
+    dominance: 'left',
+    sourceLabel: 'ImageCAS-X v3 · CC BY 4.0',
+    description: '19-branch dominant LCx giving rise to L-PDA (Seg 15) & L-PLB (Seg 18) with small RCA.',
+  },
+  {
+    id: 'co_dom',
+    treeKey: 'icx_43',
+    label: 'Co-Dominant + LM Trifurcation (ImageCAS-X #43)',
+    shortLabel: 'Co-Dom',
+    dominance: 'co_dominant',
+    sourceLabel: 'ImageCAS-X v3 · CC BY 4.0',
+    description: 'Balanced dual posterior supply (R-PDA + L-PDA) with LM trifurcation Ramus Intermedius (Seg 17).',
+  },
+  {
+    id: 'shepherds_crook',
+    treeKey: 'icx_7',
+    label: "Shepherd's Crook High-Takeoff RCA (ImageCAS-X #7)",
+    shortLabel: "Shepherd's Crook",
+    dominance: 'right',
+    sourceLabel: 'ImageCAS-X v3 · CC BY 4.0',
+    description: 'Superior +4.9 mm ascending proximal RCA takeoff challenging standard JR4 guide backup.',
+  },
+  {
+    id: 'lm_trifurcation',
+    treeKey: 'icx_668',
+    label: 'Left-Dom LM Trifurcation (ImageCAS-X #668)',
+    shortLabel: 'LM Trifurcation',
+    dominance: 'left',
+    sourceLabel: 'ImageCAS-X v3 · CC BY 4.0',
+    description: 'Left-dominant LM trifurcation into LAD, Ramus Intermedius (Seg 17), and dominant LCx.',
+  },
+  {
+    id: 'post_cabg',
+    treeKey: 'vmr_0076',
+    label: 'Post-CABG SVG + Patent LIMA (VMR 0076)',
+    shortLabel: 'Post-CABG',
+    dominance: 'right',
+    sourceLabel: 'SimVascular VMR · Open License',
+    description: '72F post-bypass anatomy with aorto-coronary SVG conduit (4.6 mm Ø) and patent LIMA-to-LAD.',
+  },
+  {
+    id: 'normal_full_aorta',
+    treeKey: 'vmr_0066',
+    label: 'Normal Full-Aorta 24-Branch CT (VMR 0066)',
+    shortLabel: 'Full Normal CT',
+    dominance: 'right',
+    sourceLabel: 'SimVascular VMR · Open License',
+    description: '63F healthy complete aortic root and 24-branch coronary tree ideal for physiology training.',
+  },
+];
+
+// LV axis constants for consistent apexFrac & 4D kinematics
 const LV_BASE: Vec3 = { x: 5, y: 2, z: -12 };
 const LV_AXIS_RAW: Vec3 = { x: 0.48, y: -0.53, z: -0.7 };
 const LV_AXIS_LEN = Math.hypot(LV_AXIS_RAW.x, LV_AXIS_RAW.y, LV_AXIS_RAW.z);
@@ -88,12 +236,12 @@ function clamp(v: number, lo: number, hi: number): number {
   return Math.max(lo, Math.min(hi, v));
 }
 
-function vSub(a: Vec3, b: Vec3): Vec3 {
-  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
-}
-
 function vDist(a: Vec3, b: Vec3): number {
   return Math.hypot(a.x - b.x, a.y - b.y, a.z - b.z);
+}
+
+function vSub(a: Vec3, b: Vec3): Vec3 {
+  return { x: a.x - b.x, y: a.y - b.y, z: a.z - b.z };
 }
 
 function vCross(a: Vec3, b: Vec3): Vec3 {
@@ -109,195 +257,172 @@ function computeApexFrac(pos: Vec3, territory: CoronaryTerritory): number {
   const dx = pos.x - LV_BASE.x;
   const dy = pos.y - LV_BASE.y;
   const dz = pos.z - LV_BASE.z;
-  const proj = dx * LV_AXIS.x + dy * LV_AXIS.y + dz * LV_AXIS.z;
-  return clamp(proj / LV_LENGTH_MM, 0, 1);
+  return clamp((dx * LV_AXIS.x + dy * LV_AXIS.y + dz * LV_AXIS.z) / LV_LENGTH_MM, 0, 1);
 }
 
-function evalCatmullRom(p0: Vec3, p1: Vec3, p2: Vec3, p3: Vec3, t: number): Vec3 {
-  const t2 = t * t;
-  const t3 = t2 * t;
-  return {
-    x:
-      0.5 *
-      (2 * p1.x +
-        (-p0.x + p2.x) * t +
-        (2 * p0.x - 5 * p1.x + 4 * p2.x - p3.x) * t2 +
-        (-p0.x + 3 * p1.x - 3 * p2.x + p3.x) * t3),
-    y:
-      0.5 *
-      (2 * p1.y +
-        (-p0.y + p2.y) * t +
-        (2 * p0.y - 5 * p1.y + 4 * p2.y - p3.y) * t2 +
-        (-p0.y + 3 * p1.y - 3 * p2.y + p3.y) * t3),
-    z:
-      0.5 *
-      (2 * p1.z +
-        (-p0.z + p2.z) * t +
-        (2 * p0.z - 5 * p1.z + 4 * p2.z - p3.z) * t2 +
-        (-p0.z + 3 * p1.z - 3 * p2.z + p3.z) * t3),
-  };
+function deriveSegmentName(
+  id: string,
+  zone: CoronaryZone,
+  scctNum: number,
+  abbr: string,
+  treeKey: RealLibraryTreeKey
+): string {
+  if (zone === 'aorta_root') {
+    if (id.startsWith('lsinus')) return 'Left Coronary Sinus';
+    if (id.startsWith('rsinus')) return 'Right Coronary Sinus';
+    if (id.startsWith('svg_ao')) return 'SVG Aortic Anastomosis';
+    if (id.startsWith('ao_ann')) return 'Aortic Valve Annulus';
+    return 'Ascending Aorta';
+  }
+  if (abbr === 'SVG') {
+    if (zone === 'ostium') return 'SVG Aortic Ostium';
+    if (zone === 'rca_prox') return 'Proximal SVG Graft';
+    if (zone === 'rca_mid') return 'Mid SVG Graft Body';
+    return 'Distal SVG Anastomosis';
+  }
+  if (abbr === 'LIMA') return 'Patent LIMA-to-LAD Graft';
+  if (zone === 'ostium') {
+    if (id === 'lmca_0') return 'LMCA Ostium';
+    if (id === 'rca_0') return 'RCA Ostium';
+    return `${abbr} Ostium`;
+  }
+  if (treeKey === 'vmr_0074') {
+    if (zone === 'lad_prox' || zone === 'lmca') return 'Giant LM/pLAD Aneurysm';
+    if (zone === 'rca_prox') return 'Giant Proximal RCA Aneurysm';
+  }
+  if (scctNum >= 1 && scctNum <= 18) {
+    return SCCT_SEGMENT_CATALOG[scctNum as ScctSegmentNumber].name;
+  }
+  return abbr || 'Coronary Segment';
 }
 
-interface SampledPoint {
-  pos: Vec3;
-  t: number; // 0..1 normalized arc progress along branch
+/**
+ * Corrects partial-volume CCTA luminal shrinkage on main epicardial trunks while faithfully
+ * preserving real relative taper, focal CAD dips, SVG caliber, and Kawasaki giant aneurysms.
+ */
+function calibrateEpicardialRadius(
+  rawR: number,
+  territory: CoronaryTerritory,
+  zone: CoronaryZone,
+  treeKey: RealLibraryTreeKey
+): number {
+  if (territory === 'AORTA') return rawR;
+  if (treeKey === 'vmr_0074' && rawR > 2.6) {
+    // Preserve genuine 13.8 - 20.2 mm Ø giant Kawasaki coronary aneurysms verbatim
+    return rawR;
+  }
+  if (treeKey === 'vmr_0076' && rawR > 1.8) {
+    // Preserve genuine 4.6 - 6.0 mm Ø SVG graft caliber verbatim
+    return rawR;
+  }
+  if (zone === 'ostium' && territory === 'LMCA') return Math.max(2.05, rawR * 1.18);
+  if (zone === 'lmca') return Math.max(1.95, rawR * 1.16);
+  if (zone === 'ostium' && territory === 'RCA') return Math.max(1.65, rawR * 1.15);
+  if (zone === 'lad_prox' || zone === 'rca_prox') return Math.max(1.42, rawR * 1.18);
+  if (zone === 'lad_mid' || zone === 'rca_mid' || zone === 'lcx') return Math.max(1.18, rawR * 1.16);
+  if (zone === 'lad_dist' || zone === 'rca_dist') return Math.max(0.86, rawR * 1.1);
+  if (zone === 'diagonal' || zone === 'om' || zone === 'pda_plv') return Math.max(0.74, rawR * 1.08);
+  return Math.max(0.58, rawR);
 }
 
-function sampleSmoothSpline(controlPoints: Vec3[], stepMm: number): SampledPoint[] {
-  if (controlPoints.length < 2) {
-    return controlPoints.map((pos) => ({ pos: { ...pos }, t: 0 }));
+export interface BuildRealTreeOptions {
+  targetTerritory?: CoronaryTerritory;
+  targetOstiumOverride?: string;
+  stemiAkinesia?: 'anterior' | 'inferior' | 'none';
+  anatomyTemplateId?: AnatomyTemplateId;
+}
+
+export function buildGraphFromRealTree(
+  treeKey: RealLibraryTreeKey,
+  targetSystem: 'LCA' | 'RCA',
+  options: BuildRealTreeOptions = {}
+): CoronaryGraph {
+  const rawTree = REAL_LIBRARY.trees[treeKey];
+  if (!rawTree) {
+    throw new Error(`Unknown real coronary tree key: ${treeKey}`);
   }
 
-  // Dense oversampling first so arc-length parameterization is uniform
-  const dense: Vec3[] = [];
-  const nSeg = controlPoints.length - 1;
-  const subPerSeg = 14;
-  for (let i = 0; i < nSeg; i++) {
-    const p0 = controlPoints[Math.max(0, i - 1)];
-    const p1 = controlPoints[i];
-    const p2 = controlPoints[i + 1];
-    const p3 = controlPoints[Math.min(controlPoints.length - 1, i + 2)];
-    for (let s = 0; s < subPerSeg; s++) {
-      dense.push(evalCatmullRom(p0, p1, p2, p3, s / subPerSeg));
+  const targetTerritory: CoronaryTerritory =
+    options.targetTerritory ?? (targetSystem === 'RCA' ? 'RCA' : 'LAD');
+  const akinesia = options.stemiAkinesia ?? 'none';
+
+  const nodes: Record<string, CoronaryNode> = {};
+  for (let i = 0; i < rawTree.nodes.length; i++) {
+    const [id, parentId, x, y, z, rawR, territory, zone, scctRaw, abbr] = rawTree.nodes[i];
+    const pos: Vec3 = { x, y, z };
+    const radius = Number(calibrateEpicardialRadius(rawR, territory, zone, treeKey).toFixed(2));
+    const apexFrac = computeApexFrac(pos, territory);
+
+    let contractility = 1.0;
+    if (territory === 'AORTA') contractility = 0.25;
+    else if (territory === 'LMCA') contractility = 0.65;
+    else if (akinesia === 'anterior' && territory === 'LAD' && zone !== 'lad_prox') {
+      contractility = 0.28;
+    } else if (akinesia === 'anterior' && territory === 'LAD' && zone === 'lad_prox') {
+      contractility = 0.65;
+    } else if (akinesia === 'inferior' && territory === 'RCA' && zone !== 'rca_prox' && zone !== 'ostium') {
+      contractility = 0.4;
     }
-  }
-  dense.push({ ...controlPoints[controlPoints.length - 1] });
 
-  // Cumulative arc length along dense polyline
-  const cumLen: number[] = [0];
-  for (let i = 1; i < dense.length; i++) {
-    cumLen.push(cumLen[i - 1] + vDist(dense[i - 1], dense[i]));
-  }
-  const totalLen = cumLen[cumLen.length - 1];
-  if (totalLen < 1e-4) {
-    return [{ pos: { ...controlPoints[0] }, t: 0 }];
-  }
+    const isTargetTerritory =
+      targetTerritory === 'RCA'
+        ? territory === 'RCA'
+        : targetTerritory === 'LCx'
+        ? territory === 'LCx' || territory === 'LMCA'
+        : territory === 'LAD' || territory === 'LMCA';
 
-  const numSteps = Math.max(2, Math.round(totalLen / stepMm));
-  const out: SampledPoint[] = [];
-  let cursor = 0;
-  for (let k = 0; k <= numSteps; k++) {
-    const targetS = (k / numSteps) * totalLen;
-    while (cursor < cumLen.length - 2 && cumLen[cursor + 1] < targetS) {
-      cursor++;
-    }
-    const segLen = Math.max(1e-6, cumLen[cursor + 1] - cumLen[cursor]);
-    const alpha = clamp((targetS - cumLen[cursor]) / segLen, 0, 1);
-    const a = dense[cursor];
-    const b = dense[cursor + 1];
-    out.push({
-      pos: {
-        x: a.x + (b.x - a.x) * alpha,
-        y: a.y + (b.y - a.y) * alpha,
-        z: a.z + (b.z - a.z) * alpha,
-      },
-      t: k / numSteps,
-    });
-  }
-  return out;
-}
+    const scctSegment =
+      scctRaw >= 1 && scctRaw <= 18 ? (scctRaw as ScctSegmentNumber) : undefined;
 
-interface BranchSpec {
-  prefix: string;
-  parentId: string | null;
-  controlPoints: Vec3[];
-  stepMm: number;
-  startRadiusMm: number;
-  endRadiusMm: number;
-  territory: CoronaryTerritory;
-  zoneFn: (t: number, idx: number) => CoronaryZone;
-  segmentNameFn: (t: number, idx: number) => string;
-  contractilityFn: (t: number, pos: Vec3) => number;
-  skipFirst?: boolean;
-}
-
-function addBranch(
-  nodes: Record<string, CoronaryNode>,
-  spec: BranchSpec
-): string[] {
-  const samples = sampleSmoothSpline(spec.controlPoints, spec.stepMm);
-  const startIdx = spec.skipFirst ? 1 : 0;
-  const createdIds: string[] = [];
-  let prevId = spec.parentId;
-
-  for (let i = startIdx; i < samples.length; i++) {
-    const pt = samples[i];
-    const localIdx = i - startIdx;
-    const id = `${spec.prefix}_${localIdx}`;
-    const radius = spec.startRadiusMm + (spec.endRadiusMm - spec.startRadiusMm) * pt.t;
-
-    const parentNode = prevId ? nodes[prevId] : null;
-    const arcLengthFromRoot = parentNode
-      ? parentNode.arcLengthFromRoot + vDist(parentNode.position, pt.pos)
-      : 0;
-
-    const node: CoronaryNode = {
+    nodes[id] = {
       id,
-      position: pt.pos,
+      position: pos,
       radius,
-      parentId: prevId,
+      parentId,
       childrenIds: [],
-      territory: spec.territory,
-      zone: spec.zoneFn(pt.t, localIdx),
-      segmentName: spec.segmentNameFn(pt.t, localIdx),
-      arcLengthFromRoot,
+      territory,
+      zone,
+      segmentName: deriveSegmentName(id, zone, scctRaw, abbr, treeKey),
+      arcLengthFromRoot: 0,
       curvature: 0,
-      isTargetTerritory: false,
-      contractility: clamp(spec.contractilityFn(pt.t, pt.pos), 0.12, 1.0),
-      apexFrac: computeApexFrac(pt.pos, spec.territory),
+      isTargetTerritory,
+      contractility,
+      apexFrac,
+      scctSegment,
+      scctAbbr: abbr || undefined,
     };
-
-    nodes[id] = node;
-    if (parentNode) {
-      parentNode.childrenIds.push(id);
-    }
-    createdIds.push(id);
-    prevId = id;
   }
 
-  return createdIds;
-}
-
-function pickClosestNodeId(nodes: Record<string, CoronaryNode>, ids: string[], target: Vec3): string {
-  let bestId = ids[0];
-  let bestD = Infinity;
-  for (let i = 0; i < ids.length; i++) {
-    const d = vDist(nodes[ids[i]].position, target);
-    if (d < bestD) {
-      bestD = d;
-      bestId = ids[i];
+  // Link parent -> children
+  for (const id of Object.keys(nodes)) {
+    const pid = nodes[id].parentId;
+    if (pid && nodes[pid]) {
+      nodes[pid].childrenIds.push(id);
     }
   }
-  return bestId;
-}
 
-function finalizeCurvatureAndOrder(
-  nodes: Record<string, CoronaryNode>,
-  rootNodeId: string
-): string[] {
-  // BFS ordering from rootNodeId
-  const ordered: string[] = [];
-  const queue: string[] = [rootNodeId];
+  // BFS topological order from rootNodeId
+  const orderedNodeIds: string[] = [];
+  const queue: string[] = [rawTree.rootNodeId];
   let head = 0;
   while (head < queue.length) {
     const id = queue[head++];
-    ordered.push(id);
-    const children = nodes[id].childrenIds;
-    for (let i = 0; i < children.length; i++) {
-      queue.push(children[i]);
+    orderedNodeIds.push(id);
+    const ch = nodes[id].childrenIds;
+    for (let i = 0; i < ch.length; i++) {
+      queue.push(ch[i]);
     }
   }
 
-  // Recompute exact arc lengths in BFS order and Menger curvature (1/mm)
-  nodes[rootNodeId].arcLengthFromRoot = 0;
-  for (let i = 0; i < ordered.length; i++) {
-    const id = ordered[i];
+  // Compute exact arc lengths & Menger curvature (1/mm)
+  nodes[rawTree.rootNodeId].arcLengthFromRoot = 0;
+  for (let i = 0; i < orderedNodeIds.length; i++) {
+    const id = orderedNodeIds[i];
     const node = nodes[id];
     const parent = node.parentId ? nodes[node.parentId] : null;
     if (parent) {
       node.arcLengthFromRoot = parent.arcLengthFromRoot + vDist(parent.position, node.position);
     }
-
     const child = node.childrenIds.length > 0 ? nodes[node.childrenIds[0]] : null;
     if (parent && child) {
       const v1 = vSub(node.position, parent.position);
@@ -315,483 +440,62 @@ function finalizeCurvatureAndOrder(
     }
   }
 
-  return ordered;
-}
-
-// ============================================================================
-// 4D Epicardial Coronary Atlas Builder (~325 nodes, ~2.3 mm Catmull-Rom spacing)
-// ============================================================================
-export function buildCoronaryGraph(
-  targetSystem: 'LCA' | 'RCA',
-  variant: 'standard' | 'bifurcation' | 'stemi_anterior' | 'stemi_inferior' = 'standard'
-): CoronaryGraph {
-  const nodes: Record<string, CoronaryNode> = {};
-
-  const isStemiAnt = variant === 'stemi_anterior';
-  const isStemiInf = variant === 'stemi_inferior';
-  const isBif = variant === 'bifurcation';
-
-  // 1. Ascending Aorta -> Sinotubular Junction -> Sinus of Valsalva Hub
-  const aortaIds = addBranch(nodes, {
-    prefix: 'ao',
-    parentId: null,
-    controlPoints: [
-      { x: 6.5, y: 2.5, z: 66.0 },
-      { x: 5.5, y: 1.0, z: 50.0 },
-      { x: 3.0, y: 0.0, z: 34.0 },
-      { x: 0.8, y: 0.0, z: 22.5 },
-      { x: 0.0, y: 0.0, z: 14.5 },
-    ],
-    stepMm: 2.8,
-    startRadiusMm: 14.5,
-    endRadiusMm: 16.2,
-    territory: 'AORTA',
-    zoneFn: () => 'aorta_root',
-    segmentNameFn: (t) => (t > 0.72 ? 'Sinus of Valsalva' : 'Ascending Aorta'),
-    contractilityFn: () => 0.25,
-    skipFirst: false,
-  });
-
-  const rootNodeId = aortaIds[0];
-  // Guide catheter starts in mid-ascending aorta just above STJ (~32 mm above sinus)
-  const aorticRootNodeId = pickClosestNodeId(nodes, aortaIds, { x: 3.0, y: 0.0, z: 34.0 });
-  const sinusHubId = aortaIds[aortaIds.length - 1];
-
-  // Short aortic valve annulus anchor stub (visual reference at origin (0,0,0))
-  addBranch(nodes, {
-    prefix: 'ao_annulus',
-    parentId: sinusHubId,
-    controlPoints: [
-      { x: 0.0, y: 0.0, z: 14.5 },
-      { x: 0.0, y: 0.0, z: 7.0 },
-      { x: 0.0, y: 0.0, z: 0.0 },
-    ],
-    stepMm: 3.6,
-    startRadiusMm: 15.2,
-    endRadiusMm: 12.5,
-    territory: 'AORTA',
-    zoneFn: () => 'aorta_root',
-    segmentNameFn: () => 'Aortic Valve Annulus',
-    contractilityFn: () => 0.25,
-    skipFirst: true,
-  });
-
-  // 2. Left Sinus of Valsalva Funnel -> LMCA Ostium (3:00 clock-face, +14.2, +6.5, +14.0)
-  const lSinusIds = addBranch(nodes, {
-    prefix: 'lsinus',
-    parentId: sinusHubId,
-    controlPoints: [
-      { x: 0.0, y: 0.0, z: 14.5 },
-      { x: 5.5, y: 2.5, z: 14.4 },
-      { x: 10.6, y: 5.0, z: 14.2 },
-      { x: 14.2, y: 6.5, z: 14.0 },
-    ],
-    stepMm: 2.8,
-    startRadiusMm: 12.0,
-    endRadiusMm: 2.55,
-    territory: 'AORTA',
-    zoneFn: (t) => (t > 0.85 ? 'ostium' : 'aorta_root'),
-    segmentNameFn: (t) => (t > 0.85 ? 'LMCA Ostium' : 'Left Coronary Sinus'),
-    contractilityFn: () => 0.45,
-    skipFirst: true,
-  });
-  const lSinusExitId = lSinusIds[lSinusIds.length - 1];
-
-  // 3. LMCA Trunk (4.5 -> 4.3 mm diameter, ~12 mm)
-  const lmcaIds = addBranch(nodes, {
-    prefix: 'lmca',
-    parentId: lSinusExitId,
-    controlPoints: [
-      { x: 14.2, y: 6.5, z: 14.0 },
-      { x: 18.0, y: 5.4, z: 12.2 },
-      { x: 21.5, y: 3.8, z: 10.3 },
-      { x: 24.2, y: 2.0, z: 8.5 },
-    ],
-    stepMm: 2.1,
-    startRadiusMm: 2.25,
-    endRadiusMm: 2.15,
-    territory: 'LMCA',
-    zoneFn: (_t, idx) => (idx === 0 ? 'ostium' : 'lmca'),
-    segmentNameFn: (_t, idx) => (idx === 0 ? 'LMCA Ostium' : 'Left Main (LMCA)'),
-    contractilityFn: () => 0.65,
-    skipFirst: true,
-  });
-  const lmcaOstiumId = lmcaIds[0];
-  const lmCarinaId = lmcaIds[lmcaIds.length - 1];
-
-  // 4. LAD Main Trunk (Prox -> Mid -> Dist + apical wrap-around, ~118 mm, Finet 3.5 -> 1.45 mm)
-  const ladIds = addBranch(nodes, {
-    prefix: 'lad',
-    parentId: lmCarinaId,
-    controlPoints: [
-      { x: 24.2, y: 2.0, z: 8.5 },
-      { x: 26.2, y: -7.0, z: 2.5 },
-      { x: 27.8, y: -16.8, z: -6.0 }, // S1 landmark
-      { x: 30.0, y: -24.5, z: -14.8 }, // D1 bifurcation carina
-      { x: 33.2, y: -31.2, z: -25.2 }, // S2 landmark
-      { x: 36.6, y: -36.0, z: -36.5 }, // D2 takeoff
-      { x: 39.4, y: -39.2, z: -47.2 }, // S3 landmark
-      { x: 42.0, y: -40.5, z: -57.8 },
-      { x: 43.2, y: -38.8, z: -66.5 },
-      { x: 41.2, y: -32.2, z: -71.2 }, // apical wrap-around
-    ],
-    stepMm: 2.4,
-    startRadiusMm: 1.74,
-    endRadiusMm: 0.72,
-    territory: 'LAD',
-    zoneFn: (t) => (t < 0.25 ? 'lad_prox' : t < 0.62 ? 'lad_mid' : 'lad_dist'),
-    segmentNameFn: (t) =>
-      t < 0.25 ? 'Proximal LAD' : t < 0.62 ? 'Mid LAD' : 'Distal LAD',
-    contractilityFn: (t) => {
-      if (!isStemiAnt) return 1.0;
-      // Acute anterior STEMI causes akinesia/severe hypokinesia distal to prox LAD culprit
-      return t < 0.14 ? 0.72 : 0.28;
-    },
-    skipFirst: true,
-  });
-
-  // Key LAD branch takeoff anchors
-  const s1AnchorId = pickClosestNodeId(nodes, ladIds, { x: 27.8, y: -16.8, z: -6.0 });
-  const d1AnchorId = pickClosestNodeId(nodes, ladIds, { x: 30.0, y: -24.5, z: -14.8 });
-  const s2AnchorId = pickClosestNodeId(nodes, ladIds, { x: 33.2, y: -31.2, z: -25.2 });
-  const d2AnchorId = pickClosestNodeId(nodes, ladIds, { x: 36.6, y: -36.0, z: -36.5 });
-  const s3AnchorId = pickClosestNodeId(nodes, ladIds, { x: 39.4, y: -39.2, z: -47.2 });
-
-  // 4a. First Diagonal (D1) — ~52 deg anterolateral takeoff (larger in Medina 1,1,1 bifurcation)
-  addBranch(nodes, {
-    prefix: 'd1',
-    parentId: d1AnchorId,
-    controlPoints: [
-      nodes[d1AnchorId].position,
-      { x: 38.8, y: -22.2, z: -20.5 },
-      { x: 48.5, y: -17.8, z: -29.8 },
-      { x: 55.2, y: -13.2, z: -41.2 },
-      { x: 57.6, y: -10.4, z: -52.0 },
-    ],
-    stepMm: 2.5,
-    startRadiusMm: isBif ? 1.18 : 1.1,
-    endRadiusMm: isBif ? 0.68 : 0.62,
-    territory: 'LAD',
-    zoneFn: () => 'diagonal',
-    segmentNameFn: () => 'First Diagonal (D1)',
-    contractilityFn: () => (isStemiAnt ? 0.34 : 1.0),
-    skipFirst: true,
-  });
-
-  // 4b. Second Diagonal (D2)
-  addBranch(nodes, {
-    prefix: 'd2',
-    parentId: d2AnchorId,
-    controlPoints: [
-      nodes[d2AnchorId].position,
-      { x: 44.8, y: -32.6, z: -43.5 },
-      { x: 52.0, y: -27.5, z: -52.2 },
-      { x: 55.4, y: -22.8, z: -59.8 },
-    ],
-    stepMm: 2.5,
-    startRadiusMm: 0.9,
-    endRadiusMm: 0.54,
-    territory: 'LAD',
-    zoneFn: () => 'diagonal',
-    segmentNameFn: () => 'Second Diagonal (D2)',
-    contractilityFn: () => (isStemiAnt ? 0.3 : 1.0),
-    skipFirst: true,
-  });
-
-  // 4c. Septal Perforators (S1, S2, S3) — perpendicular posterior-inferior plunge into septum
-  addBranch(nodes, {
-    prefix: 's1',
-    parentId: s1AnchorId,
-    controlPoints: [
-      nodes[s1AnchorId].position,
-      { x: 24.0, y: -8.5, z: -13.5 },
-      { x: 20.5, y: 1.5, z: -21.5 },
-      { x: 18.2, y: 9.0, z: -27.5 },
-    ],
-    stepMm: 2.6,
-    startRadiusMm: 0.74,
-    endRadiusMm: 0.42,
-    territory: 'LAD',
-    zoneFn: () => 'septal',
-    segmentNameFn: () => 'First Septal (S1)',
-    contractilityFn: () => (isStemiAnt ? 0.42 : 0.95),
-    skipFirst: true,
-  });
-
-  addBranch(nodes, {
-    prefix: 's2',
-    parentId: s2AnchorId,
-    controlPoints: [
-      nodes[s2AnchorId].position,
-      { x: 29.0, y: -22.2, z: -31.8 },
-      { x: 25.4, y: -13.8, z: -38.5 },
-    ],
-    stepMm: 2.6,
-    startRadiusMm: 0.66,
-    endRadiusMm: 0.4,
-    territory: 'LAD',
-    zoneFn: () => 'septal',
-    segmentNameFn: () => 'Second Septal (S2)',
-    contractilityFn: () => (isStemiAnt ? 0.32 : 0.95),
-    skipFirst: true,
-  });
-
-  addBranch(nodes, {
-    prefix: 's3',
-    parentId: s3AnchorId,
-    controlPoints: [
-      nodes[s3AnchorId].position,
-      { x: 35.0, y: -30.8, z: -52.5 },
-      { x: 31.6, y: -24.5, z: -57.2 },
-    ],
-    stepMm: 2.6,
-    startRadiusMm: 0.58,
-    endRadiusMm: 0.36,
-    territory: 'LAD',
-    zoneFn: () => 'septal',
-    segmentNameFn: () => 'Third Septal (S3)',
-    contractilityFn: () => (isStemiAnt ? 0.28 : 0.95),
-    skipFirst: true,
-  });
-
-  // 5. Left Circumflex (LCx) in Left AV Groove (~66 mm, Finet 3.16 -> 1.44 mm)
-  const lcxIds = addBranch(nodes, {
-    prefix: 'lcx',
-    parentId: lmCarinaId,
-    controlPoints: [
-      { x: 24.2, y: 2.0, z: 8.5 },
-      { x: 32.2, y: 10.8, z: 3.4 },
-      { x: 40.4, y: 18.8, z: -4.6 }, // OM1 takeoff
-      { x: 44.0, y: 27.2, z: -16.2 }, // OM2 takeoff
-      { x: 40.4, y: 33.4, z: -29.2 },
-      { x: 32.0, y: 35.8, z: -39.4 },
-    ],
-    stepMm: 2.4,
-    startRadiusMm: 1.58,
-    endRadiusMm: 0.72,
-    territory: 'LCx',
-    zoneFn: () => 'lcx',
-    segmentNameFn: (t) => (t < 0.38 ? 'Proximal LCx' : t < 0.72 ? 'Mid LCx' : 'Distal LCx'),
-    contractilityFn: () => 1.0,
-    skipFirst: true,
-  });
-
-  const om1AnchorId = pickClosestNodeId(nodes, lcxIds, { x: 40.4, y: 18.8, z: -4.6 });
-  const om2AnchorId = pickClosestNodeId(nodes, lcxIds, { x: 44.0, y: 27.2, z: -16.2 });
-
-  // 5a. First Obtuse Marginal (OM1)
-  addBranch(nodes, {
-    prefix: 'om1',
-    parentId: om1AnchorId,
-    controlPoints: [
-      nodes[om1AnchorId].position,
-      { x: 50.2, y: 14.4, z: -14.8 },
-      { x: 56.2, y: 6.8, z: -28.0 },
-      { x: 57.2, y: -3.4, z: -42.8 },
-      { x: 53.8, y: -13.8, z: -55.2 },
-    ],
-    stepMm: 2.5,
-    startRadiusMm: 1.16,
-    endRadiusMm: 0.64,
-    territory: 'LCx',
-    zoneFn: () => 'om',
-    segmentNameFn: () => 'First Obtuse Marginal (OM1)',
-    contractilityFn: () => 1.0,
-    skipFirst: true,
-  });
-
-  // 5b. Second Obtuse Marginal (OM2)
-  addBranch(nodes, {
-    prefix: 'om2',
-    parentId: om2AnchorId,
-    controlPoints: [
-      nodes[om2AnchorId].position,
-      { x: 51.4, y: 23.8, z: -27.5 },
-      { x: 53.4, y: 16.4, z: -40.5 },
-      { x: 49.8, y: 8.0, z: -50.8 },
-    ],
-    stepMm: 2.5,
-    startRadiusMm: 0.94,
-    endRadiusMm: 0.54,
-    territory: 'LCx',
-    zoneFn: () => 'om',
-    segmentNameFn: () => 'Second Obtuse Marginal (OM2)',
-    contractilityFn: () => 1.0,
-    skipFirst: true,
-  });
-
-  // 6. Right Sinus of Valsalva Funnel -> RCA Ostium (10:00 clock-face, -11.5, -12.8, +15.0)
-  const rSinusIds = addBranch(nodes, {
-    prefix: 'rsinus',
-    parentId: sinusHubId,
-    controlPoints: [
-      { x: 0.0, y: 0.0, z: 14.5 },
-      { x: -4.4, y: -5.0, z: 14.7 },
-      { x: -8.6, y: -9.6, z: 14.9 },
-      { x: -11.5, y: -12.8, z: 15.0 },
-    ],
-    stepMm: 2.8,
-    startRadiusMm: 12.0,
-    endRadiusMm: 2.25,
-    territory: 'AORTA',
-    zoneFn: (t) => (t > 0.85 ? 'ostium' : 'aorta_root'),
-    segmentNameFn: (t) => (t > 0.85 ? 'RCA Ostium' : 'Right Coronary Sinus'),
-    contractilityFn: () => 0.48,
-    skipFirst: true,
-  });
-  const rSinusExitId = rSinusIds[rSinusIds.length - 1];
-
-  // 7. Right Coronary Artery (RCA) — Classic sweeping right AV groove C-loop (~132 mm)
-  const rcaIds = addBranch(nodes, {
-    prefix: 'rca',
-    parentId: rSinusExitId,
-    controlPoints: [
-      { x: -11.5, y: -12.8, z: 15.0 },
-      { x: -22.2, y: -19.4, z: 12.2 }, // Conus takeoff
-      { x: -32.4, y: -21.4, z: 4.2 }, // Upper C-loop bend
-      { x: -37.8, y: -19.2, z: -11.2 }, // Mid RCA
-      { x: -39.2, y: -13.8, z: -27.5 }, // Mid-distal RCA
-      { x: -36.4, y: -6.2, z: -41.4 }, // Acute margin (AM1 takeoff)
-      { x: -27.2, y: 4.8, z: -49.4 }, // Inferior AV groove
-      { x: -14.2, y: 16.4, z: -51.4 },
-      { x: -2.0, y: 23.4, z: -49.5 }, // Crux cordis (PDA / PLV bifurcation)
-    ],
-    stepMm: 2.4,
-    startRadiusMm: 1.8,
-    endRadiusMm: 1.12,
-    territory: 'RCA',
-    zoneFn: (t, idx) =>
-      idx === 0 ? 'ostium' : t < 0.28 ? 'rca_prox' : t < 0.65 ? 'rca_mid' : 'rca_dist',
-    segmentNameFn: (t, idx) =>
-      idx === 0
-        ? 'RCA Ostium'
-        : t < 0.28
-        ? 'Proximal RCA'
-        : t < 0.65
-        ? 'Mid RCA'
-        : 'Distal RCA',
-    contractilityFn: (t) => {
-      if (!isStemiInf) return 1.0;
-      // Inferior STEMI: regional hypokinesia distal to mid-RCA culprit
-      return t < 0.34 ? 0.86 : 0.42;
-    },
-    skipFirst: true,
-  });
-
-  const rcaOstiumId = rcaIds[0];
-  const conusAnchorId = pickClosestNodeId(nodes, rcaIds, { x: -22.2, y: -19.4, z: 12.2 });
-  const am1AnchorId = pickClosestNodeId(nodes, rcaIds, { x: -36.4, y: -6.2, z: -41.4 });
-  const cruxId = rcaIds[rcaIds.length - 1];
-
-  // 7a. Conus Branch
-  addBranch(nodes, {
-    prefix: 'conus',
-    parentId: conusAnchorId,
-    controlPoints: [
-      nodes[conusAnchorId].position,
-      { x: -17.4, y: -28.4, z: 10.4 },
-      { x: -9.0, y: -33.2, z: 6.4 },
-    ],
-    stepMm: 2.6,
-    startRadiusMm: 0.7,
-    endRadiusMm: 0.42,
-    territory: 'RCA',
-    zoneFn: () => 'rca_prox',
-    segmentNameFn: () => 'Conus Branch',
-    contractilityFn: () => 0.95,
-    skipFirst: true,
-  });
-
-  // 7b. Acute Marginal (AM1)
-  addBranch(nodes, {
-    prefix: 'am1',
-    parentId: am1AnchorId,
-    controlPoints: [
-      nodes[am1AnchorId].position,
-      { x: -28.0, y: -19.4, z: -44.8 },
-      { x: -16.0, y: -30.2, z: -48.8 },
-      { x: -4.2, y: -36.8, z: -52.8 },
-    ],
-    stepMm: 2.6,
-    startRadiusMm: 0.92,
-    endRadiusMm: 0.52,
-    territory: 'RCA',
-    zoneFn: () => 'rca_mid',
-    segmentNameFn: () => 'Acute Marginal (AM1)',
-    contractilityFn: () => (isStemiInf ? 0.5 : 1.0),
-    skipFirst: true,
-  });
-
-  // 7c. Posterior Descending Artery (PDA)
-  addBranch(nodes, {
-    prefix: 'pda',
-    parentId: cruxId,
-    controlPoints: [
-      nodes[cruxId].position,
-      { x: 8.5, y: 11.4, z: -54.5 },
-      { x: 20.0, y: -2.4, z: -59.5 },
-      { x: 30.8, y: -16.2, z: -64.4 },
-    ],
-    stepMm: 2.5,
-    startRadiusMm: 1.02,
-    endRadiusMm: 0.58,
-    territory: 'RCA',
-    zoneFn: () => 'pda_plv',
-    segmentNameFn: () => 'Posterior Descending (PDA)',
-    contractilityFn: () => (isStemiInf ? 0.36 : 1.0),
-    skipFirst: true,
-  });
-
-  // 7d. Posterolateral Ventricular Branch (PLV)
-  addBranch(nodes, {
-    prefix: 'plv',
-    parentId: cruxId,
-    controlPoints: [
-      nodes[cruxId].position,
-      { x: 10.4, y: 28.4, z: -46.0 },
-      { x: 22.8, y: 29.4, z: -42.5 },
-      { x: 33.4, y: 26.0, z: -40.5 },
-    ],
-    stepMm: 2.5,
-    startRadiusMm: 0.95,
-    endRadiusMm: 0.55,
-    territory: 'RCA',
-    zoneFn: () => 'pda_plv',
-    segmentNameFn: () => 'Posterolateral (PLV)',
-    contractilityFn: () => (isStemiInf ? 0.38 : 1.0),
-    skipFirst: true,
-  });
-
-  const targetTerritory: CoronaryTerritory = targetSystem === 'RCA' ? 'RCA' : 'LAD';
-  const orderedNodeIds = finalizeCurvatureAndOrder(nodes, rootNodeId);
-
-  for (let i = 0; i < orderedNodeIds.length; i++) {
-    const node = nodes[orderedNodeIds[i]];
-    node.isTargetTerritory =
-      targetSystem === 'RCA'
-        ? node.territory === 'RCA'
-        : node.territory === 'LAD' || node.territory === 'LMCA';
-  }
+  const targetOstiumNodeId =
+    options.targetOstiumOverride && nodes[options.targetOstiumOverride]
+      ? options.targetOstiumOverride
+      : targetSystem === 'RCA'
+      ? rawTree.rcaOstiumId
+      : rawTree.lmcaOstiumId;
 
   return {
-    rootNodeId,
-    targetOstiumNodeId: targetSystem === 'RCA' ? rcaOstiumId : lmcaOstiumId,
-    aorticRootNodeId,
+    rootNodeId: rawTree.rootNodeId,
+    targetOstiumNodeId,
+    aorticRootNodeId: rawTree.aorticRootNodeId,
     targetSystem,
     nodes,
     orderedNodeIds,
     targetTerritory,
+    dominance: rawTree.dominance,
+    anatomyTemplateId: options.anatomyTemplateId,
   };
 }
 
+/** Backward-compatible v1 graph builder — now powered by audited real human CCTA trees! */
+export function buildCoronaryGraph(
+  targetSystem: 'LCA' | 'RCA',
+  variant: 'standard' | 'bifurcation' | 'stemi_anterior' | 'stemi_inferior' = 'standard'
+): CoronaryGraph {
+  if (targetSystem === 'RCA') {
+    return buildGraphFromRealTree(
+      variant === 'stemi_inferior' ? 'icx_25' : 'icx_1',
+      'RCA',
+      {
+        stemiAkinesia: variant === 'stemi_inferior' ? 'inferior' : 'none',
+        anatomyTemplateId: 'right_dom',
+      }
+    );
+  }
+  if (variant === 'bifurcation') {
+    return buildGraphFromRealTree('icx_16', 'LCA', { anatomyTemplateId: 'right_dom' });
+  }
+  if (variant === 'stemi_anterior') {
+    return buildGraphFromRealTree('icx_1', 'LCA', {
+      stemiAkinesia: 'anterior',
+      anatomyTemplateId: 'right_dom',
+    });
+  }
+  return buildGraphFromRealTree('icx_3', 'LCA', { anatomyTemplateId: 'right_dom' });
+}
+
 // ============================================================================
-// Lesion Construction Helpers
+// Lesion & Clinical Dossier Hydration Helpers
 // ============================================================================
-function findVesselChainIds(graph: CoronaryGraph, prefix: string): string[] {
+function getVesselChain(graph: CoronaryGraph, prefix: string): string[] {
   const chain: string[] = [];
   for (let i = 0; i < graph.orderedNodeIds.length; i++) {
     const id = graph.orderedNodeIds[i];
-    if (id.startsWith(`${prefix}_`)) {
+    const node = graph.nodes[id];
+    if (id.startsWith(`${prefix}_`) && node.zone !== 'aorta_root') {
       chain.push(id);
     }
   }
@@ -799,18 +503,39 @@ function findVesselChainIds(graph: CoronaryGraph, prefix: string): string[] {
   return chain;
 }
 
-function buildLesionOnChain(
+/**
+ * Picks a lesion anchor along a main vessel chain at a specific millimeter distance past
+ * `graph.targetOstiumNodeId` (ensuring neutral 0° wire tracking reaches across the lesion
+ * with ample distal runway for pressure-wire Pd / TIMI 3 assessment).
+ */
+function buildLesionAtRelArc(
   graph: CoronaryGraph,
   chainPrefix: string,
-  chainFraction: number,
-  params: Omit<CoronaryLesionState, 'anchorNodeId' | 'coveredNodeIds' | 'centerArcMm'>
+  targetRelArcMm: number,
+  params: Omit<CoronaryLesionState, 'anchorNodeId' | 'coveredNodeIds' | 'centerArcMm'>,
+  explicitAnchorId?: string
 ): CoronaryLesionState {
-  const chain = findVesselChainIds(graph, chainPrefix);
-  const anchorIdx = clamp(Math.round(chain.length * chainFraction), 2, Math.max(2, chain.length - 3));
-  const anchorNodeId = chain[anchorIdx];
+  const chain = getVesselChain(graph, chainPrefix);
+  const ostArc = graph.nodes[graph.targetOstiumNodeId]?.arcLengthFromRoot ?? 0;
+
+  let anchorNodeId = explicitAnchorId && graph.nodes[explicitAnchorId] ? explicitAnchorId : chain[0];
+  if (!explicitAnchorId) {
+    let bestDiff = Infinity;
+    // Keep at least 2 nodes from start and 6 nodes from distal tip so wire always clears lesion
+    const minIdx = Math.min(2, Math.max(0, chain.length - 1));
+    const maxIdx = Math.max(minIdx, chain.length - 7);
+    for (let i = minIdx; i <= maxIdx; i++) {
+      const rel = graph.nodes[chain[i]].arcLengthFromRoot - ostArc;
+      const diff = Math.abs(rel - targetRelArcMm);
+      if (diff < bestDiff) {
+        bestDiff = diff;
+        anchorNodeId = chain[i];
+      }
+    }
+  }
+
   const centerArcMm = graph.nodes[anchorNodeId].arcLengthFromRoot;
   const halfLen = params.lengthMm * 0.5;
-
   const coveredNodeIds = chain.filter(
     (id) => Math.abs(graph.nodes[id].arcLengthFromRoot - centerArcMm) <= halfLen
   );
@@ -827,36 +552,201 @@ function buildLesionOnChain(
   };
 }
 
+interface AnnotationBuildSpec {
+  scctSegment: ScctSegmentNumber;
+  dominance: CoronaryDominance;
+  medinaClass?: MedinaClass;
+  bifurcationAngleDeg?: number;
+  trifurcationSegments?: 0 | 1 | 2 | 3 | 4;
+  severeTortuosity?: boolean;
+  isCto?: boolean;
+  isDegeneratedSvg?: boolean;
+  ctoBluntStump?: boolean;
+  ctoBridgingCollaterals?: boolean;
+  additionalLesions?: Array<{ scctSegment: ScctSegmentNumber; stenosisPct: number; calcific?: boolean }>;
+}
+
+function buildLesionAnnotation(
+  graph: CoronaryGraph,
+  lesion: CoronaryLesionState,
+  spec: AnnotationBuildSpec
+): LesionClinicalAnnotation {
+  const meta = SCCT_SEGMENT_CATALOG[spec.scctSegment];
+  const fujino = computeFujinoScore(
+    lesion.calcificationArcDeg,
+    lesion.calcificationThicknessMm,
+    lesion.lengthMm
+  );
+  const jCto = spec.isCto
+    ? computeJCtoScore({
+        bluntStump: Boolean(spec.ctoBluntStump),
+        calcification: lesion.calcificationArcDeg >= 120,
+        bendGe45Deg: Boolean(spec.severeTortuosity),
+        lengthGe15Mm: lesion.lengthMm >= 15,
+      })
+    : undefined;
+
+  const syntax = computeSyntaxIScore({
+    scctSegment: spec.scctSegment,
+    dominance: spec.dominance,
+    stenosisPct: lesion.initialStenosisPct,
+    lengthMm: lesion.lengthMm,
+    calcificationArcDeg: lesion.calcificationArcDeg,
+    thrombusBurden: lesion.thrombusBurden,
+    medinaClass: spec.medinaClass,
+    bifurcationAngleDeg: spec.bifurcationAngleDeg,
+    trifurcationSegments: spec.trifurcationSegments,
+    isAortoOstial: meta.isAortoOstial,
+    severeTortuosity: spec.severeTortuosity,
+    isCto: spec.isCto,
+    ctoAgeGt3Mo: spec.isCto,
+    ctoBluntStump: spec.ctoBluntStump,
+    ctoBridgingCollaterals: spec.ctoBridgingCollaterals,
+    ctoSideBranchAtOcclusion: Boolean(lesion.sideBranchNodeId),
+    additionalLesions: spec.additionalLesions,
+  });
+
+  const accAhaClass = deriveAccAhaClass({
+    lengthMm: lesion.lengthMm,
+    stenosisPct: lesion.initialStenosisPct,
+    calcificationArcDeg: lesion.calcificationArcDeg,
+    thrombusBurden: lesion.thrombusBurden,
+    medinaClass: spec.medinaClass,
+    isAortoOstial: meta.isAortoOstial,
+    severeTortuosity: spec.severeTortuosity,
+    isCto: spec.isCto,
+    isDegeneratedSvg: spec.isDegeneratedSvg,
+  });
+
+  const qca = computeQcaLandingMetrics(graph, lesion);
+  const phys = estimateBaselinePhysiology(
+    lesion.initialStenosisPct,
+    lesion.lengthMm,
+    lesion.referenceDiameterMm
+  );
+
+  return {
+    scctSegment: spec.scctSegment,
+    scctLabel: formatScctLabel(spec.scctSegment),
+    syntaxSegmentId: meta.syntaxSegmentId,
+    accAhaClass,
+    medinaClass: spec.medinaClass,
+    bifurcationAngleDeg: spec.bifurcationAngleDeg,
+    fujinoCalciumScore: fujino,
+    jCto,
+    syntax,
+    qca,
+    baselineExpectedIfr: phys.expectedIfr,
+    baselineExpectedFfr: phys.expectedFfr,
+  };
+}
+
+function makeIcxProvenance(subjectId: string, nodeCount: number, summary: string): DatasetProvenance {
+  return {
+    sourceKind: 'IMAGECAS_X_REAL_CTA',
+    isRealHumanAnatomy: true,
+    repositoryLabel: 'ImageCAS-X v3 (DTU / Rigshospitalet)',
+    sourceSubjectId: subjectId,
+    licenseLabel: 'CC BY 4.0',
+    attributionUrl: 'https://doi.org/10.5281/zenodo.23894668',
+    geometrySummary: `Real human CCTA · ${nodeCount} nodes · ${summary}`,
+  };
+}
+
+function makeVmrProvenance(subjectId: string, nodeCount: number, summary: string): DatasetProvenance {
+  return {
+    sourceKind: 'VMR_REAL_CTA',
+    isRealHumanAnatomy: true,
+    repositoryLabel: 'SimVascular VMR (Stanford / NIH)',
+    sourceSubjectId: subjectId,
+    licenseLabel: 'VMR Open Research License',
+    attributionUrl: 'https://www.vascularmodel.com/',
+    geometrySummary: `Real human CT · ${nodeCount} nodes · ${summary}`,
+  };
+}
+
+function makePatientProfile(
+  caseCode: string,
+  dominance: CoronaryDominance,
+  hr: number,
+  bpSys: number,
+  bpDia: number,
+  egfr: number,
+  operatorNotes: string
+): PatientClinicalProfile {
+  return {
+    caseCode,
+    dominance,
+    baselineHrBpm: hr,
+    baselineBpSys: bpSys,
+    baselineBpDia: bpDia,
+    egfrMlMin: egfr,
+    contrastBudgetMl: computeContrastBudgetMl(egfr),
+    operatorNotes,
+  };
+}
+
 // ============================================================================
-// Five Benchmark ACC/SCAI Fellowship Clinical Cases
+// 12 Curated, Fully Annotated, Real-Human-Data Clinical Cases
+// First 5 preserve canonical case IDs for seamless engine & test compatibility;
+// Cases 6–12 add Left-Dom LM Trifurcation, Co-Dom Multi-Vessel, RCA CTO,
+// Shepherd's Crook RCA, Post-CABG SVG/LIMA, Kawasaki Giant Aneurysm & Normal CT.
 // ============================================================================
 let cachedCases: CardiacCase[] | null = null;
 
 export function getCardiacCases(): CardiacCase[] {
   if (cachedCases) return cachedCases;
 
-  // Case 1: Anterior STEMI — Proximal LAD 100% Occlusion (TIMI 0)
-  const gStemiLad = buildCoronaryGraph('LCA', 'stemi_anterior');
-  const lesionStemiLad = buildLesionOnChain(gStemiLad, 'lad', 0.21, {
-    lengthMm: 18,
-    referenceDiameterMm: 3.45,
-    percentDiameterStenosis: 100,
-    initialStenosisPct: 100,
-    calcificationArcDeg: 45,
-    calcificationThicknessMm: 0.35,
-    calciumFractured: false,
-    thrombusBurden: 0.92,
-    morphology: 'thrombotic_soft',
-    preDilated: false,
-    stented: false,
-    stentExpansionPct: 0,
-    stentMalappositionMm: 0,
-    postDilated: false,
+  // --------------------------------------------------------------------------
+  // 1. stemi_lad_prox — ImageCAS-X #1 (R-Dom CAD · Anterior STEMI Prox-LAD Seg 6)
+  // --------------------------------------------------------------------------
+  const g1 = buildGraphFromRealTree('icx_1', 'LCA', {
+    targetTerritory: 'LAD',
+    stemiAkinesia: 'anterior',
+    anatomyTemplateId: 'right_dom',
   });
+  const l1 = buildLesionAtRelArc(
+    g1,
+    'lad',
+    18,
+    {
+      lengthMm: 16,
+      referenceDiameterMm: 3.45,
+      percentDiameterStenosis: 100,
+      initialStenosisPct: 100,
+      calcificationArcDeg: 45,
+      calcificationThicknessMm: 0.35,
+      calciumFractured: false,
+      thrombusBurden: 0.92,
+      morphology: 'thrombotic_soft',
+      preDilated: false,
+      stented: false,
+      stentExpansionPct: 0,
+      stentMalappositionMm: 0,
+      postDilated: false,
+    },
+    g1.nodes['lad_1'] ? 'lad_1' : undefined
+  );
+  const ann1 = buildLesionAnnotation(g1, l1, { scctSegment: 6, dominance: 'right' });
+  const pins1 = autoGenerateCalloutPins(g1, l1, ann1, [
+    {
+      id: 'pin_d1_origin',
+      nodeId: g1.nodes['d1_0'] ? 'd1_0' : l1.anchorNodeId,
+      kind: 'side_branch',
+      shortLabel: 'D1 Origin',
+      detail: 'Large anterolateral First Diagonal (Seg 9) arising adjacent to proximal LAD culprit.',
+      severity: 'info',
+    },
+  ]);
 
-  // Case 2: Stable Angina — Mid-LAD 86% Severe Calcific Stenosis (Fujino Score 4)
-  const gCalcLad = buildCoronaryGraph('LCA', 'standard');
-  const lesionCalcLad = buildLesionOnChain(gCalcLad, 'lad', 0.44, {
+  // --------------------------------------------------------------------------
+  // 2. calcific_lad_mid — ImageCAS-X #3 (R-Dom CAD · Calcific Mid-LAD Seg 7, Fujino 4)
+  // --------------------------------------------------------------------------
+  const g2 = buildGraphFromRealTree('icx_3', 'LCA', {
+    targetTerritory: 'LAD',
+    anatomyTemplateId: 'right_dom',
+  });
+  const l2 = buildLesionAtRelArc(g2, 'lad', 44, {
     lengthMm: 18,
     referenceDiameterMm: 3.0,
     percentDiameterStenosis: 86,
@@ -872,10 +762,18 @@ export function getCardiacCases(): CardiacCase[] {
     stentMalappositionMm: 0,
     postDilated: false,
   });
+  const ann2 = buildLesionAnnotation(g2, l2, { scctSegment: 7, dominance: 'right' });
+  const pins2 = autoGenerateCalloutPins(g2, l2, ann2);
 
-  // Case 3: Inferior STEMI — Mid-RCA 98% Culprit Lesion (TIMI 1, high-motion C-loop)
-  const gStemiRca = buildCoronaryGraph('RCA', 'stemi_inferior');
-  const lesionStemiRca = buildLesionOnChain(gStemiRca, 'rca', 0.45, {
+  // --------------------------------------------------------------------------
+  // 3. stemi_rca_mid — ImageCAS-X #25 (R-Dom CAD + LM Trifurcation · Inferior STEMI Mid-RCA Seg 2)
+  // --------------------------------------------------------------------------
+  const g3 = buildGraphFromRealTree('icx_25', 'RCA', {
+    targetTerritory: 'RCA',
+    stemiAkinesia: 'inferior',
+    anatomyTemplateId: 'right_dom',
+  });
+  const l3 = buildLesionAtRelArc(g3, 'rca', 38, {
     lengthMm: 16,
     referenceDiameterMm: 3.45,
     percentDiameterStenosis: 98,
@@ -891,41 +789,58 @@ export function getCardiacCases(): CardiacCase[] {
     stentMalappositionMm: 0,
     postDilated: false,
   });
+  const ann3 = buildLesionAnnotation(g3, l3, { scctSegment: 2, dominance: 'right' });
+  const pins3 = autoGenerateCalloutPins(g3, l3, ann3);
 
-  // Case 4: Medina 1,1,1 LAD / D1 Bifurcation
-  const gBif = buildCoronaryGraph('LCA', 'bifurcation');
-  const d1Chain = findVesselChainIds(gBif, 'd1');
-  const d1ParentId = gBif.nodes[d1Chain[0]].parentId ?? 'lad_12';
-  const ladBifChain = findVesselChainIds(gBif, 'lad');
-  const d1AnchorIndex = Math.max(0, ladBifChain.indexOf(d1ParentId));
-  const bifFraction = d1AnchorIndex / Math.max(1, ladBifChain.length);
-  const lesionBif = buildLesionOnChain(gBif, 'lad', bifFraction, {
-    lengthMm: 20,
-    referenceDiameterMm: 3.15,
-    percentDiameterStenosis: 82,
-    initialStenosisPct: 82,
-    calcificationArcDeg: 110,
-    calcificationThicknessMm: 0.55,
-    calciumFractured: false,
-    thrombusBurden: 0.15,
-    morphology: 'fibro_lipid',
-    preDilated: false,
-    stented: false,
-    stentExpansionPct: 0,
-    stentMalappositionMm: 0,
-    postDilated: false,
-    sideBranchNodeId: d1Chain[0],
-    sideBranchJailed: false,
+  // --------------------------------------------------------------------------
+  // 4. bifurcation_lad_d1 — ImageCAS-X #16 (R-Dom CAD · Medina 1,1,1 Wrap-Around LAD/D1)
+  // --------------------------------------------------------------------------
+  const g4 = buildGraphFromRealTree('icx_16', 'LCA', {
+    targetTerritory: 'LAD',
+    anatomyTemplateId: 'right_dom',
   });
+  const d1Node4 = g4.nodes['d1_0'];
+  const bifAnchor4 = d1Node4?.parentId ?? undefined;
+  const l4 = buildLesionAtRelArc(
+    g4,
+    'lad',
+    35,
+    {
+      lengthMm: 20,
+      referenceDiameterMm: 3.15,
+      percentDiameterStenosis: 82,
+      initialStenosisPct: 82,
+      calcificationArcDeg: 110,
+      calcificationThicknessMm: 0.55,
+      calciumFractured: false,
+      thrombusBurden: 0.15,
+      morphology: 'fibro_lipid',
+      preDilated: false,
+      stented: false,
+      stentExpansionPct: 0,
+      stentMalappositionMm: 0,
+      postDilated: false,
+      sideBranchNodeId: d1Node4?.id,
+      sideBranchJailed: false,
+    },
+    bifAnchor4
+  );
+  const ann4 = buildLesionAnnotation(g4, l4, {
+    scctSegment: 6,
+    dominance: 'right',
+    medinaClass: '1,1,1',
+    bifurcationAngleDeg: 54,
+  });
+  const pins4 = autoGenerateCalloutPins(g4, l4, ann4);
 
-  // Case 5: Borderline 58% LCx / OM1 — Physiology Deferral Case (FFR ~0.86 / iFR ~0.94)
-  const gLcx = buildCoronaryGraph('LCA', 'standard');
-  gLcx.targetTerritory = 'LCx';
-  for (let i = 0; i < gLcx.orderedNodeIds.length; i++) {
-    const node = gLcx.nodes[gLcx.orderedNodeIds[i]];
-    node.isTargetTerritory = node.territory === 'LCx' || node.territory === 'LMCA';
-  }
-  const lesionLcx = buildLesionOnChain(gLcx, 'lcx', 0.48, {
+  // --------------------------------------------------------------------------
+  // 5. borderline_lcx_ffr — ImageCAS-X #326 (Left-Dom CAD · Borderline 58% Left-Dom LCx/OM1 Deferral)
+  // --------------------------------------------------------------------------
+  const g5 = buildGraphFromRealTree('icx_326', 'LCA', {
+    targetTerritory: 'LCx',
+    anatomyTemplateId: 'left_dom',
+  });
+  const l5 = buildLesionAtRelArc(g5, 'lcx', 42, {
     lengthMm: 14,
     referenceDiameterMm: 2.85,
     percentDiameterStenosis: 58,
@@ -941,6 +856,267 @@ export function getCardiacCases(): CardiacCase[] {
     stentMalappositionMm: 0,
     postDilated: false,
   });
+  const ann5 = buildLesionAnnotation(g5, l5, { scctSegment: 11, dominance: 'left' });
+  const pins5 = autoGenerateCalloutPins(g5, l5, ann5);
+
+  // --------------------------------------------------------------------------
+  // 6. left-dom-lm-trifurcation — ImageCAS-X #668 (Left-Dom CAD + LM Trifurcation · Distal LM/pLAD)
+  // --------------------------------------------------------------------------
+  const g6 = buildGraphFromRealTree('icx_668', 'LCA', {
+    targetTerritory: 'LAD',
+    anatomyTemplateId: 'lm_trifurcation',
+  });
+  const imNode6 = g6.nodes['im_0'];
+  const l6 = buildLesionAtRelArc(g6, 'lad', 28, {
+    lengthMm: 18,
+    referenceDiameterMm: 3.35,
+    percentDiameterStenosis: 88,
+    initialStenosisPct: 88,
+    calcificationArcDeg: 145,
+    calcificationThicknessMm: 0.62,
+    calciumFractured: false,
+    thrombusBurden: 0.14,
+    morphology: 'fibro_lipid',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+    sideBranchNodeId: imNode6?.id,
+    sideBranchJailed: false,
+  });
+  const ann6 = buildLesionAnnotation(g6, l6, {
+    scctSegment: 5,
+    dominance: 'left',
+    medinaClass: '1,1,0',
+    bifurcationAngleDeg: 62,
+    trifurcationSegments: 2,
+    additionalLesions: [{ scctSegment: 11, stenosisPct: 65 }],
+  });
+  const pins6 = autoGenerateCalloutPins(g6, l6, ann6, [
+    {
+      id: 'pin_ramus_trif',
+      nodeId: imNode6 ? imNode6.id : l6.anchorNodeId,
+      kind: 'carina_shift',
+      shortLabel: 'LM Trif (RI)',
+      detail: 'Left-dominant LM trifurcation into LAD, Ramus Intermedius (Seg 17), and dominant LCx.',
+      severity: 'hazard',
+    },
+  ]);
+
+  // --------------------------------------------------------------------------
+  // 7. codom-multivessel-lad — ImageCAS-X #43 (Co-Dom CAD + LM Trifurcation · Mid-LAD Seg 7)
+  // --------------------------------------------------------------------------
+  const g7 = buildGraphFromRealTree('icx_43', 'LCA', {
+    targetTerritory: 'LAD',
+    anatomyTemplateId: 'co_dom',
+  });
+  const l7 = buildLesionAtRelArc(g7, 'lad', 40, {
+    lengthMm: 22,
+    referenceDiameterMm: 3.1,
+    percentDiameterStenosis: 84,
+    initialStenosisPct: 84,
+    calcificationArcDeg: 210,
+    calcificationThicknessMm: 0.72,
+    calciumFractured: false,
+    thrombusBurden: 0.08,
+    morphology: 'calcific_nodule',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+  });
+  const ann7 = buildLesionAnnotation(g7, l7, {
+    scctSegment: 7,
+    dominance: 'co_dominant',
+    additionalLesions: [
+      { scctSegment: 12, stenosisPct: 70 },
+      { scctSegment: 2, stenosisPct: 65 },
+    ],
+  });
+  const pins7 = autoGenerateCalloutPins(g7, l7, ann7);
+
+  // --------------------------------------------------------------------------
+  // 8. calcific-rca-cto — ImageCAS-X #56 (R-Dom CAD · Calcific Mid-RCA CTO Seg 2, J-CTO 3)
+  // --------------------------------------------------------------------------
+  const g8 = buildGraphFromRealTree('icx_56', 'RCA', {
+    targetTerritory: 'RCA',
+    anatomyTemplateId: 'right_dom',
+  });
+  const l8 = buildLesionAtRelArc(g8, 'rca', 42, {
+    lengthMm: 22,
+    referenceDiameterMm: 3.25,
+    percentDiameterStenosis: 100,
+    initialStenosisPct: 100,
+    calcificationArcDeg: 240,
+    calcificationThicknessMm: 0.78,
+    calciumFractured: false,
+    thrombusBurden: 0.12,
+    morphology: 'calcific_nodule',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+  });
+  const ann8 = buildLesionAnnotation(g8, l8, {
+    scctSegment: 2,
+    dominance: 'right',
+    isCto: true,
+    ctoBluntStump: true,
+    ctoBridgingCollaterals: true,
+  });
+  const pins8 = autoGenerateCalloutPins(g8, l8, ann8, [
+    {
+      id: 'pin_cto_cap',
+      nodeId: l8.coveredNodeIds[0] ?? l8.anchorNodeId,
+      kind: 'collateral_channel',
+      shortLabel: 'CTO Blunt Cap',
+      detail: 'J-CTO 3/5 calcific mid-RCA chronic total occlusion (>20 mm, blunt proximal cap).',
+      severity: 'hazard',
+    },
+  ]);
+
+  // --------------------------------------------------------------------------
+  // 9. shepherds-crook-rca — ImageCAS-X #7 (R-Dom · Shepherd's Crook High-Takeoff Prox-RCA)
+  // --------------------------------------------------------------------------
+  const g9 = buildGraphFromRealTree('icx_7', 'RCA', {
+    targetTerritory: 'RCA',
+    anatomyTemplateId: 'shepherds_crook',
+  });
+  const l9 = buildLesionAtRelArc(g9, 'rca', 26, {
+    lengthMm: 16,
+    referenceDiameterMm: 3.3,
+    percentDiameterStenosis: 82,
+    initialStenosisPct: 82,
+    calcificationArcDeg: 135,
+    calcificationThicknessMm: 0.58,
+    calciumFractured: false,
+    thrombusBurden: 0.1,
+    morphology: 'fibro_lipid',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+  });
+  const ann9 = buildLesionAnnotation(g9, l9, {
+    scctSegment: 1,
+    dominance: 'right',
+    severeTortuosity: true,
+  });
+  const pins9 = autoGenerateCalloutPins(g9, l9, ann9, [
+    {
+      id: 'pin_shepherd_bend',
+      nodeId: g9.nodes['rca_3'] ? 'rca_3' : g9.targetOstiumNodeId,
+      kind: 'shepherds_crook',
+      shortLabel: "Shepherd's Crook",
+      detail: '+4.9 mm superior proximal RCA arch creates steep upward takeoff — 6F AL1 improves coaxial backup.',
+      severity: 'caution',
+    },
+  ]);
+
+  // --------------------------------------------------------------------------
+  // 10. post-cabg-svg-pci — VMR 0076_H_CORO_CAD (72F Post-CABG · Degenerated SVG Graft PCI)
+  // --------------------------------------------------------------------------
+  const g10 = buildGraphFromRealTree('vmr_0076', 'RCA', {
+    targetTerritory: 'RCA',
+    targetOstiumOverride: 'svg_0',
+    anatomyTemplateId: 'post_cabg',
+  });
+  const l10 = buildLesionAtRelArc(g10, 'svg', 42, {
+    lengthMm: 18,
+    referenceDiameterMm: 3.8,
+    percentDiameterStenosis: 84,
+    initialStenosisPct: 84,
+    calcificationArcDeg: 85,
+    calcificationThicknessMm: 0.45,
+    calciumFractured: false,
+    thrombusBurden: 0.74,
+    morphology: 'thrombotic_soft',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+  });
+  const ann10 = buildLesionAnnotation(g10, l10, {
+    scctSegment: 2,
+    dominance: 'right',
+    isDegeneratedSvg: true,
+  });
+  const pins10 = autoGenerateCalloutPins(g10, l10, ann10, [
+    {
+      id: 'pin_lima_patent',
+      nodeId: g10.nodes['lima_20'] ? 'lima_20' : g10.nodes['lmca_0'].id,
+      kind: 'collateral_channel',
+      shortLabel: 'Patent LIMA-LAD',
+      detail: 'Real 2.3 mm Ø LIMA bypass graft supplying distal LAD (patent on pre-op CT).',
+      severity: 'info',
+    },
+  ]);
+
+  // --------------------------------------------------------------------------
+  // 11. kawasaki-giant-aneurysm — VMR 0074_H_CORO_KD (59M Kawasaki · Giant 20.2 mm Ø Aneurysm)
+  // --------------------------------------------------------------------------
+  const g11 = buildGraphFromRealTree('vmr_0074', 'LCA', {
+    targetTerritory: 'LAD',
+    anatomyTemplateId: 'right_dom',
+  });
+  const l11 = buildLesionAtRelArc(g11, 'lad', 44, {
+    lengthMm: 16,
+    referenceDiameterMm: 3.25,
+    percentDiameterStenosis: 78,
+    initialStenosisPct: 78,
+    calcificationArcDeg: 195,
+    calcificationThicknessMm: 0.7,
+    calciumFractured: false,
+    thrombusBurden: 0.25,
+    morphology: 'calcific_nodule',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+  });
+  const ann11 = buildLesionAnnotation(g11, l11, { scctSegment: 7, dominance: 'right' });
+  const pins11 = autoGenerateCalloutPins(g11, l11, ann11, [
+    {
+      id: 'pin_giant_aneurysm',
+      nodeId: g11.nodes['lad_2'] ? 'lad_2' : g11.targetOstiumNodeId,
+      kind: 'tortuous_bend',
+      shortLabel: '20.2mm Aneurysm',
+      detail: 'Real adult Kawasaki giant proximal LAD aneurysm (20.2 mm Ø) + giant RCA aneurysm (13.8 mm Ø). Confirm landing zones carefully via IVUS.',
+      severity: 'hazard',
+    },
+  ]);
+
+  // --------------------------------------------------------------------------
+  // 12. vmr-normal-physiology — VMR 0066_H_CORO_H (63F Healthy Full Aorta + 24 Branches)
+  // --------------------------------------------------------------------------
+  const g12 = buildGraphFromRealTree('vmr_0066', 'LCA', {
+    targetTerritory: 'LAD',
+    anatomyTemplateId: 'normal_full_aorta',
+  });
+  const l12 = buildLesionAtRelArc(g12, 'lad', 46, {
+    lengthMm: 14,
+    referenceDiameterMm: 3.05,
+    percentDiameterStenosis: 54,
+    initialStenosisPct: 54,
+    calcificationArcDeg: 40,
+    calcificationThicknessMm: 0.3,
+    calciumFractured: false,
+    thrombusBurden: 0.02,
+    morphology: 'borderline_fibrous',
+    preDilated: false,
+    stented: false,
+    stentExpansionPct: 0,
+    stentMalappositionMm: 0,
+    postDilated: false,
+  });
+  const ann12 = buildLesionAnnotation(g12, l12, { scctSegment: 7, dominance: 'right' });
+  const pins12 = autoGenerateCalloutPins(g12, l12, ann12);
 
   cachedCases = [
     {
@@ -952,7 +1128,7 @@ export function getCardiacCases(): CardiacCase[] {
       patientAge: 58,
       patientSex: 'M',
       presentation:
-        '58M with 90 min crushing retrosternal chest pain, diaphoresis, and acute anterior ST elevation. Emergent primary PCI activated (Door-to-Balloon target <90 min).',
+        '58M with 90 min crushing retrosternal chest pain, diaphoresis, and acute anterior ST elevation on real human ImageCAS-X #1 CCTA anatomy. Emergent primary PCI activated.',
       ecgSummary: 'ST ↑ +3.5 mm in V1–V4 · Sinus Tachycardia 92 bpm',
       baselineStElevationMm: 3.5,
       troponinLabel: 'hs-TnI 4,820 ng/L ↑↑',
@@ -960,25 +1136,20 @@ export function getCardiacCases(): CardiacCase[] {
       accessRoute: 'Right Radial (6F)',
       recommendedGuide: '6F EBU 3.5',
       recommendedStentLabel: '3.5×22 mm DES',
-      targetVesselLabel: 'Proximal LAD',
+      targetVesselLabel: 'Proximal LAD (Seg 6)',
       shouldDeferPci: false,
-      defaultView: {
-        laoRaoDeg: -30,
-        cranCaudDeg: 25,
-        fovCm: 18,
-        panX: 0,
-        panY: 0,
-        collimationX: 0.06,
-        collimationY: 0.06,
-        viewName: 'RAO Cran',
-      },
-      graph: gStemiLad,
-      initialLesion: lesionStemiLad,
+      defaultView: pickOptimalWorkingView(6),
+      graph: g1,
+      initialLesion: l1,
       preOpHighlights: [
-        'TIMI 0 total thrombotic cutoff just distal to S1 (heavy thrombus burden 0.92)',
+        'TIMI 0 total thrombotic cutoff in Prox LAD (Seg 6, heavy thrombus burden 0.92)',
         'Avoid aggressive >15 ATM post-dilatation to prevent microvascular no-reflow',
         'If slow-flow / no-reflow occurs, rescue promptly with IC Adenosine 200 mcg',
       ],
+      provenance: makeIcxProvenance('ImageCAS-X #1', g1.orderedNodeIds.length, 'R-Dom · 18 branches'),
+      patientProfile: makePatientProfile('ICX-001', 'right', 92, 118, 72, 68, 'Primary PCI: gentle predil + direct/low-baro DES; keep contrast <204 mL.'),
+      lesionAnnotation: ann1,
+      calloutPins: pins1,
     },
     {
       id: 'calcific_lad_mid',
@@ -989,7 +1160,7 @@ export function getCardiacCases(): CardiacCase[] {
       patientAge: 71,
       patientSex: 'M',
       presentation:
-        '71M with CCS Class III exertional angina and large anterior reversible ischemia on stress SPECT. Heavy concentric 270° calcium arc in mid-LAD.',
+        '71M with CCS Class III exertional angina and anterior stress ischemia on real ImageCAS-X #3 CCTA anatomy. Heavy concentric 270° calcium ring (Fujino 4/4) in Mid-LAD (Seg 7).',
       ecgSummary: 'Normal Sinus Rhythm 70 bpm · No resting ST elevation',
       baselineStElevationMm: 0,
       troponinLabel: 'hs-TnI 11 ng/L (Normal)',
@@ -997,7 +1168,7 @@ export function getCardiacCases(): CardiacCase[] {
       accessRoute: 'Right Radial (6F)',
       recommendedGuide: '6F EBU 3.5',
       recommendedStentLabel: '3.0×22 mm DES',
-      targetVesselLabel: 'Mid LAD',
+      targetVesselLabel: 'Mid LAD (Seg 7)',
       shouldDeferPci: false,
       defaultView: {
         laoRaoDeg: 40,
@@ -1009,61 +1180,60 @@ export function getCardiacCases(): CardiacCase[] {
         collimationY: 0.06,
         viewName: 'LAO Cran',
       },
-      graph: gCalcLad,
-      initialLesion: lesionCalcLad,
+      graph: g2,
+      initialLesion: l2,
       preOpHighlights: [
-        'Fujino Score 4 calcium: 270° arc, 0.85 mm thickness — verify on IVUS or flushed OCT',
-        'Semi-compliant balloon dog-bones at calcific waist; fracture with 3.0 mm NC balloon at 16–18 ATM',
-        'Confirm StentBoost symmetry & MSA ≥85% post-NC to avoid stent under-expansion',
+        'Fujino Score 4/4 calcium: 270° arc, 0.85 mm thickness — verify on IVUS or flushed OCT',
+        'Semi-compliant balloon dog-bones at waist; crack ring with 3.0 mm NC balloon at 16–18 ATM',
+        'Confirm StentBoost symmetry & MSA ≥85% post-NC to eliminate malapposition',
       ],
+      provenance: makeIcxProvenance('ImageCAS-X #3', g2.orderedNodeIds.length, 'R-Dom · D1/D2/OM1/OM2'),
+      patientProfile: makePatientProfile('ICX-003', 'right', 70, 134, 78, 54, 'CKD stage 3a (eGFR 54): strict 162 mL contrast ceiling; IVUS/OCT calcium modification.'),
+      lesionAnnotation: ann2,
+      calloutPins: pins2,
     },
     {
       id: 'stemi_rca_mid',
-      title: 'Inferior STEMI — Mid-RCA 98% Culprit Lesion',
+      title: 'Inferior STEMI — Dominant Mid-RCA 98% Culprit Lesion',
       shortTitle: 'Inferior STEMI (Mid RCA)',
       clinicalSyndrome: 'STEMI',
       urgencyTag: 'EMERGENT',
       patientAge: 64,
       patientSex: 'F',
       presentation:
-        '64F with acute inferior STEMI, nausea, and mild sinus bradycardia. High-amplitude (~11 mm) mid-RCA C-loop cardiac swing requires careful coaxial JR4 engagement.',
+        '64F with acute inferior STEMI and sinus bradycardia on real ImageCAS-X #25 CCTA anatomy (huge dominant RCA with real subtotal throat + LM trifurcation Ramus Intermedius).',
       ecgSummary: 'ST ↑ +2.8 mm in II, III, aVF · Sinus Bradycardia 58 bpm',
       baselineStElevationMm: 2.8,
       troponinLabel: 'hs-TnI 3,150 ng/L ↑↑',
       lvefPct: 48,
       accessRoute: 'Right Radial (6F)',
       recommendedGuide: '6F JR4',
-      recommendedStentLabel: '3.5×18 mm DES',
-      targetVesselLabel: 'Mid RCA',
+      recommendedStentLabel: '3.5×20 mm DES',
+      targetVesselLabel: 'Mid RCA (Seg 2)',
       shouldDeferPci: false,
-      defaultView: {
-        laoRaoDeg: 45,
-        cranCaudDeg: 0,
-        fovCm: 18,
-        panX: 0,
-        panY: 0,
-        collimationX: 0.06,
-        collimationY: 0.06,
-        viewName: 'LAO RCA',
-      },
-      graph: gStemiRca,
-      initialLesion: lesionStemiRca,
+      defaultView: pickOptimalWorkingView(2),
+      graph: g3,
+      initialLesion: l3,
       preOpHighlights: [
         'Watch live Ao waveform: deep-seating 6F JR4 causes immediate ostial ventricularization',
-        'High-motion RCA C-loop (~11 mm TAPSE swing); engage Breath-Hold for precise stent placement',
-        'Limit continuous balloon inflation (<18 s) to prevent Bezold-Jarisch bradycardia',
+        'High-motion RCA C-loop (~11 mm TAPSE swing); engage Breath-Hold for stent positioning',
+        'Keep continuous balloon inflation <18 s to prevent Bezold-Jarisch bradycardia',
       ],
+      provenance: makeIcxProvenance('ImageCAS-X #25', g3.orderedNodeIds.length, 'R-Dom + LM Trifurcation IM'),
+      patientProfile: makePatientProfile('ICX-025', 'right', 58, 102, 64, 62, 'Watch JR4 ostial damping & vagal bradycardia; have IV Atropine ready.'),
+      lesionAnnotation: ann3,
+      calloutPins: pins3,
     },
     {
       id: 'bifurcation_lad_d1',
-      title: 'Medina 1,1,1 LAD / D1 Bifurcation',
+      title: 'Medina 1,1,1 Wrap-Around LAD / D1 Bifurcation',
       shortTitle: 'LAD / D1 Bifurcation (1,1,1)',
       clinicalSyndrome: 'Bifurcation PCI',
       urgencyTag: 'COMPLEX',
       patientAge: 67,
       patientSex: 'M',
       presentation:
-        '67M with progressive CCS III angina and true Medina 1,1,1 bifurcation stenosis at the LAD / large 2.3 mm D1 carina with eccentric fibro-lipid plaque.',
+        '67M with progressive CCS III angina on real ImageCAS-X #16 CCTA anatomy: long wrap-around LAD with true Medina 1,1,1 bifurcation involving a large First Diagonal (Seg 9).',
       ecgSummary: 'Sinus Rhythm 74 bpm · Anterior T-wave flattening V2–V5',
       baselineStElevationMm: 0,
       troponinLabel: 'hs-TnI 24 ng/L (Mildly elevated)',
@@ -1071,36 +1241,31 @@ export function getCardiacCases(): CardiacCase[] {
       accessRoute: 'Right Radial (6F)',
       recommendedGuide: '6F EBU 3.5',
       recommendedStentLabel: '3.0×24 mm DES',
-      targetVesselLabel: 'LAD / D1 Bifurcation',
+      targetVesselLabel: 'LAD / D1 Bifurcation (Seg 6/9)',
       shouldDeferPci: false,
-      defaultView: {
-        laoRaoDeg: -30,
-        cranCaudDeg: 25,
-        fovCm: 17,
-        panX: 0,
-        panY: 0,
-        collimationX: 0.06,
-        collimationY: 0.06,
-        viewName: 'RAO Cran',
-      },
-      graph: gBif,
-      initialLesion: lesionBif,
+      defaultView: { ...pickOptimalWorkingView(6), fovCm: 17 },
+      graph: g4,
+      initialLesion: l4,
       preOpHighlights: [
-        'Large D1 branch (2.35 mm Ø) at 52° carina — monitor side-branch flow after main-vessel stenting',
-        'Use RAO Cranial / Spider views to separate the LAD-D1 ostium cleanly',
+        'True Medina 1,1,1 carina with 54° D1 takeoff — monitor side-branch flow after DES deployment',
+        'Use RAO Cranial / Spider views to open the proximal LAD–D1 ostial bifurcation',
         'Perform proximal optimization (POT) with NC balloon for flush proximal strut apposition',
       ],
+      provenance: makeIcxProvenance('ImageCAS-X #16', g4.orderedNodeIds.length, 'R-Dom · Long wrap-around LAD'),
+      patientProfile: makePatientProfile('ICX-016', 'right', 74, 130, 76, 58, 'Provisional bifurcation strategy: size DES to distal LAD, POT proximally.'),
+      lesionAnnotation: ann4,
+      calloutPins: pins4,
     },
     {
       id: 'borderline_lcx_ffr',
-      title: 'Borderline 58% LCx / OM1 — Physiology Deferral Case',
-      shortTitle: 'Borderline LCx (FFR/iFR Defer)',
+      title: 'Left-Dominant Borderline 58% LCx / OM1 — Physiology Deferral',
+      shortTitle: 'Left-Dom Borderline LCx (Defer)',
       clinicalSyndrome: 'Physiology Deferral',
       urgencyTag: 'PHYSIOLOGY',
       patientAge: 62,
       patientSex: 'F',
       presentation:
-        '62F with atypical chest pain and angiographically equivocal 58% mid-LCx / OM1 stenosis. Perform wire-based iFR and hyperemic FFR before deciding on PCI vs medical deferral.',
+        '62F with atypical chest pain on real left-dominant ImageCAS-X #326 CCTA anatomy (LCx gives off L-PDA Seg 15 & L-PLB Seg 18). Angiographically equivocal 58% proximal LCx stenosis.',
       ecgSummary: 'Normal Sinus Rhythm 68 bpm · Normal ST-T segments',
       baselineStElevationMm: 0,
       troponinLabel: 'hs-TnI 6 ng/L (Normal)',
@@ -1108,25 +1273,244 @@ export function getCardiacCases(): CardiacCase[] {
       accessRoute: 'Right Radial (6F)',
       recommendedGuide: '6F JL4',
       recommendedStentLabel: 'Defer PCI (OMT if FFR > 0.80)',
-      targetVesselLabel: 'Mid LCx / OM1',
+      targetVesselLabel: 'Left-Dom Prox LCx (Seg 11)',
       shouldDeferPci: true,
-      defaultView: {
-        laoRaoDeg: -30,
-        cranCaudDeg: -20,
-        fovCm: 18,
-        panX: 0,
-        panY: 0,
-        collimationX: 0.06,
-        collimationY: 0.06,
-        viewName: 'RAO Caud',
-      },
-      graph: gLcx,
-      initialLesion: lesionLcx,
+      defaultView: pickOptimalWorkingView(11),
+      graph: g5,
+      initialLesion: l5,
       preOpHighlights: [
-        'Visual angiogram looks ~58% narrowed — avoid the oculostenotic reflex!',
-        'Equalize pressure wire at LMCA ostium, cross LCx, measure resting iFR (~0.94) & Adenosine FFR (~0.86)',
-        'Per DEFER / FAME / DEFINE-FLAIR: FFR > 0.80 & iFR > 0.89 favors Optimal Medical Therapy deferral',
+        'Left-dominant circulation (LCx supplies L-PDA Seg 15) — avoid oculostenotic stenting!',
+        'Equalize pressure wire at LMCA ostium, measure resting iFR (~0.94) & Adenosine FFR (~0.86)',
+        'Per DEFER / FAME / DEFINE-FLAIR: FFR > 0.80 & iFR > 0.89 favors Optimal Medical Therapy',
       ],
+      provenance: makeIcxProvenance('ImageCAS-X #326', g5.orderedNodeIds.length, 'Left-Dom · L-PDA & L-PLB'),
+      patientProfile: makePatientProfile('ICX-326', 'left', 68, 124, 74, 76, 'Physiology-first evaluation before committing stent to dominant LCx.'),
+      lesionAnnotation: ann5,
+      calloutPins: pins5,
+    },
+    {
+      id: 'left-dom-lm-trifurcation',
+      title: 'Left-Dominant Distal LM Trifurcation / Prox-LAD 88% PCI',
+      shortTitle: 'Left-Dom LM Trifurcation (Seg 5)',
+      clinicalSyndrome: 'Bifurcation PCI',
+      urgencyTag: 'COMPLEX',
+      patientAge: 69,
+      patientSex: 'M',
+      presentation:
+        '69M with NSTE-ACS on real left-dominant ImageCAS-X #668 CCTA anatomy featuring an LM trifurcation (LAD, Ramus Intermedius Seg 17, dominant LCx) and critical 88% distal LM/pLAD lesion.',
+      ecgSummary: 'ST ↓ -1.5 mm V4–V6, ST ↑ aVR · Sinus Rhythm 82 bpm',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 245 ng/L ↑',
+      lvefPct: 50,
+      accessRoute: 'Right Radial (6F)',
+      recommendedGuide: '6F EBU 3.5',
+      recommendedStentLabel: '3.5×22 mm DES',
+      targetVesselLabel: 'Distal LM / Prox LAD (Seg 5–6)',
+      shouldDeferPci: false,
+      defaultView: pickOptimalWorkingView(5),
+      graph: g6,
+      initialLesion: l6,
+      preOpHighlights: [
+        'Left-dominant LM carries SYNTAX weight 6.0 (entire LV myocardium depends on LMCA!)',
+        'Use Spider (LAO 45° CAUD 30°) view to unfold LM → LAD / RI / LCx trifurcation cleanly',
+        'Verify full proximal LM stent apposition with IVUS/OCT + NC POT (MSA target ≥8.0 mm²)',
+      ],
+      provenance: makeIcxProvenance('ImageCAS-X #668', g6.orderedNodeIds.length, 'Left-Dom + LM Trifurcation IM'),
+      patientProfile: makePatientProfile('ICX-668', 'left', 82, 126, 74, 52, 'High-risk left-dominant LM trifurcation; maintain short inflations & verify IVUS MSA.'),
+      lesionAnnotation: ann6,
+      calloutPins: pins6,
+    },
+    {
+      id: 'codom-multivessel-lad',
+      title: 'Co-Dominant Multi-Vessel Calcific Mid-LAD 84% PCI',
+      shortTitle: 'Co-Dom Multi-Vessel LAD (Seg 7)',
+      clinicalSyndrome: 'Stable Angina',
+      urgencyTag: 'COMPLEX',
+      patientAge: 74,
+      patientSex: 'M',
+      presentation:
+        '74M with diabetic multi-vessel CAD on real co-dominant ImageCAS-X #43 CCTA anatomy (both R-PDA Seg 4 & L-PDA Seg 15 + Ramus Intermedius Seg 17) with long 22 mm calcific Mid-LAD plaque.',
+      ecgSummary: 'Sinus Rhythm 72 bpm · Minor inferolateral ST-T changes',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 18 ng/L (Normal)',
+      lvefPct: 54,
+      accessRoute: 'Right Radial (6F)',
+      recommendedGuide: '6F EBU 3.5',
+      recommendedStentLabel: '3.0×28 mm DES',
+      targetVesselLabel: 'Mid LAD (Seg 7 · Co-Dom)',
+      shouldDeferPci: false,
+      defaultView: pickOptimalWorkingView(7),
+      graph: g7,
+      initialLesion: l7,
+      preOpHighlights: [
+        'Balanced co-dominant circulation supplying both R-PDA (Seg 4) and L-PDA (Seg 15)',
+        '210° Fujino 4/4 calcific long lesion (22 mm) — fracture calcium with high-pressure NC balloon',
+        'Diabetic CKD (eGFR 46 → 138 mL max contrast): rely on Dynamic Coronary Roadmap to save dye',
+      ],
+      provenance: makeIcxProvenance('ImageCAS-X #43', g7.orderedNodeIds.length, 'Co-Dom · R-PDA + L-PDA + IM'),
+      patientProfile: makePatientProfile('ICX-043', 'co_dominant', 72, 142, 80, 46, 'Low eGFR (46 mL/min): ultra-low-contrast PCI (<138 mL) with IVUS guidance.'),
+      lesionAnnotation: ann7,
+      calloutPins: pins7,
+    },
+    {
+      id: 'calcific-rca-cto',
+      title: 'Chronic Total Occlusion — Calcific Mid-RCA (J-CTO 3)',
+      shortTitle: 'Calcific Mid-RCA CTO (J-CTO 3)',
+      clinicalSyndrome: 'CTO PCI',
+      urgencyTag: 'COMPLEX',
+      patientAge: 68,
+      patientSex: 'M',
+      presentation:
+        '68M with refractory CCS III angina despite maximal anti-anginals on real ImageCAS-X #56 CCTA anatomy: heavily calcified 22 mm Mid-RCA CTO (Seg 2, J-CTO 3/5, blunt proximal cap).',
+      ecgSummary: 'Sinus Rhythm 66 bpm · Inferior Q-waves without acute ST ↑',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 14 ng/L (Normal)',
+      lvefPct: 52,
+      accessRoute: 'Right Femoral (6F)',
+      recommendedGuide: '6F AL1',
+      recommendedStentLabel: '3.25×28 mm DES',
+      targetVesselLabel: 'Mid RCA CTO (Seg 2)',
+      shouldDeferPci: false,
+      defaultView: pickOptimalWorkingView(2),
+      graph: g8,
+      initialLesion: l8,
+      preOpHighlights: [
+        'J-CTO 3/5 (Very Hard): blunt proximal cap, 240° calcium, 22 mm occlusion length',
+        '6F AL1 provides superior backup support during antegrade wire crossing & NC modification',
+        'Monitor Peak Skin Dose carefully — rotate off steep LAO angles to stay <2,000 mGy ALARA',
+      ],
+      provenance: makeIcxProvenance('ImageCAS-X #56', g8.orderedNodeIds.length, 'R-Dom · Subtotal/CTO RCA'),
+      patientProfile: makePatientProfile('ICX-056', 'right', 66, 136, 78, 56, 'CTO rehearsal: antegrade wire escalation + 18 ATM NC crack + strict ALARA angle rotation.'),
+      lesionAnnotation: ann8,
+      calloutPins: pins8,
+    },
+    {
+      id: 'shepherds-crook-rca',
+      title: "Shepherd's Crook High-Takeoff Proximal RCA 82% PCI",
+      shortTitle: "Shepherd's Crook RCA (Seg 1)",
+      clinicalSyndrome: 'Stable Angina',
+      urgencyTag: 'COMPLEX',
+      patientAge: 63,
+      patientSex: 'M',
+      presentation:
+        "63M with positive inferior exercise stress test on real ImageCAS-X #7 CCTA anatomy displaying a classic +4.9 mm superior Shepherd's Crook proximal RCA arch (Seg 1).",
+      ecgSummary: 'Sinus Rhythm 70 bpm · Normal resting ECG',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 9 ng/L (Normal)',
+      lvefPct: 60,
+      accessRoute: 'Right Radial (6F)',
+      recommendedGuide: '6F AL1',
+      recommendedStentLabel: '3.25×20 mm DES',
+      targetVesselLabel: "Proximal RCA (Seg 1 · Crook)",
+      shouldDeferPci: false,
+      defaultView: pickOptimalWorkingView(1),
+      graph: g9,
+      initialLesion: l9,
+      preOpHighlights: [
+        "Steep +4.9 mm ascending Shepherd's Crook ostium causes JR4 guide kick-out under load",
+        '6F AL1 offers coaxial engagement across the upward arch — watch Ao line for ostial damping',
+        'Use LAO 45° straight projection with Breath-Hold to track stent cleanly around proximal bend',
+      ],
+      provenance: makeIcxProvenance('ImageCAS-X #7', g9.orderedNodeIds.length, "R-Dom · Shepherd's Crook +4.9 mm"),
+      patientProfile: makePatientProfile('ICX-007', 'right', 70, 128, 76, 74, 'High-takeoff RCA arch: avoid aggressive deep seating; coaxial AL1 alignment.'),
+      lesionAnnotation: ann9,
+      calloutPins: pins9,
+    },
+    {
+      id: 'post-cabg-svg-pci',
+      title: 'Post-CABG — Degenerated Aorto-Coronary SVG Graft 84% PCI',
+      shortTitle: 'Post-CABG SVG Graft PCI',
+      clinicalSyndrome: 'Bypass Graft PCI',
+      urgencyTag: 'COMPLEX',
+      patientAge: 72,
+      patientSex: 'F',
+      presentation:
+        '72F 11 years post-CABG presenting with NSTE-ACS on real Stanford VMR 0076_H_CORO_CAD CT anatomy: patent LIMA-to-LAD conduit with friable 84% degenerated mid-SVG body lesion.',
+      ecgSummary: 'Sinus Rhythm 78 bpm · Inferolateral ST depression -1.0 mm',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 610 ng/L ↑',
+      lvefPct: 48,
+      accessRoute: 'Right Femoral (6F)',
+      recommendedGuide: '6F JR4',
+      recommendedStentLabel: '3.75×22 mm DES',
+      targetVesselLabel: 'Mid SVG Bypass Graft',
+      shouldDeferPci: false,
+      defaultView: pickOptimalWorkingView(2),
+      graph: g10,
+      initialLesion: l10,
+      preOpHighlights: [
+        'Real 4.6 mm Ø aorto-coronary SVG conduit + real 2.3 mm Ø patent LIMA-to-LAD graft',
+        'Degenerated SVG carries high friable thrombus burden (0.74) — gentle direct stenting preferred',
+        'Keep IC Adenosine / Nitroprusside ready to rescue distal micro-embolization no-reflow',
+      ],
+      provenance: makeVmrProvenance('VMR 0076_H_CORO_CAD', g10.orderedNodeIds.length, '72F Post-CABG · SVG + LIMA'),
+      patientProfile: makePatientProfile('VMR-0076', 'right', 78, 132, 74, 49, 'Degenerated SVG body PCI: avoid oversizing or high-pressure post-dil (>14 ATM).'),
+      lesionAnnotation: ann10,
+      calloutPins: pins10,
+    },
+    {
+      id: 'kawasaki-giant-aneurysm',
+      title: 'Adult Kawasaki Disease — Giant 20.2 mm Coronary Aneurysm & Stenosis',
+      shortTitle: 'Kawasaki Giant Aneurysm (20mm)',
+      clinicalSyndrome: 'Aneurysm / Diagnostic',
+      urgencyTag: 'COMPLEX',
+      patientAge: 59,
+      patientSex: 'M',
+      presentation:
+        '59M with adult sequelae of Kawasaki disease on real Stanford VMR 0074_H_CORO_KD CT anatomy featuring giant proximal LAD (20.2 mm Ø) & RCA (13.8 mm Ø) aneurysms with calcific outflow stenosis.',
+      ecgSummary: 'Sinus Rhythm 68 bpm · Left axis deviation, anterior T inversion',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 32 ng/L (Mildly elevated)',
+      lvefPct: 54,
+      accessRoute: 'Right Radial (6F)',
+      recommendedGuide: '6F EBU 3.5',
+      recommendedStentLabel: '3.25×20 mm DES',
+      targetVesselLabel: 'Mid LAD (Post-Aneurysmal Seg 7)',
+      shouldDeferPci: false,
+      defaultView: pickOptimalWorkingView(7),
+      graph: g11,
+      initialLesion: l11,
+      preOpHighlights: [
+        'Genuine giant aneurysms (20.2 mm Ø prox LAD, 13.8 mm Ø prox RCA) — dramatic flow stasis',
+        'Use IVUS to measure true healthy distal landing zone caliber beyond the calcific aneurysm rim',
+        'Avoid landing stent edge inside aneurysmal sac to prevent massive stent malapposition',
+      ],
+      provenance: makeVmrProvenance('VMR 0074_H_CORO_KD', g11.orderedNodeIds.length, '59M Kawasaki · 13.8–20.2 mm Ø aneurysms'),
+      patientProfile: makePatientProfile('VMR-0074', 'right', 68, 128, 76, 66, 'IVUS-guided landing zone mapping essential across giant ectatic proximal LAD.'),
+      lesionAnnotation: ann11,
+      calloutPins: pins11,
+    },
+    {
+      id: 'vmr-normal-physiology',
+      title: 'Full-Aorta 24-Branch CT — Borderline 54% Mid-LAD Physiology Training',
+      shortTitle: 'Normal 24-Br CT (Physiology)',
+      clinicalSyndrome: 'Physiology Deferral',
+      urgencyTag: 'PHYSIOLOGY',
+      patientAge: 63,
+      patientSex: 'F',
+      presentation:
+        '63F healthy full-aorta & 24-branch real Stanford VMR 0066_H_CORO_H CT anatomy configured with a mild 54% Mid-LAD (Seg 7) plaque for diagnostic angiography & iFR/FFR deferral mastery.',
+      ecgSummary: 'Normal Sinus Rhythm 66 bpm · Normal ECG',
+      baselineStElevationMm: 0,
+      troponinLabel: 'hs-TnI 5 ng/L (Normal)',
+      lvefPct: 64,
+      accessRoute: 'Right Radial (6F)',
+      recommendedGuide: '6F JL4',
+      recommendedStentLabel: 'Defer PCI (OMT if FFR > 0.80)',
+      targetVesselLabel: 'Mid LAD (Seg 7 · VMR 0066)',
+      shouldDeferPci: true,
+      defaultView: pickOptimalWorkingView(7),
+      graph: g12,
+      initialLesion: l12,
+      preOpHighlights: [
+        'Complete 24-branch real human CT coronary anatomy for diagnostic view & wire-handling mastery',
+        'Confirm negative resting iFR (>0.94) and hyperemic Adenosine FFR (>0.86) across 54% lesion',
+        'Select Optimal Medical Therapy Deferral rather than unnecessary stent implantation',
+      ],
+      provenance: makeVmrProvenance('VMR 0066_H_CORO_H', g12.orderedNodeIds.length, '63F Healthy · 24 branches'),
+      patientProfile: makePatientProfile('VMR-0066', 'right', 66, 122, 74, 82, 'Diagnostic & physiology training case: verify iFR/FFR > 0.80 and defer stenting.'),
+      lesionAnnotation: ann12,
+      calloutPins: pins12,
     },
   ];
 

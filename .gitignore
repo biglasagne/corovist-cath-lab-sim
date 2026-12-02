@@ -8,3 +8,4 @@ dist/
 Thumbs.db
 .env
 .env.*
+data_sources/

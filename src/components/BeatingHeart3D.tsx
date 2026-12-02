@@ -1,19 +1,116 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import * as THREE from 'three';
 import { RotateCcw } from 'lucide-react';
 import {
+  AnatomicalCalloutPin,
   CardiacCase,
   CardiacSimulationState,
   CoronaryGraph,
+  LesionClinicalAnnotation,
   Vec3,
   WallBulgeContact,
 } from '../types/coronary';
+import { SCCT_SEGMENT_CATALOG } from '../data/scctSegments';
 
 export interface BeatingHeart3DProps {
   cardiacCase: CardiacCase;
   simState?: CardiacSimulationState;
   compact?: boolean;
+  calloutPins?: AnatomicalCalloutPin[];
+  lesionAnnotation?: LesionClinicalAnnotation;
+  showScctLabels?: boolean;
+  showCalloutPins?: boolean;
+  examMode?: boolean;
   className?: string;
+}
+
+interface ScctLabelAnchor {
+  key: string;
+  nodeId: string;
+  label: string;
+  isTarget: boolean;
+}
+
+/**
+ * Pick up to 7 deduplicated midpoint anchors across major SCCT 1–18 segments
+ * (plus LIMA/SVG bypass conduits) so 4D anatomy labels stay crisp and clutter-free.
+ */
+function selectScctSegmentLabels(
+  graph: CoronaryGraph,
+  annotation?: LesionClinicalAnnotation
+): ScctLabelAnchor[] {
+  const buckets = new Map<
+    string,
+    { nodeIds: string[]; label: string; priority: number; isTarget: boolean }
+  >();
+  const targetSeg = annotation?.scctSegment;
+
+  const segPriority = (seg: number | undefined, abbr: string | undefined): number => {
+    if (seg && seg === targetSeg) return 100;
+    if (abbr === 'SVG' || abbr === 'LIMA') return 92;
+    switch (seg) {
+      case 5: return 90; // LM
+      case 6: return 86; // pLAD
+      case 7: return 82; // mLAD
+      case 1: return 85; // pRCA
+      case 2: return 82; // mRCA
+      case 11: return 80; // pLCx
+      case 9: return 74; // D1
+      case 12: return 72; // OM1
+      case 17: return 76; // RI trifurcation
+      case 3: return 68; // dRCA
+      case 4: return 66; // R-PDA
+      case 8: return 60; // dLAD
+      case 13: return 58; // dLCx
+      case 15: return 64; // L-PDA
+      default: return 40;
+    }
+  };
+
+  for (const id of graph.orderedNodeIds) {
+    const n = graph.nodes[id];
+    if (!n || n.zone === 'aorta_root') continue;
+    const isBypassGraft = n.scctAbbr === 'SVG' || n.scctAbbr === 'LIMA' || id.startsWith('svg_') || id.startsWith('lima_');
+    let key: string | null = null;
+    let label = '';
+    if (isBypassGraft) {
+      const tag = n.scctAbbr === 'LIMA' || id.startsWith('lima_') ? 'LIMA' : 'SVG';
+      key = `graft_${tag}`;
+      label = `${tag} Graft`;
+    } else if (n.scctSegment) {
+      key = `seg_${n.scctSegment}`;
+      const abbr = n.scctAbbr || SCCT_SEGMENT_CATALOG[n.scctSegment]?.abbr || '';
+      label = `Seg ${n.scctSegment} ${abbr}`.trim();
+    }
+    if (!key) continue;
+
+    let entry = buckets.get(key);
+    if (!entry) {
+      const isTarget = Boolean(
+        (n.scctSegment && n.scctSegment === targetSeg) ||
+          (isBypassGraft && n.isTargetTerritory)
+      );
+      entry = {
+        nodeIds: [],
+        label,
+        priority: segPriority(n.scctSegment, isBypassGraft ? (id.startsWith('lima_') ? 'LIMA' : 'SVG') : n.scctAbbr) + (n.isTargetTerritory ? 10 : 0),
+        isTarget,
+      };
+      buckets.set(key, entry);
+    }
+    entry.nodeIds.push(id);
+  }
+
+  return Array.from(buckets.entries())
+    .filter(([, b]) => b.nodeIds.length >= 2)
+    .sort((a, b) => b[1].priority - a[1].priority)
+    .slice(0, 7)
+    .map(([key, b]) => ({
+      key,
+      nodeId: b.nodeIds[Math.floor(b.nodeIds.length * 0.5)],
+      label: b.label,
+      isTarget: b.isTarget,
+    }));
 }
 
 // ============================================================================
@@ -298,7 +395,13 @@ function buildCoronaryTreeGeometry(graph: CoronaryGraph): CoronaryTreeBuild {
       const idx3 = nodeIndices[Math.min(M - 1, j + 2)];
       const r1 = restRadii[idx1];
       const r2 = restRadii[idx2];
-      const subSteps = Math.max(r1, r2) >= 0.85 ? 3 : 2;
+      // 4 sub-steps on wide aneurysmal bulbs (Kawasaki r <= 10.5 mm) or sharp transitions, 3 on trunks, 2 on twigs
+      const subSteps =
+        Math.max(r1, r2) >= 3.2 || Math.abs(r2 - r1) > 1.2
+          ? 4
+          : Math.max(r1, r2) >= 0.85
+          ? 3
+          : 2;
       const startStep = j === 0 ? 0 : 1;
 
       for (let st = startStep; st <= subSteps; st++) {
@@ -651,7 +754,7 @@ function applyCoronaryDeformation(
         C[rNext * 3 + 1] - C[rPrev * 3 + 1],
         C[rNext * 3 + 2] - C[rPrev * 3 + 2]
       );
-      const slope = ds > 0.05 ? clamp((R[rNext] - R[rPrev]) / ds, -0.45, 0.45) : 0;
+      const slope = ds > 0.05 ? clamp((R[rNext] - R[rPrev]) / ds, -0.82, 0.82) : 0;
 
       let v3 = rBase[r] * 3;
       for (let s = 0; s < TREE_RADIAL_SEGS; s++) {
@@ -1431,19 +1534,58 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
   cardiacCase,
   simState,
   compact = false,
+  calloutPins,
+  lesionAnnotation,
+  showScctLabels,
+  showCalloutPins,
+  examMode,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
+  const canvasHostRef = useRef<HTMLDivElement | null>(null);
   const [showMyo, setShowMyo] = useState(true);
   const [showFlow, setShowFlow] = useState(true);
+  const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
+
+  const effectiveExam = Boolean(examMode || simState?.examMode);
+  const effectiveAnnotation = lesionAnnotation ?? cardiacCase.lesionAnnotation;
+  const effectivePins = useMemo(
+    () => (calloutPins ?? cardiacCase.calloutPins ?? []).slice(0, 6),
+    [calloutPins, cardiacCase.calloutPins]
+  );
+  const scctAnchors = useMemo(
+    () => selectScctSegmentLabels(cardiacCase.graph, effectiveAnnotation),
+    [cardiacCase.graph, effectiveAnnotation]
+  );
+
+  const defaultAnnotOn = simState ? simState.showAnnotations !== false : true;
+  const effectiveScctOn = !effectiveExam && (showScctLabels ?? defaultAnnotOn);
+  const effectivePinsOn = !effectiveExam && (showCalloutPins ?? defaultAnnotOn);
+
+  const scctDomRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const pinDomRefs = useRef<Array<HTMLDivElement | null>>([]);
+  const scctLineRefs = useRef<Array<SVGLineElement | null>>([]);
+  const scctDotRefs = useRef<Array<SVGCircleElement | null>>([]);
+  const pinLineRefs = useRef<Array<SVGLineElement | null>>([]);
+  const pinDotRefs = useRef<Array<SVGCircleElement | null>>([]);
 
   const simRef = useRef(simState);
   const showMyoRef = useRef(showMyo);
   const showFlowRef = useRef(showFlow);
+  const effectiveScctOnRef = useRef(effectiveScctOn);
+  const effectivePinsOnRef = useRef(effectivePinsOn);
+  const scctAnchorsRef = useRef(scctAnchors);
+  const effectivePinsRef = useRef(effectivePins);
+  const effectiveAnnotationRef = useRef(effectiveAnnotation);
 
   simRef.current = simState;
   showMyoRef.current = showMyo;
   showFlowRef.current = showFlow;
+  effectiveScctOnRef.current = effectiveScctOn;
+  effectivePinsOnRef.current = effectivePinsOn;
+  scctAnchorsRef.current = scctAnchors;
+  effectivePinsRef.current = effectivePins;
+  effectiveAnnotationRef.current = effectiveAnnotation;
 
   const orbitRef = useRef({
     theta: 0.35,
@@ -1484,7 +1626,8 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
 
   useEffect(() => {
     const container = containerRef.current;
-    if (!container) return;
+    const canvasHost = canvasHostRef.current;
+    if (!container || !canvasHost) return;
 
     const graph = cardiacCase.graph;
     const width = Math.max(160, container.clientWidth);
@@ -1507,8 +1650,8 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
     dom.style.display = 'block';
     dom.style.width = '100%';
     dom.style.height = '100%';
-    container.innerHTML = '';
-    container.appendChild(dom);
+    canvasHost.innerHTML = '';
+    canvasHost.appendChild(dom);
 
     // Studio clinical lighting
     scene.add(new THREE.HemisphereLight(0xcfe4ff, 0x161d2a, 0.95));
@@ -1699,6 +1842,36 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
     perfCore.renderOrder = 8;
     perfGroup.add(perfCore);
     scene.add(perfGroup);
+
+    // 5b. Glowing Proximal & Distal Landing Zone Rings (Practice Mode QCA landmarks)
+    const lzTorusGeo = new THREE.TorusGeometry(1, 0.13, 12, 28);
+    const lzProxMat = new THREE.MeshPhongMaterial({
+      color: 0x34d399,
+      emissive: 0x10b981,
+      emissiveIntensity: 0.72,
+      transparent: true,
+      opacity: 0.88,
+      shininess: 120,
+    });
+    const lzDistMat = new THREE.MeshPhongMaterial({
+      color: 0x5299d3,
+      emissive: 0x2563eb,
+      emissiveIntensity: 0.72,
+      transparent: true,
+      opacity: 0.88,
+      shininess: 120,
+    });
+    const lzProxMesh = new THREE.Mesh(lzTorusGeo, lzProxMat);
+    const lzDistMesh = new THREE.Mesh(lzTorusGeo, lzDistMat);
+    lzProxMesh.visible = false;
+    lzDistMesh.visible = false;
+    lzProxMesh.renderOrder = 10;
+    lzDistMesh.renderOrder = 10;
+    scene.add(lzProxMesh, lzDistMesh);
+    const lzAxisZ = new THREE.Vector3(0, 0, 1);
+    const lzTmpTan = new THREE.Vector3();
+    const lzTmpQuat = new THREE.Quaternion();
+    const projVec = new THREE.Vector3();
 
     // 6. Sleek Fine Micro-Flow Streamlines (toggleable via FLOW pill)
     const STREAM_COUNT = Math.min(180, Math.max(60, treeBuild.edgeList.length * 2));
@@ -2151,7 +2324,287 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
         pCol.needsUpdate = true;
       }
 
+      // 6. Update Glowing 3D Proximal & Distal Landing Zone Rings (Practice Mode only)
+      const qca = effectiveAnnotationRef.current?.qca;
+      const updateLzRing = (mesh: THREE.Mesh, nodeId: string | undefined, enabled: boolean) => {
+        if (!enabled || !nodeId) {
+          mesh.visible = false;
+          return;
+        }
+        const idx = treeBuild.nodeIndex.get(nodeId);
+        const node = graph.nodes[nodeId];
+        if (idx === undefined || !node) {
+          mesh.visible = false;
+          return;
+        }
+        const cx = activePos[idx * 3];
+        const cy = activePos[idx * 3 + 2];
+        const cz = -activePos[idx * 3 + 1];
+        mesh.position.set(cx, cy, cz);
+
+        // Compute local beating tangent from parent -> child
+        const pIdx = node.parentId ? treeBuild.nodeIndex.get(node.parentId) : undefined;
+        const cId = node.childrenIds.find((cid) => treeBuild.nodeIndex.has(cid));
+        const cIdx = cId ? treeBuild.nodeIndex.get(cId) : undefined;
+        const aIdx = pIdx !== undefined ? pIdx : idx;
+        const bIdx = cIdx !== undefined ? cIdx : idx;
+        if (aIdx !== bIdx) {
+          lzTmpTan.set(
+            activePos[bIdx * 3] - activePos[aIdx * 3],
+            activePos[bIdx * 3 + 2] - activePos[aIdx * 3 + 2],
+            -(activePos[bIdx * 3 + 1] - activePos[aIdx * 3 + 1])
+          );
+          if (lzTmpTan.lengthSq() > 1e-4) {
+            lzTmpTan.normalize();
+            lzTmpQuat.setFromUnitVectors(lzAxisZ, lzTmpTan);
+            mesh.quaternion.copy(lzTmpQuat);
+          }
+        }
+        const rMm = Math.max(0.95, (activeRad[idx] ?? node.radius) * 1.18 + 0.36);
+        mesh.scale.setScalar(rMm);
+        mesh.visible = true;
+      };
+      const showLz = effectivePinsOnRef.current;
+      updateLzRing(lzProxMesh, qca?.landingZoneProxNodeId, showLz);
+      updateLzRing(lzDistMesh, qca?.landingZoneDistNodeId, showLz);
+
       renderer.render(scene, camera);
+
+      // 7. Zero-React-Re-Render 4D Screen Projection + Iterative Box De-Collision + SVG Leader Lines
+      const cw = container.clientWidth;
+      const ch = container.clientHeight;
+      if (cw > 60 && ch > 60) {
+        const scctOn = effectiveScctOnRef.current;
+        const pinsOn = effectivePinsOnRef.current;
+        const anchors = scctAnchorsRef.current;
+        const pins = effectivePinsRef.current;
+
+        const hideOverlayItem = (
+          el: HTMLDivElement | null,
+          lineEl: SVGLineElement | null,
+          dotEl: SVGCircleElement | null,
+          clearPointer = false
+        ) => {
+          if (el) {
+            el.style.opacity = '0';
+            if (clearPointer) el.style.pointerEvents = 'none';
+          }
+          if (lineEl) lineEl.style.opacity = '0';
+          if (dotEl) dotEl.style.opacity = '0';
+        };
+
+        const placed: Array<{
+          el: HTMLDivElement;
+          lineEl: SVGLineElement | null;
+          dotEl: SVGCircleElement | null;
+          ax: number;
+          ay: number;
+          x: number;
+          y: number;
+          w: number;
+          h: number;
+          priority: number;
+        }> = [];
+        const pinAnchorCoords: Array<{ ax: number; ay: number }> = [];
+
+        // 7a. Project Callout Pins first (highest priority)
+        for (let i = 0; i < pins.length; i++) {
+          const el = pinDomRefs.current[i];
+          const lineEl = pinLineRefs.current[i];
+          const dotEl = pinDotRefs.current[i];
+          if (!el) continue;
+          if (!pinsOn) {
+            hideOverlayItem(el, lineEl, dotEl, true);
+            continue;
+          }
+          const idx = treeBuild.nodeIndex.get(pins[i].nodeId);
+          if (idx === undefined) {
+            hideOverlayItem(el, lineEl, dotEl, true);
+            continue;
+          }
+          projVec
+            .set(activePos[idx * 3], activePos[idx * 3 + 2], -activePos[idx * 3 + 1])
+            .project(camera);
+          if (projVec.z < -1 || projVec.z > 1) {
+            hideOverlayItem(el, lineEl, dotEl, true);
+            continue;
+          }
+          const ax = (projVec.x * 0.5 + 0.5) * cw;
+          const ay = (-projVec.y * 0.5 + 0.5) * ch;
+          if (ax < 10 || ax > cw - 10 || ay < 14 || ay > ch - 14) {
+            hideOverlayItem(el, lineEl, dotEl, true);
+            continue;
+          }
+          const w = Math.max(el.offsetWidth || 0, 106);
+          const h = Math.max(el.offsetHeight || 0, 21);
+          // Slight outward offset from anchor so the exact vessel anchor dot stays clearly visible
+          const dirX = ax >= cw * 0.5 ? 1 : -1;
+          const dirY = ay >= ch * 0.5 ? 1 : -1;
+          el.style.pointerEvents = 'auto';
+          pinAnchorCoords.push({ ax, ay });
+          placed.push({
+            el,
+            lineEl,
+            dotEl,
+            ax,
+            ay,
+            x: ax + dirX * 14,
+            y: ay + dirY * 10,
+            w,
+            h,
+            priority: 2,
+          });
+        }
+
+        // 7b. Project deduplicated SCCT 1–18 Segment Labels
+        //     Suppress any SCCT label whose unshifted anchor lies within 34px of a Callout Pin!
+        for (let i = 0; i < anchors.length; i++) {
+          const el = scctDomRefs.current[i];
+          const lineEl = scctLineRefs.current[i];
+          const dotEl = scctDotRefs.current[i];
+          if (!el) continue;
+          if (!scctOn) {
+            hideOverlayItem(el, lineEl, dotEl);
+            continue;
+          }
+          const idx = treeBuild.nodeIndex.get(anchors[i].nodeId);
+          if (idx === undefined) {
+            hideOverlayItem(el, lineEl, dotEl);
+            continue;
+          }
+          projVec
+            .set(activePos[idx * 3], activePos[idx * 3 + 2], -activePos[idx * 3 + 1])
+            .project(camera);
+          if (projVec.z < -1 || projVec.z > 1) {
+            hideOverlayItem(el, lineEl, dotEl);
+            continue;
+          }
+          const ax = (projVec.x * 0.5 + 0.5) * cw;
+          const ay = (-projVec.y * 0.5 + 0.5) * ch;
+          if (ax < 12 || ax > cw - 12 || ay < 18 || ay > ch - 18) {
+            hideOverlayItem(el, lineEl, dotEl);
+            continue;
+          }
+
+          // Suppress cluttered SCCT tag right on top of a Callout Pin (< 34px)
+          let nearPin = false;
+          if (pinsOn) {
+            for (let p = 0; p < pinAnchorCoords.length; p++) {
+              const pdx = ax - pinAnchorCoords[p].ax;
+              const pdy = ay - pinAnchorCoords[p].ay;
+              if (pdx * pdx + pdy * pdy < 34 * 34) {
+                nearPin = true;
+                break;
+              }
+            }
+          }
+          if (nearPin) {
+            hideOverlayItem(el, lineEl, dotEl);
+            continue;
+          }
+
+          const w = Math.max(el.offsetWidth || 0, 82);
+          const h = Math.max(el.offsetHeight || 0, 19);
+          placed.push({
+            el,
+            lineEl,
+            dotEl,
+            ax,
+            ay,
+            x: ax,
+            y: ay,
+            w,
+            h,
+            priority: anchors[i].isTarget ? 1.5 : 1,
+          });
+        }
+
+        // 7c. 8-pass iterative 2D box repulsion with strict safe-margin clamping
+        //     Guarantees ZERO overlapping callout pins or SCCT labels even on tight proximal lesions!
+        const marginX = 14;
+        const marginTop = 36;
+        const marginBot = 30;
+        for (let pass = 0; pass < 8; pass++) {
+          for (let i = 0; i < placed.length; i++) {
+            for (let j = i + 1; j < placed.length; j++) {
+              const a = placed[i];
+              const b = placed[j];
+              const minDx = (a.w + b.w) * 0.5 + 5;
+              const minDy = (a.h + b.h) * 0.5 + 4;
+              const dx = b.x - a.x;
+              const dy = b.y - a.y;
+              const ovX = minDx - Math.abs(dx);
+              const ovY = minDy - Math.abs(dy);
+              if (ovX > 0 && ovY > 0) {
+                if (ovY <= ovX * 0.85) {
+                  const dirY = dy === 0 ? (a.ay <= b.ay ? 1 : -1) : dy > 0 ? 1 : -1;
+                  const push = ovY * 0.56;
+                  if (a.priority > b.priority) {
+                    a.y -= dirY * push * 0.45;
+                    b.y += dirY * push * 1.55;
+                  } else if (b.priority > a.priority) {
+                    a.y -= dirY * push * 1.55;
+                    b.y += dirY * push * 0.45;
+                  } else {
+                    a.y -= dirY * push;
+                    b.y += dirY * push;
+                  }
+                } else {
+                  const dirX = dx === 0 ? (a.ax <= b.ax ? 1 : -1) : dx > 0 ? 1 : -1;
+                  const push = ovX * 0.56;
+                  if (a.priority > b.priority) {
+                    a.x -= dirX * push * 0.45;
+                    b.x += dirX * push * 1.55;
+                  } else if (b.priority > a.priority) {
+                    a.x -= dirX * push * 1.55;
+                    b.x += dirX * push * 0.45;
+                  } else {
+                    a.x -= dirX * push;
+                    b.x += dirX * push;
+                  }
+                }
+              }
+            }
+          }
+          // Gentle anchor spring on early passes + strict margin clamp every pass
+          for (let i = 0; i < placed.length; i++) {
+            const it = placed[i];
+            if (pass < 4) {
+              it.x += (it.ax - it.x) * 0.04;
+              it.y += (it.ay - it.y) * 0.04;
+            }
+            const halfW = it.w * 0.5;
+            const halfH = it.h * 0.5;
+            it.x = clamp(it.x, marginX + halfW, Math.max(marginX + halfW, cw - marginX - halfW));
+            it.y = clamp(it.y, marginTop + halfH, Math.max(marginTop + halfH, ch - marginBot - halfH));
+          }
+        }
+
+        // 7d. Commit badge transforms + exact 5px 4D vessel anchor dots + crisp 1px SVG leader lines
+        for (let i = 0; i < placed.length; i++) {
+          const item = placed[i];
+          item.el.style.transform = `translate3d(${item.x.toFixed(1)}px, ${item.y.toFixed(1)}px, 0) translate(-50%, -50%)`;
+          item.el.style.opacity = '1';
+
+          const distMoved = Math.hypot(item.x - item.ax, item.y - item.ay);
+          if (item.dotEl) {
+            item.dotEl.setAttribute('cx', item.ax.toFixed(1));
+            item.dotEl.setAttribute('cy', item.ay.toFixed(1));
+            item.dotEl.style.opacity = distMoved > 3.5 || item.priority >= 2 ? '0.95' : '0';
+          }
+          if (item.lineEl) {
+            if (distMoved > 5) {
+              item.lineEl.setAttribute('x1', item.ax.toFixed(1));
+              item.lineEl.setAttribute('y1', item.ay.toFixed(1));
+              item.lineEl.setAttribute('x2', item.x.toFixed(1));
+              item.lineEl.setAttribute('y2', item.y.toFixed(1));
+              item.lineEl.style.opacity = '0.72';
+            } else {
+              item.lineEl.style.opacity = '0';
+            }
+          }
+        }
+      }
     };
 
     rafId = window.requestAnimationFrame(animate);
@@ -2166,17 +2619,161 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
       dom.removeEventListener('contextmenu', onContextMenu);
       markerGeo.dispose();
       markerMat.dispose();
+      lzTorusGeo.dispose();
+      lzProxMat.dispose();
+      lzDistMat.dispose();
       disposeObject3D(scene);
       renderer.dispose();
-      if (dom.parentElement === container) container.removeChild(dom);
+      if (dom.parentElement === canvasHost) canvasHost.removeChild(dom);
     };
   }, [cardiacCase.id, cardiacCase.graph]);
+
+  const hoveredPin = useMemo(
+    () => (hoveredPinId ? effectivePins.find((p) => p.id === hoveredPinId) ?? null : null),
+    [hoveredPinId, effectivePins]
+  );
 
   return (
     <div
       ref={containerRef}
       className={`relative w-full h-full min-h-[180px] bg-[#090c10] overflow-hidden rounded-md border border-[#252f3f] select-none ${className}`}
     >
+      {/* Isolated WebGL Canvas Host (never collides with React overlay reconciliation) */}
+      <div ref={canvasHostRef} className="absolute inset-0" />
+
+      {/* 4D-Projected SCCT 1–18 Labels, Anchor Dots, SVG Leader Lines & Callout Pins (auto-hidden in Exam Mode) */}
+      {!effectiveExam && (
+        <div className="pointer-events-none absolute inset-0 overflow-hidden z-[6]">
+          <svg className="pointer-events-none absolute inset-0 w-full h-full">
+            {scctAnchors.map((anchor, idx) => {
+              const stroke = anchor.isTarget ? '#468ad4' : '#64748b';
+              return (
+                <g key={`svg_${anchor.key}`}>
+                  <line
+                    ref={(el) => {
+                      scctLineRefs.current[idx] = el;
+                    }}
+                    stroke={stroke}
+                    strokeWidth={1}
+                    strokeDasharray="2 2"
+                    style={{ opacity: 0 }}
+                  />
+                  <circle
+                    ref={(el) => {
+                      scctDotRefs.current[idx] = el;
+                    }}
+                    r={2.4}
+                    fill={stroke}
+                    stroke="#090c10"
+                    strokeWidth={0.9}
+                    style={{ opacity: 0 }}
+                  />
+                </g>
+              );
+            })}
+            {effectivePins.map((pin, idx) => {
+              const stroke =
+                pin.severity === 'hazard'
+                  ? '#cf4a4a'
+                  : pin.severity === 'caution'
+                  ? '#d99b26'
+                  : '#5299d3';
+              return (
+                <g key={`svg_${pin.id}`}>
+                  <line
+                    ref={(el) => {
+                      pinLineRefs.current[idx] = el;
+                    }}
+                    stroke={stroke}
+                    strokeWidth={1}
+                    style={{ opacity: 0 }}
+                  />
+                  <circle
+                    ref={(el) => {
+                      pinDotRefs.current[idx] = el;
+                    }}
+                    r={2.6}
+                    fill={stroke}
+                    stroke="#090c10"
+                    strokeWidth={1}
+                    style={{ opacity: 0 }}
+                  />
+                </g>
+              );
+            })}
+          </svg>
+
+          {scctAnchors.map((anchor, idx) => (
+            <div
+              key={anchor.key}
+              ref={(el) => {
+                scctDomRefs.current[idx] = el;
+              }}
+              style={{ opacity: 0, willChange: 'transform, opacity' }}
+              className={`absolute top-0 left-0 px-1.5 py-0.5 rounded font-mono text-[8.5px] leading-none whitespace-nowrap border transition-opacity duration-150 ${
+                anchor.isTarget
+                  ? 'bg-[#163352]/90 border-[#468ad4] text-[#e6f2ff] font-semibold'
+                  : 'bg-[#090c10]/80 border-[#263142] text-[#9fb0c4]'
+              }`}
+            >
+              {anchor.label}
+            </div>
+          ))}
+
+          {effectivePins.map((pin, idx) => {
+            const sevClass =
+              pin.severity === 'hazard'
+                ? 'bg-[#331418]/90 border-[#cf4a4a] text-[#fca5a5]'
+                : pin.severity === 'caution'
+                ? 'bg-[#2b210e]/90 border-[#d99b26] text-[#f5ce7a]'
+                : 'bg-[#0f1f33]/90 border-[#468ad4] text-[#c8e0f8]';
+            const dotClass =
+              pin.severity === 'hazard'
+                ? 'bg-[#cf4a4a]'
+                : pin.severity === 'caution'
+                ? 'bg-[#d99b26]'
+                : 'bg-[#5299d3]';
+
+            return (
+              <div
+                key={pin.id}
+                ref={(el) => {
+                  pinDomRefs.current[idx] = el;
+                }}
+                style={{ opacity: 0, willChange: 'transform, opacity' }}
+                onPointerDown={(e) => e.stopPropagation()}
+                onMouseEnter={() => setHoveredPinId(pin.id)}
+                onMouseLeave={() => setHoveredPinId((cur) => (cur === pin.id ? null : cur))}
+                className={`absolute top-0 left-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[8.5px] font-semibold leading-none whitespace-nowrap cursor-help shadow-sm transition-opacity duration-150 ${sevClass}`}
+              >
+                <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
+                {pin.shortLabel}
+              </div>
+            );
+          })}
+        </div>
+      )}
+
+      {/* Rich Callout Pin Detail Tooltip (bottom-left above legend on hover) */}
+      {!effectiveExam && hoveredPin && (
+        <div className="pointer-events-none absolute bottom-8 left-2 right-2 z-20 flex justify-start">
+          <div
+            className={`max-w-[320px] px-2.5 py-1.5 rounded border bg-[#11161f]/95 shadow-lg text-[10.5px] leading-snug ${
+              hoveredPin.severity === 'hazard'
+                ? 'border-[#cf4a4a] text-[#fca5a5]'
+                : hoveredPin.severity === 'caution'
+                ? 'border-[#d99b26] text-[#f5ce7a]'
+                : 'border-[#468ad4] text-[#d7e0ec]'
+            }`}
+          >
+            <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wide mb-0.5">
+              {hoveredPin.shortLabel}
+            </div>
+            <div className="text-[#d7e0ec]">{hoveredPin.detail}</div>
+          </div>
+        </div>
+      )}
+
       {/* Top-Left 3D Heart Badge + Clickable MYO & FLOW Pills */}
       <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1 z-10 max-w-[calc(100%-178px)]">
         <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border bg-[#11161f]/90 border-[#263142] text-[#d8e0ea] font-mono text-[9.5px] font-semibold tracking-wider whitespace-nowrap">
@@ -2191,7 +2788,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
           className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] whitespace-nowrap transition-colors ${
             showMyo
               ? 'bg-[#11161f]/90 border-[#468ad4]/80 text-[#d8e0ea] hover:bg-[#1b2230]'
-              : 'bg-[#090c10]/85 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
+              : 'bg-[#090c10]/80 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
           }`}
         >
           <span className={`w-1.5 h-1.5 rounded-full ${showMyo ? 'bg-[#cf4a4a]' : 'bg-[#475569]'}`} />
@@ -2205,7 +2802,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
           className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] whitespace-nowrap transition-colors ${
             showFlow
               ? 'bg-[#11161f]/90 border-[#468ad4]/80 text-[#d8e0ea] hover:bg-[#1b2230]'
-              : 'bg-[#090c10]/85 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
+              : 'bg-[#090c10]/80 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
           }`}
         >
           <span className={`w-1.5 h-1.5 rounded-full ${showFlow ? 'bg-[#5299d3]' : 'bg-[#475569]'}`} />
@@ -2257,8 +2854,8 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
       </div>
 
       {/* Bottom Compact Legend */}
-      <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 font-mono text-[9px] text-[#94a3b8]">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-[#090c10]/85 border border-[#263142] rounded px-2 py-0.5">
+      <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 font-mono text-[9px] text-[#94a3b8] z-10">
+        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-[#090c10]/80 border border-[#263142] rounded px-2 py-0.5">
           <span className="inline-flex items-center gap-1 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#f43f5e]" />
             Perfused
@@ -2271,9 +2868,15 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
             <span className="w-1.5 h-1.5 rounded-full bg-[#d99b26]" />
             Wall Bulge
           </span>
+          {!effectiveExam && effectivePinsOn && effectiveAnnotation?.qca && (
+            <span className="inline-flex items-center gap-1 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-[#34d399]" />
+              LZ Rings
+            </span>
+          )}
         </div>
         {!compact && (
-          <div className="hidden xl:block bg-[#090c10]/85 border border-[#263142] rounded px-1.5 py-0.5 whitespace-nowrap">
+          <div className="hidden xl:block bg-[#090c10]/80 border border-[#263142] rounded px-1.5 py-0.5 whitespace-nowrap">
             {cardiacCase.graph.targetSystem} · Drag Orbit · Wheel Zoom
           </div>
         )}

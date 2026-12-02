@@ -1,9 +1,11 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, Film, RotateCcw } from 'lucide-react';
+import { AlertTriangle, Film, MapPin, RotateCcw } from 'lucide-react';
 import {
+  AnatomicalCalloutPin,
   CardiacCArmAngles,
   CardiacCase,
   CardiacSimulationState,
+  LesionClinicalAnnotation,
 } from '../types/coronary';
 import {
   createCardiacCamera,
@@ -21,6 +23,9 @@ export interface CardiacFluoroViewportProps {
   replayFrameUrl?: string | null;
   replayLabel?: string;
   onExitReplay?: () => void;
+  calloutPins?: AnatomicalCalloutPin[];
+  lesionAnnotation?: LesionClinicalAnnotation;
+  showCalloutPins?: boolean;
   className?: string;
 }
 
@@ -36,23 +41,44 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
   replayFrameUrl = null,
   replayLabel,
   onExitReplay,
+  calloutPins,
+  lesionAnnotation,
+  showCalloutPins,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const captureCanvasRef = useRef<HTMLCanvasElement | null>(null);
+  // Defaults OFF so native monochrome cardiac cine stays pristine; user clicks Pins pill to inspect!
+  const [pinsVisible, setPinsVisible] = useState(Boolean(showCalloutPins));
+
+  useEffect(() => {
+    if (showCalloutPins !== undefined) {
+      setPinsVisible(showCalloutPins);
+    }
+  }, [showCalloutPins]);
+
+  const effectivePins = calloutPins ?? cardiacCase.calloutPins ?? [];
+  const effectiveAnnotation = lesionAnnotation ?? cardiacCase.lesionAnnotation;
+  const effectivePinsOn = !simState.examMode && pinsVisible;
 
   const simRef = useRef(simState);
   const caseRef = useRef(cardiacCase);
   const onChangeCArmRef = useRef(onChangeCArm);
   const onCaptureRef = useRef(onCaptureCineFrame);
   const replayUrlRef = useRef(replayFrameUrl);
+  const pinsOnRef = useRef(effectivePinsOn);
+  const pinsListRef = useRef(effectivePins);
+  const annotationRef = useRef(effectiveAnnotation);
 
   simRef.current = simState;
   caseRef.current = cardiacCase;
   onChangeCArmRef.current = onChangeCArm;
   onCaptureRef.current = onCaptureCineFrame;
   replayUrlRef.current = replayFrameUrl;
+  pinsOnRef.current = effectivePinsOn;
+  pinsListRef.current = effectivePins;
+  annotationRef.current = effectiveAnnotation;
 
   const [tubeTelemetry, setTubeTelemetry] = useState<{ kVp: number; mA: number; gpu: boolean }>({
     kVp: 78,
@@ -143,6 +169,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
         Math.round(curSim.lesion.percentDiameterStenosis),
         curSim.complications.vasospasm.active ? Math.round(curSim.complications.vasospasm.severity * 20) : 0,
         perf.active ? `${perf.sealed ? 1 : 0}:${Math.round(perf.extravasationMl * 4)}` : '0',
+        pinsOnRef.current ? 1 : 0,
       ].join('|');
     };
 
@@ -176,7 +203,11 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
 
       ctx.save();
       ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-      const res = renderThoracicFluoroFrame(ctx, cssW, cssH, curCase, curSim);
+      const res = renderThoracicFluoroFrame(ctx, cssW, cssH, curCase, curSim, {
+        showPins: pinsOnRef.current,
+        calloutPins: pinsListRef.current,
+        lesionAnnotation: annotationRef.current,
+      });
       ctx.restore();
 
       if (nowMs - lastTelemetryMs > 180) {
@@ -435,10 +466,48 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
               BLIND EXAM
             </span>
           )}
+
+          {!simState.examMode && !replayFrameUrl && (effectivePins.length > 0 || effectiveAnnotation?.qca) && (
+            <button
+              type="button"
+              onPointerDown={(e) => e.stopPropagation()}
+              onClick={() => setPinsVisible((v) => !v)}
+              title={
+                pinsVisible
+                  ? 'Hide Landing Zone brackets & anatomical pins on fluoroscopy'
+                  : 'Show Prox/Dist Landing Zone brackets & anatomical pins on fluoroscopy'
+              }
+              className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] tracking-wide transition-colors ${
+                pinsVisible
+                  ? 'bg-[#163352]/90 border-[#468ad4] text-[#e6f2ff]'
+                  : 'bg-[#11161f]/90 border-[#2c384b] text-[#9bb0ca] hover:text-[#e2e8f0] hover:border-[#3c4d66]'
+              }`}
+            >
+              <MapPin className="w-2.5 h-2.5" />
+              Pins
+            </button>
+          )}
         </div>
         <div className="inline-block self-start bg-[#090c10]/80 border border-[#252f3f]/80 px-1.5 py-0.5 rounded font-mono text-[10px] text-[#d7e0ec]">
-          {cardiacCase.shortTitle} · {cardiacCase.patientAge}
-          {cardiacCase.patientSex} · {cardiacCase.recommendedGuide}
+          {simState.examMode ? (
+            <>
+              {cardiacCase.patientAge}
+              {cardiacCase.patientSex} · {cardiacCase.recommendedGuide}
+            </>
+          ) : cardiacCase.patientProfile?.caseCode || effectiveAnnotation?.scctLabel ? (
+            <>
+              {cardiacCase.patientProfile?.caseCode ?? cardiacCase.shortTitle}
+              {effectiveAnnotation?.scctLabel ? ` · ${effectiveAnnotation.scctLabel}` : ''}
+              {cardiacCase.provenance?.repositoryLabel
+                ? ` · ${cardiacCase.provenance.repositoryLabel}`
+                : ''}
+            </>
+          ) : (
+            <>
+              {cardiacCase.shortTitle} · {cardiacCase.patientAge}
+              {cardiacCase.patientSex} · {cardiacCase.recommendedGuide}
+            </>
+          )}
         </div>
       </div>
 

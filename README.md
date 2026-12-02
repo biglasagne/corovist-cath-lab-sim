@@ -1,15 +1,15 @@
 # CoroVIST — Cardiac Cath Lab Angiography, Physiology & PCI Simulator
 
-Medical-grade, browser-based **interventional cardiology cath lab simulator** powered by **WebGL2 4D beating thoracic cineangiography**, **real-time GE Mac-Lab hemodynamics (`ECG`, `Ao`, `Pd`, `iFR`, `FFR`)**, **`40 MHz HD-IVUS` & `1310 nm FD-OCT`**, ***StentBoost Live***, a tactile **`0–22 ATM` Indeflator**, and a smooth **Fresnel glass 3D Beating Heart**.
+Medical-grade, browser-based **interventional cardiology cath lab simulator** powered by **12 audited real human CT coronary anatomies** (*ImageCAS-X v3* CC BY 4.0 & *SimVascular VMR*), **100% browser-local Upcoming Case Rehearsal** (`.vtp`/`.vtk`/`.stl`/`.obj`, `.nii.gz`/`.dcm` 3-plane Cardiac CTA MPR tracer, 2D diagnostic angiogram 6F QCA caliper unprojector, and 60-Second Case Builder), **WebGL2 4D beating thoracic cineangiography**, **real-time GE Mac-Lab hemodynamics (`ECG`, `Ao`, `Pd`, `iFR`, `FFR`)**, **`40 MHz HD-IVUS` & `1310 nm FD-OCT`**, ***StentBoost Live***, and a tactile **`0–22 ATM` Indeflator**.
 
-![CoroVIST Cardiac Cath Lab showing native 15 fps WebGL2 beating thoracic cineangiography, GE Mac-Lab strip, and smooth Fresnel glass 3D Beating Heart](public/docs/screenshots/02-cath-lab-cine-maclab.png)
+![CoroVIST v2.0 Case and Pre-Op Studio showing the 12-case real human coronary library, SYNTAX I / Fujino / QCA / eGFR scores, Lead II ECG, and 4D beating coronary tree with SCCT 1-18 labels and callout pins](public/docs/screenshots/01-case-prep-preop.png)
 
 ---
 
 ## Live App & Public User Manual
 
 - **Live Cardiac Cath Lab Simulator:** [**https://biglasagne.github.io/corovist-cath-lab-sim/**](https://biglasagne.github.io/corovist-cath-lab-sim/)
-- **Interactive Illustrated User Manual (Web):** [**https://biglasagne.github.io/corovist-cath-lab-sim/docs/**](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)
+- **Interactive Illustrated User Manual (Web, 17 screenshots):** [**https://biglasagne.github.io/corovist-cath-lab-sim/docs/**](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)
 - **In-Repo User Manual (Markdown):** [**`docs/USER_MANUAL.md`**](docs/USER_MANUAL.md)
 
 ---
@@ -18,12 +18,12 @@ Medical-grade, browser-based **interventional cardiology cath lab simulator** po
 
 | Pillar | Capabilities |
 | :--- | :--- |
-| **5 ACC / SCAI Clinical Cases** | Anterior STEMI (Proximal LAD 100%, `TIMI 0`), Calcific `270°` Mid-LAD (`FFR 0.63`), Inferior STEMI (Mid-RCA 98%, `12.5 mm` C-loop swing), Medina `1,1,1` LAD/D1 Bifurcation, and Borderline `58%` LCx/OM1 Physiology Deferral (`FFR 0.86` → OMT) |
-| **WebGL2 4D Beating Thoracic Cine & DCR** | Native unsubtracted `7.5 f/s` Fluoro (with true hospital **Last Image Hold**) & `15 f/s` Cine over beating LV shadow, curved 3D ribs, thoracic spine (LAO right / RAO left), breathing diaphragm (**Breath-Hold `H`**), seamless liquid-ink coronary contrast, 6 one-click working views (`Spider` → `AP Cran`), and ECG-gated **Dynamic Coronary Roadmap (DCR)** |
-| **GE Mac-Lab Hemodynamics & Physiology** | Live `25 mm/s` scrolling `Lead II ECG` (acute STEMI ST↑ resolving post-PCI, PVCs, adenosine AV pause), `Ao` & `Pd` traces, shaded **iFR Wave-Free Period (`≤ 0.89`)**, Young–Tsai hyperemic **`FFR ≤ 0.80`** (`IC Adenosine`), and flashing **Ostial Damping / Ventricularization** alarms |
-| **Intravascular Imaging & *StentBoost Live*** | Switchable **`40 MHz HD-IVUS`** (calcific acoustic shadow, MLA/RVD pullback), **`1310 nm FD-OCT`** (contrast blood flush, malapposed strut shadows), and **`3×` marker-locked *StentBoost Live*** exposing calcific under-expansion (`~74%`) before NC fracture (`99%`) |
-| **Endoluminal 4D PCI Physics & Complications** | Zero-wall-escape 4D comoving `0.014″` J-tip wire + wall tenting, `6F EBU 3.5 / JL4 / JR4` ostial seating & kick-out, `0–22 ATM` Indeflator compliance + calcific dog-boning & NC calcium fracture, plus **Damping**, **Vasospasm (`IC NTG`)**, **STEMI No-Reflow (`IC Adenosine`)**, **Ellis III Perforation Tamponade**, and **Prolonged Ischemia** |
-| **Assessment, ALARA & Audio** | Live 5-case **Auto Demo (`P`)**, **Fellowship Blind Exam Mode**, procedural WebAudio cath-lab soundscape, ACC/SCAI 7-benchmark Debrief with **`18×9` ALARA Thoracic Skin-Dose Heatmap**, **Export PDF**, and **DICOM-SR JSON** |
+| **12 Real Annotated Human Coronary Cases** | Extracted from peer-reviewed open-access **ImageCAS-X v3** (CC BY 4.0, DTU/Rigshospitalet) & **SimVascular VMR** (Stanford/NIH) cardiac CT datasets in native DICOM LPS mm: Anterior STEMI (`ICX-001`), Calcific 270° Mid-LAD (`ICX-003`), Dominant RCA STEMI (`ICX-025`), Medina `1,1,1` LAD/D1 (`ICX-016`), Left-Dom Borderline LCx Deferral (`ICX-326`), Left-Dom LM Trifurcation (`ICX-668`), Co-Dom Multi-Vessel LAD (`ICX-043`), Calcific Mid-RCA `J-CTO 3` (`ICX-056`), Shepherd's Crook RCA (`ICX-007`), **Post-CABG SVG + Patent LIMA** (`VMR-0076`), **Adult Kawasaki 20.2 mm Giant Aneurysm** (`VMR-0074`), and **Normal Full-Aorta 24-Branch CT** (`VMR-0066`) |
+| **SCCT 18-Segment Labels & Clinical Scores** | Every vessel carries canonical **AHA/SCCT 1–18 segment codes**, dominance-adjusted **SYNTAX I** breakdowns, **Fujino OCT calcium scores (`0–4`)**, **J-CTO (`0–5`)**, **ACC/AHA class**, **QCA proximal/distal landing zones**, glowing 3D LZ rings, zero-overlap 4D Callout Pins (auto-hidden in Blind Exam Mode), and **Mehran `3× eGFR` renal contrast ceilings** |
+| **Practice Your Upcoming Case (`100% Local`)** | Rehearse tomorrow's specific patient with **zero PHI upload**: import **3D meshes/centerlines** (`.vtp/.vtk/.stl/.obj` w/ auto `cm→mm` & `RAS→LPS`), **Cardiac CTA volumes** (`.nii/.nii.gz/.dcm` 3-plane MPR + coronary vesselness `Auto-Seed High-HU`), **2D diagnostic angiograms** (`.png/.jpg/.dcm` w/ 5F/6F/7F QCA caliper + 3D epicardial unprojection), or build in 60 seconds from **7 real human anatomy templates** (+ `Clone & Modify`, `localStorage` schedule, & `.corovist.json` sharing) |
+| **WebGL2 4D Beating Thoracic Cine & DCR** | Native unsubtracted `7.5 f/s` Fluoro (with true hospital **Last Image Hold**) & `15 f/s` Cine over beating LV shadow, curved 3D ribs, thoracic spine, breathing diaphragm (**Breath-Hold `H`**), tapered liquid-ink contrast (smooth even across 20 mm giant aneurysms & SVG grafts), 6 working views, and ECG-gated **Dynamic Coronary Roadmap (DCR)** |
+| **GE Mac-Lab, IVUS/OCT, StentBoost & PCI** | Live `25 mm/s` `Lead II ECG`, `Ao` & `Pd` traces, shaded **iFR (`≤ 0.89`)** & Young–Tsai hyperemic **`FFR ≤ 0.80`**, **`40 MHz HD-IVUS`**, **`1310 nm FD-OCT`**, **`3×` *StentBoost Live***, `0–22 ATM` Indeflator with calcific dog-boning & NC calcium fracture, `6F EBU 3.5 / JL4 / JR4 / AL1 / LIMA` guide mechanics, and 5 cath-lab complications + rescues |
+| **Assessment, ALARA & Audio** | Live **Auto Demo (`P`)** verified across all 12 real cases + imported cases, **Fellowship Blind Exam Mode**, procedural WebAudio soundscape, ACC/SCAI Debrief with **`18×9` ALARA Thoracic Skin-Dose Heatmap**, **Export PDF**, and **DICOM-SR JSON** |
 
 ---
 
@@ -32,15 +32,17 @@ Medical-grade, browser-based **interventional cardiology cath lab simulator** po
 ```bash
 npm install
 npm run dev      # Simulator at http://127.0.0.1:5174/ and Manual at /docs/
-npm test         # 22 unit tests across 3 suites (anatomy/kinematics, PCI/hemo, thoracic WebGL)
-npm run build    # Production bundle (dist/ + dist/docs/)
+npm test         # 28 unit & integration tests across 3 suites
+npm run build    # Production bundle (dist/ + dist/docs/ + dist/sample-imports/)
 ```
 
 ---
 
-## Architecture & Clinical Research
+## Real Open-Access Dataset Attribution & Research Docs
 
-- [`docs/RESEARCH_COMPETITORS_UX.md`](docs/RESEARCH_COMPETITORS_UX.md) — Benchmark analysis of Mentice VIST G7, Simbionix ANGIO Mentor, Philips Azurion, Siemens ARTIS icono, and GE Mac-Lab.
-- [`docs/RESEARCH_CARDIAC_PHYSICS.md`](docs/RESEARCH_CARDIAC_PHYSICS.md) — Quantitative 4D epicardial kinematics (Shechter 2004/2006), Kim (2010) diastolic coronary flow, Young–Tsai (1973) `FFR`/`iFR`, Fujino (2018) calcium scoring, and IVUS/OCT imaging physics.
+- **ImageCAS-X v3** (Bransby et al., DTU Compute / Rigshospitalet, 2026) — [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/) · DOI `10.5281/zenodo.23894668`
+- **SimVascular Vascular Model Repository (VMR)** (Wilson, Ortiz & Johnson, Stanford / NIH R01LM013120) — VMR Open Research & Development License
+- **ARCADE** (Popov et al., *Scientific Data*, 2024) — [CC0 1.0 Public Domain](https://creativecommons.org/publicdomain/zero/1.0/) · DOI `10.5281/zenodo.10390295`
+- [`docs/REAL_CORONARY_DATASETS_INVENTORY.md`](docs/REAL_CORONARY_DATASETS_INVENTORY.md) · [`docs/SPEC_REAL_CASES_AND_REHEARSAL.md`](docs/SPEC_REAL_CASES_AND_REHEARSAL.md) · [`docs/RESEARCH_COMPETITORS_UX.md`](docs/RESEARCH_COMPETITORS_UX.md) · [`docs/RESEARCH_CARDIAC_PHYSICS.md`](docs/RESEARCH_CARDIAC_PHYSICS.md)
 
-> **Disclaimer:** CoroVIST is a physics-based educational and training simulator and is not a certified medical device.
+> **Disclaimer:** CoroVIST is a physics-based educational and procedural rehearsal simulator and is not a certified medical device.

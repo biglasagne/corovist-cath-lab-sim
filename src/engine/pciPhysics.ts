@@ -31,6 +31,7 @@ import {
   captureDynamicRoadmapMask,
   clamp,
   computeOptimalCoronaryTorque,
+  getBaselinePatientVitals,
   getGraphNodeIndexMap,
   getLiveNodePosition,
   getLiveNodeRadius,
@@ -105,15 +106,18 @@ function parseStentSpecs(
   label: string,
   refDiameterMm: number,
 ): { diameterMm: number; lengthMm: number } {
+  const safeRvd = Number.isFinite(refDiameterMm) ? refDiameterMm : 3.0;
   const m = label.match(/(\d+(?:\.\d+)?)\s*[x×]\s*(\d+(?:\.\d+)?)/i);
   if (m) {
+    const parsedD = parseFloat(m[1]);
+    const parsedL = parseFloat(m[2]);
     return {
-      diameterMm: clamp(parseFloat(m[1]), 2.5, 4.0),
-      lengthMm: clamp(parseFloat(m[2]), 12, 34),
+      diameterMm: clamp(Number.isFinite(parsedD) ? parsedD : safeRvd, 2.0, 5.0),
+      lengthMm: clamp(Number.isFinite(parsedL) ? parsedL : 22, 10, 38),
     };
   }
   return {
-    diameterMm: clamp(Math.round(refDiameterMm * 4) / 4, 2.75, 3.5),
+    diameterMm: clamp(Math.round(safeRvd * 4) / 4, 2.0, 5.0),
     lengthMm: 22,
   };
 }
@@ -122,8 +126,13 @@ export function computeFreeBalloonDiameterMm(
   device: PciDeviceState,
   pressureAtm: number,
 ): number {
-  if (pressureAtm <= 0.5) return device.outerDiameterMm;
-  const dNom = device.nominalDiameterMm ?? 3.0;
+  const safeP = Number.isFinite(pressureAtm) ? pressureAtm : 0;
+  if (safeP <= 0.5) return device.outerDiameterMm;
+  const dNom = clamp(
+    Number.isFinite(device.nominalDiameterMm) ? (device.nominalDiameterMm as number) : 3.0,
+    1.5,
+    6.0,
+  );
   const pNom = device.nominalAtm ?? 12;
   const gamma =
     device.id === 'balloon'
@@ -134,9 +143,9 @@ export function computeFreeBalloonDiameterMm(
   const raw =
     dNom *
     (1 +
-      gamma * (pressureAtm - pNom) -
-      0.18 * Math.exp(-Math.max(0, pressureAtm - 1.5) / 2.4));
-  const ramp = clamp((pressureAtm - 0.5) / 2.0, 0, 1);
+      gamma * (safeP - pNom) -
+      0.18 * Math.exp(-Math.max(0, safeP - 1.5) / 2.4));
+  const ramp = clamp((safeP - 0.5) / 2.0, 0, 1);
   return Math.max(
     device.outerDiameterMm,
     device.outerDiameterMm + (raw - device.outerDiameterMm) * ramp,
@@ -144,7 +153,9 @@ export function computeFreeBalloonDiameterMm(
 }
 
 function getGuideBackupSupportN(modelName: string): number {
+  if (modelName.includes('AL1') || modelName.includes('AL')) return 1.15;
   if (modelName.includes('EBU')) return 1.05;
+  if (modelName.includes('LIMA')) return 0.72;
   if (modelName.includes('JL')) return 0.62;
   return 0.42; // JR4
 }
@@ -196,17 +207,25 @@ export function createInitialPciCoaxial(
   const targetPath = buildExtendedTargetPath(graph, cardiacCase.initialLesion.anchorNodeId);
   const ostiumNode: CoronaryNode =
     graph.nodes[graph.targetOstiumNodeId] ?? graph.nodes[graph.rootNodeId];
-  const ostiumArcMm = ostiumNode.arcLengthFromRoot;
+  const ostiumArcMm = Number.isFinite(ostiumNode.arcLengthFromRoot)
+    ? ostiumNode.arcLengthFromRoot
+    : 0;
   const lesionStartArc =
     cardiacCase.initialLesion.centerArcMm - cardiacCase.initialLesion.lengthMm * 0.5;
+  const maxTargetArc =
+    graph.nodes[targetPath[targetPath.length - 1]]?.arcLengthFromRoot ?? ostiumArcMm + 40;
 
   // Coaxial guide engagement just inside the ostium (~2.5 mm) so baseline cine works crisply,
   // while pushing +5 mm deep demonstrates authentic ostial damping -> ventricularization!
-  const guideInsertMm = ostiumArcMm + 2.5;
+  const guideInsertMm = clamp(
+    ostiumArcMm + 2.5,
+    0,
+    Math.max(ostiumArcMm + 1.5, maxTargetArc - 6),
+  );
   const wireInsertMm = clamp(
     Math.min(ostiumArcMm + 6.5, lesionStartArc - 5.0),
     ostiumArcMm + 2.0,
-    Math.max(ostiumArcMm + 2.5, lesionStartArc - 2.0),
+    Math.max(ostiumArcMm + 2.5, Math.min(maxTargetArc - 4, lesionStartArc - 2.0)),
   );
 
   // Prefix path covering up to ~18 mm past ostium for guide seating depth
@@ -227,17 +246,26 @@ export function createInitialPciCoaxial(
     const n: CoronaryNode | undefined = graph.nodes[targetPath[i]];
     if (n && n.arcLengthFromRoot >= wireInsertMm + 4) break;
   }
+  if (wirePath.length < 2 && targetPath.length >= 2) {
+    wirePath.push(targetPath[1]);
+  }
 
-  const stentSpecs = parseStentSpecs(
-    cardiacCase.recommendedStentLabel,
-    cardiacCase.initialLesion.referenceDiameterMm,
+  const safeRvd = clamp(
+    Number.isFinite(cardiacCase.initialLesion.referenceDiameterMm)
+      ? cardiacCase.initialLesion.referenceDiameterMm
+      : 3.0,
+    2.0,
+    5.0,
   );
-  const ncNomMm = clamp(
-    Math.round(cardiacCase.initialLesion.referenceDiameterMm * 4) / 4,
-    3.0,
-    3.5,
-  );
-  const ncLabel = `${ncNomMm.toFixed(2).replace(/\.00$/, '.0').replace(/0$/, '')}`;
+  const stentSpecs = parseStentSpecs(cardiacCase.recommendedStentLabel, safeRvd);
+  const preDilNomMm =
+    safeRvd >= 2.75 && safeRvd <= 3.55
+      ? 2.5
+      : clamp(Math.round(safeRvd * 0.8 * 4) / 4, 2.0, 4.0);
+  const preDilLabel = `${preDilNomMm.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}`;
+  const ncNomMm = clamp(Math.round(safeRvd * 4) / 4, 2.0, 5.0);
+  const ncLabel = `${ncNomMm.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}`;
+  const stentDiamLabel = `${stentSpecs.diameterMm.toFixed(2).replace(/\.00$/, '.0').replace(/(\.\d)0$/, '$1')}`;
 
   const zeroPos: Vec3 = {
     x: ostiumNode.position.x,
@@ -290,22 +318,22 @@ export function createInitialPciCoaxial(
     }),
     balloon: makeDevice({
       id: 'balloon',
-      name: '2.5×15 mm Pre-Dil Balloon',
+      name: `${preDilLabel}×15 mm Pre-Dil Balloon`,
       shortName: 'Pre-Dil',
-      modelName: 'Emerge 2.5×15 mm SC',
+      modelName: `Emerge ${preDilLabel}×15 mm SC`,
       outerDiameterMm: 0.85,
       color: '#38bdf8',
       insertionMm: guideInsertMm,
       pathNodeIds: [...wirePath],
       inserted: false,
-      nominalDiameterMm: 2.5,
+      nominalDiameterMm: preDilNomMm,
       nominalAtm: 10,
       rbpAtm: 16,
       lengthMm: 15,
     }),
     stent: makeDevice({
       id: 'stent',
-      name: `${stentSpecs.diameterMm.toFixed(2).replace(/\.00$/, '.0')}×${stentSpecs.lengthMm} mm DES`,
+      name: `${stentDiamLabel}×${stentSpecs.lengthMm} mm DES`,
       shortName: 'DES Stent',
       modelName: `Xience Skypoint ${cardiacCase.recommendedStentLabel}`,
       outerDiameterMm: 1.05,
@@ -403,10 +431,18 @@ function buildLivePolyline(
   for (let i = 0; i < validIds.length; i++) {
     const id = validIds[i];
     const node: CoronaryNode = graph.nodes[id];
-    arcs.push(node.arcLengthFromRoot);
-    positions.push(getLiveNodePosition(graph, id, livePositions));
-    radii.push(getLiveNodeRadius(graph, id, liveRadii));
-    curvatures.push(node.curvature);
+    const rawArc = Number.isFinite(node.arcLengthFromRoot) ? node.arcLengthFromRoot : 0;
+    const prevArc = i > 0 ? arcs[i - 1] : -1;
+    arcs.push(i > 0 && rawArc < prevArc ? prevArc + 0.01 : rawArc);
+    const p = getLiveNodePosition(graph, id, livePositions);
+    positions.push({
+      x: Number.isFinite(p.x) ? p.x : 0,
+      y: Number.isFinite(p.y) ? p.y : 0,
+      z: Number.isFinite(p.z) ? p.z : 0,
+    });
+    const r = getLiveNodeRadius(graph, id, liveRadii);
+    radii.push(Number.isFinite(r) ? Math.max(0.18, r) : 1.0);
+    curvatures.push(Number.isFinite(node.curvature) ? clamp(node.curvature, 0, 0.8) : 0);
   }
   return { nodeIds: validIds, arcs, positions, radii, curvatures };
 }
@@ -1520,14 +1556,23 @@ export function computeCardiacScoreInternal(
     maxScore: 12,
   });
 
-  // 5. Contrast Volume (10 pts)
+  // 5. Dynamic 3× eGFR CI-AKI Contrast Stewardship (10 pts)
   const cm = state.metrics.contrastUsedMl;
-  const cmPassed = cm <= 150;
-  const cmScore = cm <= 90 ? 10 : cm <= 150 ? 9 : cm <= 220 ? 6 : 3;
+  const contrastBudgetMl = getBaselinePatientVitals(cardiacCase).contrastBudgetMl;
+  const warn2xMl = contrastBudgetMl * 0.67;
+  const cmPassed = cm <= contrastBudgetMl;
+  const cmScore =
+    cm <= warn2xMl
+      ? 10
+      : cm <= contrastBudgetMl
+        ? 8
+        : cm <= contrastBudgetMl * 1.25
+          ? 4
+          : 1;
   categories.push({
-    label: 'Contrast Volume',
-    value: `${cm.toFixed(1)} mL`,
-    benchmark: '< 150 mL',
+    label: 'Contrast (3× eGFR)',
+    value: `${cm.toFixed(1)} / ${contrastBudgetMl} mL`,
+    benchmark: `<= ${contrastBudgetMl} mL`,
     passed: cmPassed,
     score: cmScore,
     maxScore: 10,
@@ -1866,9 +1911,10 @@ export function stepCardiacSimulation(
         let resistance = 0.08 + (devNow.jTipWallContact ?? 0) * 0.25;
         if (insideLesion && requestedDelta > 0) {
           const stenFrac = lesion.percentDiameterStenosis / 100;
-          resistance += stenFrac * 0.42 + (lesion.calcificationArcDeg >= 180 ? 0.22 : 0);
-          // Modulate advancement smoothly through tight cap without blocking clinical crossing
-          const crossingSpeedFactor = clamp(1 - stenFrac * 0.42, 0.48, 1.0);
+          const ctoCapBonus = cardiacCase.lesionAnnotation?.jCto ? 0.16 : 0;
+          resistance += stenFrac * 0.42 + (lesion.calcificationArcDeg >= 180 ? 0.22 : 0) + ctoCapBonus;
+          // Modulate advancement smoothly through tight/CTO cap without blocking clinical crossing
+          const crossingSpeedFactor = clamp(1 - stenFrac * 0.42, 0.45, 1.0);
           nextInsert = devNow.insertionMm + requestedDelta * crossingSpeedFactor;
         }
         if (nextInsert > maxWireArc) {
@@ -2412,8 +2458,27 @@ export function stepCardiacSimulation(
       ? 14 * angleMult * openAreaFrac
       : 0;
 
-  // 11. Update Procedure Metrics & Proctor Steps
+  // 11. Update Procedure Metrics, 3× eGFR CI-AKI Contrast Stewardship & Proctor Steps
   const elapsedSec = Number((state.metrics.procedureElapsedSec + dt).toFixed(2));
+  const prevContrastMl = state.metrics.contrastUsedMl;
+  const nextContrastMl = Number((prevContrastMl + hemoStep.contrastAddedMl).toFixed(2));
+  const contrastBudgetMl = getBaselinePatientVitals(cardiacCase).contrastBudgetMl;
+  const warn2xMl = contrastBudgetMl * 0.67;
+
+  if (nextContrastMl > contrastBudgetMl && (prevContrastMl <= contrastBudgetMl || hemoStep.contrastAddedMl > 0)) {
+    newEvents.push({
+      severity: 'critical',
+      code: 'CONTRAST_LIMIT_EXCEEDED',
+      message: `Renal contrast limit exceeded (${nextContrastMl.toFixed(1)} / ${contrastBudgetMl} mL — >3× eGFR CI-AKI risk)!`,
+    });
+  } else if (nextContrastMl > warn2xMl && prevContrastMl <= warn2xMl) {
+    newEvents.push({
+      severity: 'warning',
+      code: 'CONTRAST_2X_EGFR',
+      message: `Approaching 3× eGFR contrast budget (${nextContrastMl.toFixed(1)} / ${contrastBudgetMl} mL — >2× eGFR). Minimize cine runs.`,
+    });
+  }
+
   let warnings = state.metrics.warnings;
   for (let i = 0; i < newEvents.length; i++) {
     warnings = appendWarningDeduplicated(warnings, elapsedSec, newEvents[i]);
@@ -2435,7 +2500,7 @@ export function stepCardiacSimulation(
     cineTimeSec: Number((state.metrics.cineTimeSec + (cineNow ? dt : 0)).toFixed(2)),
     cineRunsCount: state.metrics.cineRunsCount + (cineStartedThisStep ? 1 : 0),
     dapMgyCm2: Number((state.metrics.dapMgyCm2 + dapRateMgyCm2PerSec * dt).toFixed(1)),
-    contrastUsedMl: Number((state.metrics.contrastUsedMl + hemoStep.contrastAddedMl).toFixed(2)),
+    contrastUsedMl: nextContrastMl,
     peakForceN: Number(Math.max(state.metrics.peakForceN, coaxial.hapticForceN).toFixed(2)),
     complicationEvents: state.metrics.complicationEvents + newComplicationCount,
     timiGrade: hemoStep.hemo.timiGrade,

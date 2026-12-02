@@ -52,6 +52,17 @@ export const CardiacHeaderBar: React.FC<CardiacHeaderBarProps> = ({
   const badge = syndromeBadge(activeCase);
   const { metrics, hemo, fluoroPedalDown, contrast, examMode } = simState;
   const beamOn = fluoroPedalDown || contrast.cineActive;
+  const contrastBudgetMl = activeCase.patientProfile?.contrastBudgetMl;
+  const contrastRatio =
+    contrastBudgetMl && contrastBudgetMl > 0 ? metrics.contrastUsedMl / contrastBudgetMl : 0;
+  const contrastCls =
+    contrastRatio > 1.0
+      ? 'text-[#fca5a5] font-semibold animate-alert-blink'
+      : contrastRatio > 0.66
+        ? 'text-[#f5ce7a] font-semibold'
+        : '';
+  const caseCode = activeCase.patientProfile?.caseCode;
+  const scctLabel = activeCase.lesionAnnotation?.scctLabel;
 
   const segBtn = (active: boolean) =>
     `px-2.5 h-[26px] rounded-[4px] text-[12px] font-semibold transition-colors whitespace-nowrap flex items-center gap-1.5 ${
@@ -98,13 +109,19 @@ export const CardiacHeaderBar: React.FC<CardiacHeaderBarProps> = ({
           {badge.label}
         </span>
         <span className="truncate font-semibold text-slate-100">{activeCase.shortTitle}</span>
+        {caseCode && !examMode && (
+          <span className="hidden lg:inline shrink-0 font-mono text-[10.5px] text-slate-400">
+            · {caseCode}
+            {scctLabel ? ` · ${scctLabel}` : ''}
+          </span>
+        )}
         <span className="hidden md:inline shrink-0 text-slate-600">·</span>
         <span className="hidden md:inline shrink-0 font-mono text-slate-300 tabular-nums">
           {activeCase.patientAge}
           {activeCase.patientSex}
         </span>
-        <span className="hidden xl:inline shrink-0 text-slate-600">·</span>
-        <span className="hidden xl:inline shrink-0 text-slate-400 truncate">
+        <span className="hidden 2xl:inline shrink-0 text-slate-600">·</span>
+        <span className="hidden 2xl:inline shrink-0 text-slate-400 truncate">
           {activeCase.recommendedGuide}
         </span>
         {inCathLab && hemo.stElevationMm >= 1.0 && !examMode && (
@@ -133,9 +150,17 @@ export const CardiacHeaderBar: React.FC<CardiacHeaderBarProps> = ({
               {Math.round(metrics.dapMgyCm2)}
               <span className="hidden 2xl:inline text-slate-500 text-[9.5px] ml-0.5">mGy·cm²</span>
             </span>
-            <span title="Iodinated contrast administered">
+            <span
+              title={
+                contrastBudgetMl
+                  ? `Iodinated contrast administered · Renal CI-AKI ceiling ${contrastBudgetMl} mL (3× eGFR ${activeCase.patientProfile?.egfrMlMin ?? 60})`
+                  : 'Iodinated contrast administered'
+              }
+              className={contrastCls}
+            >
               <span className="text-slate-500 mr-1">CM</span>
               {Math.round(metrics.contrastUsedMl)}
+              {contrastBudgetMl ? `/${contrastBudgetMl}` : ''}
               <span className="text-slate-500 text-[9.5px] ml-0.5">mL</span>
             </span>
 

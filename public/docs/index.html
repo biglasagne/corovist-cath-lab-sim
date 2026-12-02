@@ -465,7 +465,7 @@
             </svg>
           </span>
           <span>CoroVIST</span>
-          <span class="brand-pill">User Manual · v1.0</span>
+          <span class="brand-pill">User Manual · v2.0</span>
         </a>
       </div>
       <div class="topbar-actions">
@@ -479,79 +479,83 @@
     <div class="layout">
       <aside class="sidebar" id="sidebar" aria-label="Documentation Navigation">
         <div class="search-box">
-          <input type="search" id="navSearch" class="search-input" placeholder="Filter topics (e.g. FFR, OCT, Spider)..." aria-label="Filter manual sections" />
+          <input type="search" id="navSearch" class="search-input" placeholder="Filter topics (e.g. SCCT, VTP, FFR, MPR)..." aria-label="Filter manual sections" />
           <button type="button" id="navSearchClear" class="search-clear" aria-label="Clear filter">×</button>
         </div>
         <nav id="tocNav">
           <div class="nav-group">
-            <div class="nav-group-label">Getting Started</div>
+            <div class="nav-group-label">Getting Started &amp; Real Data</div>
             <a class="nav-link active" href="#overview">Overview &amp; Quick Start</a>
-            <a class="nav-link" href="#case-prep">1. Case &amp; Pre-Op Studio</a>
-            <a class="nav-link" href="#cath-lab">2. Cath Lab, 15f Cine &amp; Mac-Lab</a>
+            <a class="nav-link" href="#case-prep">1. Real 12-Case Library &amp; SCCT Labels</a>
+            <a class="nav-link" href="#upcoming-rehearsal">2. Practice Your Upcoming Case</a>
           </div>
           <div class="nav-group">
-            <div class="nav-group-label">Angiography &amp; Views</div>
-            <a class="nav-link" href="#carm-dcr">3. Working Views &amp; Dynamic Roadmap</a>
-            <a class="nav-link" href="#heart-3d">4. Smooth 4D Beating Heart &amp; Wire Physics</a>
+            <div class="nav-group-label">Cath Lab &amp; Angiography</div>
+            <a class="nav-link" href="#cath-lab">3. Cath Lab, 15f Cine &amp; Mac-Lab</a>
+            <a class="nav-link" href="#carm-dcr">4. Working Views &amp; Dynamic Roadmap</a>
+            <a class="nav-link" href="#heart-3d">5. Smooth 4D Beating Heart &amp; Wire Physics</a>
           </div>
           <div class="nav-group">
             <div class="nav-group-label">Physiology &amp; PCI</div>
-            <a class="nav-link" href="#ffr-ivus">5. iFR / FFR Physiology &amp; HD-IVUS</a>
-            <a class="nav-link" href="#oct-stent">6. FD-OCT, Indeflator &amp; StentBoost Live</a>
+            <a class="nav-link" href="#ffr-ivus">6. iFR / FFR Physiology &amp; HD-IVUS</a>
+            <a class="nav-link" href="#oct-stent">7. FD-OCT, Indeflator &amp; StentBoost Live</a>
           </div>
           <div class="nav-group">
             <div class="nav-group-label">Safety &amp; Assessment</div>
-            <a class="nav-link" href="#complications">7. Cath-Lab Complications &amp; Rescue</a>
-            <a class="nav-link" href="#debrief-exam">8. Debrief, ALARA PSD &amp; Blind Exam</a>
-            <a class="nav-link" href="#shortcuts">9. Complete Keyboard &amp; Mouse Map</a>
+            <a class="nav-link" href="#complications">8. Cath-Lab Complications &amp; Rescue</a>
+            <a class="nav-link" href="#debrief-exam">9. Debrief, ALARA PSD &amp; Blind Exam</a>
+            <a class="nav-link" href="#shortcuts">10. Complete Keyboard &amp; Mouse Map</a>
           </div>
         </nav>
       </aside>
 
       <main class="content">
         <div class="hero" id="overview">
-          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology</div>
+          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology · v2.0</div>
           <h1>CoroVIST Cardiac Cath Lab User Manual</h1>
           <p>
             <strong>CoroVIST</strong> is a medical-grade browser simulator for <strong>coronary angiography, coronary physiology,
             intravascular imaging, and percutaneous coronary intervention (PCI)</strong> — modeled on modern hospital cath labs
-            (Philips <em>Azurion</em>, Siemens <em>ARTIS icono</em>, GE <em>Mac-Lab</em>, and Abbott <em>OPTIS</em>). Train across 5 real-world
-            clinical cases with 4D beating-heart WebGL2 cineangiography, live <code>ECG / Ao / Pd</code> waveforms, <code>iFR</code> &amp;
-            hyperemic <code>FFR</code>, <code>40 MHz HD-IVUS</code>, <code>1310 nm FD-OCT</code>, <em>StentBoost Live</em>, and a tactile
-            <code>0–22 ATM</code> Indeflator.
+            (Philips <em>Azurion</em>, Siemens <em>ARTIS icono</em>, GE <em>Mac-Lab</em>, Abbott <em>OPTIS</em>, and Mentice <em>Case-It</em>).
+            Train across <strong>12 real human patient coronary anatomies</strong> (sourced from peer-reviewed open-access <strong>ImageCAS-X v3</strong>
+            and <strong>SimVascular VMR</strong> cardiac CT datasets) with full <strong>SCCT 18-segment labels, SYNTAX I, Fujino Ca²⁺, J-CTO,
+            QCA landing zones, and <code>3× eGFR</code> renal contrast stewardship</strong> — or import/build your own
+            <strong>upcoming patient case</strong> 100% locally in your browser.
           </p>
           <div class="hero-cta-row">
             <a href="../" class="btn btn-primary">Open CoroVIST Cath Lab →</a>
+            <a href="#upcoming-rehearsal" class="btn">Practice Your Upcoming Case</a>
             <a href="#quick-start" class="btn">60-Second Quick Start</a>
             <a href="#shortcuts" class="btn">Keyboard Shortcuts</a>
           </div>
           <div class="pill-row">
+            <span class="chip">12 Real Human CT Coronary Cases</span>
+            <span class="chip">SCCT 18-Seg · SYNTAX I · Fujino · J-CTO</span>
+            <span class="chip">Upcoming Case Rehearsal (Local Only)</span>
             <span class="chip">WebGL2 4D Beating Thoracic Cine</span>
-            <span class="chip">GE Mac-Lab ECG / Ao / Pd</span>
-            <span class="chip">Resting iFR &amp; Hyperemic FFR</span>
+            <span class="chip">GE Mac-Lab iFR / FFR</span>
             <span class="chip">40 MHz IVUS &amp; 1310 nm OCT</span>
             <span class="chip">StentBoost Live 3×</span>
-            <span class="chip">0–22 ATM Calcific Dog-Boning</span>
-            <span class="chip">ALARA Skin-Dose Heatmap</span>
+            <span class="chip">3× eGFR &amp; ALARA Dose Guard</span>
           </div>
         </div>
 
         <section class="doc-section" id="quick-start">
           <h2><span class="sec-num">★</span> 60-Second Quick Start</h2>
-          <p>Perform a complete end-to-end primary PCI or watch the built-in clinical Auto Demo right in your browser.</p>
+          <p>Perform a complete end-to-end PCI on a real human coronary anatomy — or rehearse tomorrow's patient case right in your browser.</p>
           <ol class="steps">
             <li class="step-item">
               <span class="step-badge">1</span>
               <div>
-                <strong>Choose a Clinical Case in Case &amp; Pre-Op</strong>
-                <p>Select from <strong>5 ACC/SCAI scenarios</strong> (Anterior STEMI, Calcific 270° Mid-LAD, Inferior STEMI RCA, Medina 1,1,1 LAD/D1 Bifurcation, or Borderline LCx FFR Deferral), review the Lead II ECG and 3D beating anatomy, and click <strong>Open in Cath Lab →</strong>.</p>
+                <strong>Select Any of the 12 Real Annotated Human Cases — or Build Your Upcoming Case</strong>
+                <p>Browse <strong>12 audited real human CT coronary trees</strong> (ImageCAS-X v3 CC BY 4.0 &amp; SimVascular VMR — including Anterior STEMI, Calcific 270° LAD, Dominant RCA STEMI, Medina 1,1,1 Bifurcation, Left-Dom LM Trifurcation, Calcific RCA CTO, Shepherd's Crook RCA, Post-CABG SVG + LIMA, and Adult Kawasaki 20.2 mm Giant Aneurysm) — or click <strong>+ Practice Upcoming Case</strong> to import a patient's <code>.vtp/.nii.gz/.dcm/.png</code> scan or build tomorrow's case in 60 seconds.</p>
               </div>
             </li>
             <li class="step-item">
               <span class="step-badge">2</span>
               <div>
-                <strong>Follow the Live Guidance Strip — or Click Auto Demo</strong>
-                <p>The single-line top strip guides you through <code>Step 1/5 → Step 5/5</code> with 1-click contextual actions. Press <kbd>P</kbd> (<strong>Auto Demo</strong>) anytime to watch a textbook <code>TIMI 3</code> PCI (or physiology-guided deferral) live — press any key to take manual control instantly.</p>
+                <strong>Inspect QCA, SYNTAX I, Fujino Ca²⁺ &amp; 4D SCCT Labels — Then Launch</strong>
+                <p>Review the tabbed <strong>Clinical Dossier | QCA &amp; Scores</strong> card, Lead II ECG, and 3D Beating Heart with toggleable <code>Seg 1–18 Labels</code> and 4D <code>Callout Pins</code> (auto-hidden in Blind Exam Mode), then click <strong>Open in Cath Lab →</strong> (or press <kbd>P</kbd> for live <strong>Auto Demo</strong>).</p>
               </div>
             </li>
             <li class="step-item">
@@ -564,29 +568,151 @@
           </ol>
           <div class="callout ok">
             <div class="callout-title">Tip: Click Any Screenshot to Zoom</div>
-            <p>Every screenshot below opens in a full-resolution lightbox when clicked so you can examine waveforms, IVUS/OCT cross-sections, stent struts, and button labels clearly. Press <kbd>Esc</kbd> to close.</p>
+            <p>Every screenshot below opens in a full-resolution lightbox when clicked so you can examine SCCT annotations, QCA scores, MPR slices, waveforms, IVUS/OCT cross-sections, and stent struts clearly. Press <kbd>Esc</kbd> to close.</p>
           </div>
         </section>
 
         <section class="doc-section" id="case-prep">
-          <h2><span class="sec-num">1</span> Case &amp; Pre-Op Planning Studio</h2>
+          <h2><span class="sec-num">1</span> Real Annotated 12-Case Library &amp; SCCT 18-Segment Labels</h2>
           <p>
-            Stage 1 gives you a clean pre-procedural briefing: patient worklist, live Lead II ECG strip (depicting acute STEMI ST-elevation
-            vs normal sinus rhythm), a compact 1-line Pre-Op Sizing &amp; Strategy bar (access route, recommended guide catheter, target reference
-            vessel diameter, optimal C-arm projection, and stent size), an interactive smooth Fresnel glass <strong>3D Beating Heart</strong>,
-            and the <strong>Practice | Exam</strong> Fellowship Blind Mode toggle.
+            CoroVIST v2.0 replaces synthetic geometry with <strong>12 verified, anonymized real human patient coronary anatomies</strong>
+            extracted directly from peer-reviewed open-access clinical cardiac CT repositories in native DICOM LPS millimeters —
+            carrying exact <strong>AHA / SCCT 18-segment labels</strong>, dominance-adjusted <strong>SYNTAX I scores</strong>,
+            <strong>Fujino OCT calcium scores (0–4)</strong>, <strong>J-CTO scores (0–5)</strong>, <strong>QCA proximal/distal landing zones</strong>,
+            4D-anchored clinical hazard pins, and Mehran <strong><code>3× eGFR</code> renal contrast ceilings</strong>.
           </p>
           <figure class="shot">
-            <img src="./screenshots/01-case-prep-preop.png" alt="CoroVIST Case and Pre-Op Studio showing 5 ACC/SCAI cardiac cases, Lead II ST-elevation ECG preview, Pre-Op strategy strip, and 3D beating coronary tree" loading="lazy" />
+            <img src="./screenshots/01-case-prep-preop.png" alt="CoroVIST Case and Pre-Op Studio showing the 12-case real human coronary library, All/Real/Upcoming filter tabs, QCA and SYNTAX I/Fujino/eGFR scores, Lead II ECG, and 3D Beating Heart with SCCT 1-18 labels and callout pins" loading="lazy" />
             <figcaption>
-              <span><strong>Case &amp; Pre-Op Studio:</strong> 5-case cath lab worklist (left), live Lead II ECG preview (+3.5 mm ST↑), Pre-Op Plan strip, and interactive 3D Beating Heart preview.</span>
+              <span><strong>Real 12-Case Annotated Worklist &amp; Pre-Op Deck:</strong> Filterable <code>All | Real | Upcoming</code> worklist, <code>QCA &amp; Scores</code> tab (SYNTAX I, Fujino Ca²⁺, iFR/FFR, Landing Zones, <code>3× eGFR</code> ceiling), <code>Clone &amp; Modify</code>, and zero-overlap 4D SCCT labels + glowing Landing Zone rings.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <div class="table-wrap">
+            <table>
+              <thead>
+                <tr>
+                  <th>Case Code</th>
+                  <th>Clinical Scenario &amp; SCCT Target</th>
+                  <th>Real Human Dataset &amp; License</th>
+                  <th>Key Clinical Annotations</th>
+                </tr>
+              </thead>
+              <tbody>
+                <tr><td><code>ICX-001</code></td><td>Anterior STEMI — Proximal LAD (<code>Seg 6</code>)</td><td>ImageCAS-X v3 #1 (CC BY 4.0)</td><td>R-Dom · 100% TIMI 0 · Thrombus · ST +3.5 mm</td></tr>
+                <tr><td><code>ICX-003</code></td><td>Calcific Mid-LAD (<code>Seg 7</code>, FFR 0.63)</td><td>ImageCAS-X v3 #3 (CC BY 4.0)</td><td>R-Dom · 270° Ca²⁺ · Fujino 4/4 · Dog-bone NC</td></tr>
+                <tr><td><code>ICX-025</code></td><td>Inferior STEMI — Dominant Mid-RCA (<code>Seg 2</code>)</td><td>ImageCAS-X v3 #25 (CC BY 4.0)</td><td>R-Dom + LM Trifurcation <code>IM</code> · Real 0.13 mm throat</td></tr>
+                <tr><td><code>ICX-016</code></td><td>Wrap-Around LAD / D1 Bifurcation (<code>Seg 6–7 / 9</code>)</td><td>ImageCAS-X v3 #16 (CC BY 4.0)</td><td>R-Dom · Medina <code>1,1,1</code> · Carina shift risk</td></tr>
+                <tr><td><code>ICX-326</code></td><td>Left-Dom Borderline LCx / OM1 (<code>Seg 11–12</code>)</td><td>ImageCAS-X v3 #326 (CC BY 4.0)</td><td>Left-Dom (<code>L-PDA</code>) · 58% · FFR 0.86 → Defer OMT</td></tr>
+                <tr><td><code>ICX-668</code></td><td>Left-Dom LM Trifurcation + LAD (<code>Seg 5 / 7 / 17</code>)</td><td>ImageCAS-X v3 #668 (CC BY 4.0)</td><td>Left-Dom · Real 0.18 mm LAD throat · SYNTAX Int.</td></tr>
+                <tr><td><code>ICX-043</code></td><td>Co-Dominant Multi-Vessel Mid-LAD (<code>Seg 7</code>)</td><td>ImageCAS-X v3 #43 (CC BY 4.0)</td><td>Co-Dom (<code>R-PDA + L-PDA</code>) · 210° Ca²⁺ · eGFR 52</td></tr>
+                <tr><td><code>ICX-056</code></td><td>Calcific Mid-RCA CTO (<code>Seg 2</code>)</td><td>ImageCAS-X v3 #56 (CC BY 4.0)</td><td>R-Dom · 100% Chronic · <code>J-CTO 3</code> · <code>6F AL1</code></td></tr>
+                <tr><td><code>ICX-007</code></td><td>Shepherd's Crook High-Takeoff RCA (<code>Seg 1</code>)</td><td>ImageCAS-X v3 #7 (CC BY 4.0)</td><td>R-Dom · +4.9 mm superior ostial rise · <code>6F AL1</code></td></tr>
+                <tr><td><code>VMR-0076</code></td><td>Post-CABG Degenerated SVG + Patent LIMA</td><td>SimVascular VMR 0076 (72F, Open)</td><td>Real 4.66 mm Ø SVG + 2.30 mm Ø LIMA conduits</td></tr>
+                <tr><td><code>VMR-0074</code></td><td>Adult Kawasaki Giant Coronary Aneurysm</td><td>SimVascular VMR 0074 (59M, Open)</td><td>Real 13.8–20.2 mm Ø giant aneurysm + stenosis</td></tr>
+                <tr><td><code>VMR-0066</code></td><td>Normal Full-Aorta Diagnostic &amp; Physiology</td><td>SimVascular VMR 0066 (63F, Open)</td><td>Real 33.4 mm aorta + 24 branches · Defer OMT</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <figure class="shot">
+            <img src="./screenshots/12-post-cabg-svg-lima.png" alt="Real 72-year-old female VMR 0076 Post-CABG SVG bypass graft and patent LIMA-to-LAD live cineangiography with clamped fluoro pins, CM 6/147 mL renal contrast readout, and 3D Fresnel heart" loading="lazy" />
+            <figcaption>
+              <span><strong>Real Post-CABG Bypass Graft Anatomy (<code>VMR-0076</code>):</strong> Genuine 72F CT-segmented aorto-coronary SVG graft and patent LIMA-to-LAD conduit rendered in 15 f/s liquid-ink cine with optional fluoro <code>Pins</code> and live <code>CM 6/147 mL</code> (<code>3× eGFR</code>) stewardship.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/13-kawasaki-giant-aneurysm.png" alt="Real 59-year-old male VMR 0074 Kawasaki Disease giant 20.2 mm coronary artery aneurysm in native 15 fps cine and glossy Fresnel 3D heart with de-collided callout pins" loading="lazy" />
+            <figcaption>
+              <span><strong>Real Kawasaki Giant Coronary Aneurysm (<code>VMR-0074</code>):</strong> Genuine 59M CT-segmented <code>20.2 mm Ø</code> ectatic coronary aneurysm with distal calcific stenosis — rendered seamlessly across WebGL2 liquid-ink cine and glossy 4D Fresnel glass.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+        </section>
+
+        <section class="doc-section" id="upcoming-rehearsal">
+          <h2><span class="sec-num">2</span> Practice Your Upcoming Case (100% Local Rehearsal Studio)</h2>
+          <p>
+            Click <strong>+ Practice Upcoming Case</strong> at the bottom of the worklist — or click <strong>Clone &amp; Modify</strong> on any real patient case —
+            to rehearse tomorrow's specific patient before scrubbing in. Every parser runs <strong>100% locally in your browser</strong>
+            (indicated by the green <code>Local Only · Zero PHI Upload</code> lock badge — zero patient scans or metadata ever leave your device).
+          </p>
+
+          <h3>Mode A — Import Real Patient Scans &amp; 3D Models (with 1-Click Real Samples)</h3>
+          <div class="card-grid">
+            <div class="card">
+              <div class="card-kicker">Pipeline A1 · 3D Geometry</div>
+              <h4><code>.vtp</code> / <code>.vtk</code> / <code>.stl</code> / <code>.obj</code></h4>
+              <p>Import coronary centerlines or surface meshes from 3D Slicer, SimVascular, Horos, or OsiriX with automatic <code>cm → mm</code> and <code>RAS → LPS</code> normalization.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Pipeline A2 · Cardiac CTA</div>
+              <h4><code>.nii</code> / <code>.nii.gz</code> &amp; <code>.dcm</code> Series</h4>
+              <p>Load volumetric cardiac CTA into an interactive <strong>3-Plane MPR Viewer</strong> (<code>CTA W800/L250</code> &amp; <code>Calcium W1200/L400</code>), click waypoints or click <strong>Auto-Seed High-HU</strong> to trace the curved epicardial coronary tree.</p>
+            </div>
+            <div class="card">
+              <div class="card-kicker">Pipeline A3 · 2D Angiogram</div>
+              <h4><code>.png</code> / <code>.jpg</code> / Single <code>.dcm</code></h4>
+              <p>Calibrate exact <code>mm/px</code> using a 2-point <code>5F / 6F / 7F</code> guide catheter caliper, trace the main artery &amp; side branch, and unproject into 3D at the recorded C-arm LAO/CRAN angle.</p>
+            </div>
+          </div>
+
+          <figure class="shot">
+            <img src="./screenshots/14-upcoming-vtp-import.png" alt="Practice Your Upcoming Case modal showing 1-click real ASOCA .vtp coronary centerline parsed into 256 nodes with AUTO/MM/CM and LPS/RAS normalizers and live 3D beating preview" loading="lazy" />
+            <figcaption>
+              <span><strong>Pipeline A1 — 3D Centerline / Mesh Import (<code>.vtp</code>):</strong> One-click real <code>ASOCA 0249</code> coronary centerline parsed locally into a runnable 256-node 4D coronary tree with unit/orientation controls and live 3D preview.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/15-upcoming-cta-mpr-tracer.png" alt="Practice Your Upcoming Case modal showing 3-plane Cardiac CTA .nii.gz MPR viewer with Axial, Coronal, and Sagittal slices where Auto-Seed High-HU traces the curved epicardial LAD into a 3D tree" loading="lazy" />
+            <figcaption>
+              <span><strong>Pipeline A2 — 3-Plane Cardiac CTA MPR Tracer (<code>.nii.gz / .dcm</code>):</strong> Connected-component vesselness <code>Auto-Seed High-HU</code> ignores cortical spine bone and traces the curved epicardial LAD directly across Axial, Coronal, and Sagittal slices into 3D.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/16-upcoming-angio-qca-tracer.png" alt="Practice Your Upcoming Case modal showing a real CC0 ARCADE clinical coronary angiogram calibrated with a 6F 2.00 mm guide caliper, traced vessel and diagonal branch, and live 3D epicardial unprojection" loading="lazy" />
+            <figcaption>
+              <span><strong>Pipeline A3 — 2D Diagnostic Angiogram QCA Caliper &amp; 3D Unprojection:</strong> Real CC0 <code>ARCADE</code> clinical angiogram calibrated via 6F catheter caliper (<code>0.1562 mm/px</code>) and unprojected into a bifurcated 3D beating LAD/D1 rehearsal model.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <h3>Mode B — 60-Second Upcoming Case Builder, Schedule Queue &amp; <code>.corovist.json</code></h3>
+          <p>
+            Need to rehearse tomorrow's patient from a referral note or CT report without raw DICOM files? Switch to <strong>60-Second Case Builder</strong>,
+            pick from <strong>7 real human anatomical templates</strong> (<code>Right-Dom</code>, <code>Left-Dom</code>, <code>Co-Dom</code>,
+            <code>Shepherd's Crook</code>, <code>LM Trifurcation</code>, <code>Post-CABG</code>, <code>Full Normal CT</code>), dial in patient vitals,
+            <code>eGFR</code>, SCCT target segment, calcification, bifurcation Medina class, or CTO flags, and watch <strong>SYNTAX I, Fujino Ca²⁺,
+            estimated iFR/FFR, optimal working view, and 3D anatomy</strong> update live. Save to your browser's <strong>Upcoming</strong> worklist
+            (persisted in <code>localStorage</code>) or export an anonymized <code>.corovist.json</code> package to share with fellows before a team huddle.
+          </p>
+
+          <figure class="shot">
+            <img src="./screenshots/17-upcoming-60sec-builder.png" alt="60-Second Case Builder modal showing 7 real human anatomy templates, patient profile with eGFR 45 giving 135 mL contrast budget, SCCT lesion sliders, live 3D preview, and live SYNTAX I/Fujino/iFR/FFR readout" loading="lazy" />
+            <figcaption>
+              <span><strong>Mode B — 60-Second Case Builder:</strong> Configure real human anatomy template, patient vitals &amp; <code>eGFR 45 → Max 135 mL</code>, SCCT target lesion, and attending strategy notes with live SYNTAX I / Fujino / iFR / FFR &amp; 3D preview.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/18-upcoming-rehearsal-live.png" alt="Saved upcoming patient TOMORROW-0830-LM rehearsing live inside CoroVIST Cath Lab with 15 fps cine, Mac-Lab iFR 0.87 / FFR 0.73, CM 5/135 mL dynamic renal budget, and 3D heart" loading="lazy" />
+            <figcaption>
+              <span><strong>Live Upcoming-Case Rehearsal in Cath Lab:</strong> Saved patient <code>TOMORROW-0830-LM</code> running full 4D PCI rehearsal with dynamic <code>CM 5/135 mL</code> renal budget, live <code>iFR 0.87 / FFR 0.73</code>, and 4D landing-zone pins.</span>
               <span class="zoom-hint">Click to zoom</span>
             </figcaption>
           </figure>
         </section>
 
         <section class="doc-section" id="cath-lab">
-          <h2><span class="sec-num">2</span> Cath Lab Suite: 15 f/s Thoracic Cine &amp; GE Mac-Lab Strip</h2>
+          <h2><span class="sec-num">3</span> Cath Lab Suite: 15 f/s Thoracic Cine &amp; GE Mac-Lab Strip</h2>
           <p>
             Unlike neurointerventional DSA, cardiac cath labs acquire <strong>native unsubtracted <code>15 f/s</code> cineangiography</strong>
             (and low-dose <code>7.5 f/s</code> fluoroscopy with authentic <strong>Last Image Hold — LIH</strong>) over a moving beating heart
@@ -604,7 +730,7 @@
         </section>
 
         <section class="doc-section" id="carm-dcr">
-          <h2><span class="sec-num">3</span> Standard Coronary Working Views &amp; Dynamic Coronary Roadmap</h2>
+          <h2><span class="sec-num">4</span> Standard Coronary Working Views &amp; Dynamic Coronary Roadmap</h2>
           <p>
             Click <strong>C-Arm &amp; Views</strong> in Zone 3 to switch effortlessly across all <strong>6 standard coronary projections</strong>
             (each displaying its real ALARA skin-dose multiplier — note how steep <code>Spider LAO 45° CAUD 30°</code> carries a <code>3.2×</code>
@@ -638,7 +764,7 @@
         </section>
 
         <section class="doc-section" id="heart-3d">
-          <h2><span class="sec-num">4</span> Smooth 4D Beating Heart &amp; Endoluminal Wire Biomechanics</h2>
+          <h2><span class="sec-num">5</span> Smooth 4D Beating Heart &amp; Endoluminal Wire Biomechanics</h2>
           <p>
             The right-hand <strong>3D Heart</strong> view renders the contracting myocardium, three-lobed Sinuses of Valsalva, and seamless
             16-sided <strong>Fresnel glass coronary tubes</strong> (zero hexagonal facets, zero overlapping cross-section rings). The
@@ -656,7 +782,7 @@
         </section>
 
         <section class="doc-section" id="ffr-ivus">
-          <h2><span class="sec-num">5</span> Coronary Physiology (iFR / FFR) &amp; 40 MHz HD-IVUS</h2>
+          <h2><span class="sec-num">6</span> Coronary Physiology (iFR / FFR) &amp; 40 MHz HD-IVUS</h2>
           <p>
             After advancing the <code>0.014″</code> wire (<kbd>2</kbd>) across a lesion, click <strong>Equalize / iFR</strong> (<kbd>E</kbd>)
             to display live distal pressure (<code>Pd</code>, amber) overlaid on aortic pressure (<code>Ao</code>, red) with the shaded green
@@ -680,7 +806,7 @@
         </section>
 
         <section class="doc-section" id="oct-stent">
-          <h2><span class="sec-num">6</span> 1310 nm FD-OCT, 0–22 ATM Indeflator &amp; <em>StentBoost Live</em></h2>
+          <h2><span class="sec-num">7</span> 1310 nm FD-OCT, 0–22 ATM Indeflator &amp; <em>StentBoost Live</em></h2>
           <p>
             Switch the right pane to <strong>OCT</strong> and click <strong>Flush Contrast (OCT)</strong> to transiently clear red blood cells
             for crystal-clear sepia-gold <code>1310 nm</code> imaging — exposing sharp calcium borders and bright metallic stent struts casting
@@ -713,7 +839,7 @@
         </section>
 
         <section class="doc-section" id="complications">
-          <h2><span class="sec-num">7</span> Real-World Cath-Lab Complications &amp; Crisis Rescue</h2>
+          <h2><span class="sec-num">8</span> Real-World Cath-Lab Complications &amp; Crisis Rescue</h2>
           <p>
             CoroVIST simulates authentic acute cath-lab emergencies — triggered organically by unsafe technique or launched on demand via
             the quiet crisis drill buttons inside <strong>C-Arm &amp; Views</strong>:
@@ -735,7 +861,7 @@
         </section>
 
         <section class="doc-section" id="debrief-exam">
-          <h2><span class="sec-num">8</span> ACC/SCAI Case Debrief, ALARA Skin Dose &amp; Blind Exam Mode</h2>
+          <h2><span class="sec-num">9</span> ACC/SCAI Case Debrief, ALARA Skin Dose &amp; Blind Exam Mode</h2>
           <p>
             Click <strong>View Case Debrief</strong> (or <strong>End Case</strong>) to review your graded performance across
             <strong>7 ACC/SCAI clinical benchmarks</strong> (TIMI 3 reperfusion or appropriate OMT deferral, Stent MSA / Post-PCI FFR,
@@ -767,7 +893,7 @@
         </section>
 
         <section class="doc-section" id="shortcuts">
-          <h2><span class="sec-num">9</span> Complete Keyboard &amp; Mouse Quick Reference</h2>
+          <h2><span class="sec-num">10</span> Complete Keyboard &amp; Mouse Quick Reference</h2>
           <p>Press <kbd>?</kbd> or click <strong>Controls</strong> anytime inside the simulator for the compact in-app reference card.</p>
           <div class="table-wrap">
             <table>
@@ -793,7 +919,7 @@
           </div>
 
           <footer class="doc-footer">
-            <span>CoroVIST v1.0 · Cardiac Cath Lab Angiography, Physiology &amp; PCI Simulator</span>
+            <span>CoroVIST v2.0 · Real Annotated Coronary Datasets &amp; Patient-Specific PCI Rehearsal</span>
             <span><a href="../">Launch Cath Lab →</a> · <a href="#overview">Back to top ↑</a></span>
           </footer>
         </section>
