@@ -13,6 +13,7 @@ import {
 } from '../engine/thoracicProjection';
 import { renderThoracicFluoroFrame } from '../engine/webglThoracicEngine';
 import { ensureRealThoraxCtLoaded } from '../engine/realThoraxCtVolume';
+import { PCI_DEVICE_META } from '../data/cardiacGlossary';
 
 export interface CardiacFluoroViewportProps {
   cardiacCase: CardiacCase;
@@ -27,6 +28,8 @@ export interface CardiacFluoroViewportProps {
   calloutPins?: AnatomicalCalloutPin[];
   lesionAnnotation?: LesionClinicalAnnotation;
   showCalloutPins?: boolean;
+  /** When false (default), shows a calm trainee-friendly HUD; when true, shows full kV/mA/Cu/PSD/DAP physics telemetry */
+  detailedHud?: boolean;
   className?: string;
 }
 
@@ -45,6 +48,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
   calloutPins,
   lesionAnnotation,
   showCalloutPins,
+  detailedHud = false,
   className = '',
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
@@ -410,11 +414,23 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
     simState.hemo.pressureStatus,
   ]);
 
-  const modeLabel = isCine
+  const activeDevMeta = PCI_DEVICE_META[simState.coaxial.activeDevice];
+  const calmModeLabel = replayFrameUrl
+    ? replayLabel || 'REPLAY'
+    : isCine
+    ? '15 FPS CINE'
+    : isRoadmap
+    ? 'ROADMAP'
+    : 'LIVE X-RAY';
+  const detailedModeLabel = isCine
     ? '15 f/s CINE'
     : isRoadmap
     ? 'DCR ROADMAP'
     : '7.5 f/s FLUORO';
+  const hasPinsAvailable =
+    !simState.examMode && !replayFrameUrl && (effectivePins.length > 0 || Boolean(effectiveAnnotation?.qca));
+  const formattedAngleTag = orient.angleTag.replace(/\s+(CRAN|CAUD)/, ' · $1');
+  const hudPillBackdrop = 'bg-black/80 backdrop-blur-[2px] border border-white/20';
 
   return (
     <div
@@ -426,7 +442,7 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
       onWheel={handleWheel}
       onDoubleClick={handleDoubleClick}
       onContextMenu={(e) => e.preventDefault()}
-      className={`relative w-full h-full min-h-[220px] bg-[#080b10] overflow-hidden rounded-md border border-[#252f3f] select-none cursor-grab active:cursor-grabbing ${className}`}
+      className={`cv-well w-full h-full min-h-[220px] border border-line/70 select-none cursor-grab active:cursor-grabbing ${className}`}
     >
       {/* Primary Live Cardiac Cine Canvas */}
       <canvas
@@ -439,71 +455,85 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
         <img
           src={replayFrameUrl}
           alt="Cine Loop Frame"
-          className="block w-full h-full object-contain bg-[#080b10]"
+          className="block w-full h-full object-contain bg-well"
           draggable={false}
         />
       )}
 
-      {/* Top-Left DICOM Mode & Case Telemetry (clamped cleanly away from Top-Right LAO/CRAN readout) */}
-      <div className="pointer-events-none absolute top-2 left-2.5 max-w-[calc(100%-156px)] flex flex-col gap-1 z-10">
+      {/* Top-Left HUD (Calm Default vs Detailed Technical Telemetry) */}
+      <div className="pointer-events-none absolute top-2.5 left-3 max-w-[calc(100%-190px)] flex flex-col gap-1 z-10">
         <div className="flex items-center gap-1.5 flex-wrap">
           {replayFrameUrl ? (
-            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded border border-[#468ad4] bg-[#11161f]/90 text-[#e6f2ff] font-mono text-[10px] font-semibold tracking-wider">
-              <Film className="w-3 h-3 text-[#5299d3]" />
-              {replayLabel || 'CINE REVIEW 15 f/s'}
+            <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-black/80 backdrop-blur-[2px] border border-info/60 cv-hud text-white">
+              <Film className="w-3 h-3 text-info shrink-0" />
+              <span>{calmModeLabel}</span>
             </span>
           ) : (
             <span
-              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded border font-mono text-[10px] font-semibold tracking-wider ${
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] bg-black/80 backdrop-blur-[2px] border cv-hud ${
                 liveXray
-                  ? 'bg-[#2b210e]/90 border-[#d99b26] text-[#f5ce7a]'
+                  ? 'border-warn/80 text-warn'
                   : isRoadmap
-                  ? 'bg-[#11161f]/90 border-[#468ad4]/80 text-[#c8e0f8]'
-                  : 'bg-[#11161f]/90 border-[#2c384b] text-[#cfd8e4]'
+                  ? 'border-info/60 text-info'
+                  : 'border-white/20 text-white'
               }`}
             >
               <span
-                className={`w-1.5 h-1.5 rounded-full ${
-                  liveXray ? 'bg-[#d99b26]' : 'bg-[#64748b]'
+                className={`w-1.5 h-1.5 rounded-full shrink-0 ${
+                  liveXray ? 'bg-warn' : 'bg-[#cbd5e1]'
                 }`}
               />
-              {modeLabel}
-              {!liveXray && <span className="text-[#8899ae] font-normal ml-0.5">LIH</span>}
+              <span>{detailedHud ? detailedModeLabel : calmModeLabel}</span>
+              {detailedHud && !liveXray && (
+                <span className="text-[#cfd8e3] font-normal ml-0.5">LIH</span>
+              )}
             </span>
           )}
 
-          {tubeTelemetry.realCt && !simState.examMode && !replayFrameUrl && (
-            <span className="px-1.5 py-0.5 rounded border border-[#2c4f6b] bg-[#0e1b29]/90 text-[#8bc5f0] font-mono text-[9px] font-semibold tracking-wider">
+          {!detailedHud && !replayFrameUrl && activeDevMeta && (
+            <span
+              className={`inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] ${hudPillBackdrop} cv-hud text-[#e2e8f0]`}
+            >
+              <span
+                className="w-1.5 h-1.5 rounded-full shrink-0"
+                style={{ backgroundColor: activeDevMeta.color }}
+              />
+              <span>{activeDevMeta.name}</span>
+            </span>
+          )}
+
+          {detailedHud && tubeTelemetry.realCt && !simState.examMode && !replayFrameUrl && (
+            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-black/80 backdrop-blur-[2px] border border-info/50 text-info">
               REAL CT
             </span>
           )}
 
-          {simState.kinematics.breathHoldActive && !replayFrameUrl && (
-            <span className="px-1.5 py-0.5 rounded border border-[#3c4d66] bg-[#11161f]/90 text-[#b8cde4] font-mono text-[9.5px] font-semibold tracking-wider">
-              BREATH HOLD
+          {detailedHud && simState.kinematics.breathHoldActive && !replayFrameUrl && (
+            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-black/80 backdrop-blur-[2px] border border-white/20 text-info">
+              BREATH-HOLD
             </span>
           )}
 
           {simState.examMode && (
-            <span className="px-1.5 py-0.5 rounded border border-[#3c4d66] bg-[#11161f]/90 text-[#9bb0ca] font-mono text-[9.5px] tracking-wider">
-              BLIND EXAM
+            <span className="inline-flex items-center h-[21px] px-2 rounded-[var(--radius-control)] text-[10px] font-mono font-semibold tracking-wider bg-black/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0]">
+              EXAM
             </span>
           )}
 
-          {!simState.examMode && !replayFrameUrl && (effectivePins.length > 0 || effectiveAnnotation?.qca) && (
+          {detailedHud && hasPinsAvailable && (
             <button
               type="button"
               onPointerDown={(e) => e.stopPropagation()}
               onClick={() => setPinsVisible((v) => !v)}
               title={
                 pinsVisible
-                  ? 'Hide Landing Zone brackets & anatomical pins on fluoroscopy'
-                  : 'Show Prox/Dist Landing Zone brackets & anatomical pins on fluoroscopy'
+                  ? 'Hide landing zone brackets & anatomical pins on X-ray'
+                  : 'Show landing zone brackets & anatomical pins on X-ray'
               }
-              className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] tracking-wide transition-colors ${
+              className={`pointer-events-auto cv-btn cv-btn-sm h-[22px] px-2 text-[10.5px] font-mono ${
                 pinsVisible
-                  ? 'bg-[#163352]/90 border-[#468ad4] text-[#e6f2ff]'
-                  : 'bg-[#11161f]/90 border-[#2c384b] text-[#9bb0ca] hover:text-[#e2e8f0] hover:border-[#3c4d66]'
+                  ? 'cv-btn-on'
+                  : 'bg-black/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0] hover:text-white hover:bg-black/90'
               }`}
             >
               <MapPin className="w-2.5 h-2.5" />
@@ -511,54 +541,79 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
             </button>
           )}
         </div>
-        <div className="max-w-full truncate self-start bg-[#090c10]/80 border border-[#252f3f]/80 px-1.5 py-0.5 rounded font-mono text-[10px] text-[#d7e0ec]">
-          {simState.examMode ? (
-            <>
-              {cardiacCase.patientAge}
-              {cardiacCase.patientSex} · {cardiacCase.recommendedGuide}
-            </>
-          ) : cardiacCase.patientProfile?.caseCode || effectiveAnnotation?.scctLabel ? (
-            <>
-              {cardiacCase.patientProfile?.caseCode ?? cardiacCase.shortTitle}
-              {effectiveAnnotation?.scctLabel ? ` · ${effectiveAnnotation.scctLabel}` : ''}
-              {cardiacCase.provenance?.repositoryLabel
-                ? ` · ${cardiacCase.provenance.repositoryLabel}`
-                : ''}
-            </>
-          ) : (
-            <>
-              {cardiacCase.shortTitle} · {cardiacCase.patientAge}
-              {cardiacCase.patientSex} · {cardiacCase.recommendedGuide}
-            </>
-          )}
-        </div>
+
+        {detailedHud && (
+          <div
+            className={`max-w-full truncate self-start ${hudPillBackdrop} px-2 py-0.5 rounded-[var(--radius-control)] cv-hud text-[10px] normal-case tracking-normal text-[#e2e8f0]`}
+          >
+            {simState.examMode ? (
+              <>
+                {cardiacCase.patientAge}
+                {cardiacCase.patientSex} · {cardiacCase.recommendedGuide}
+              </>
+            ) : cardiacCase.patientProfile?.caseCode || effectiveAnnotation?.scctLabel ? (
+              <>
+                {cardiacCase.patientProfile?.caseCode ?? cardiacCase.shortTitle}
+                {effectiveAnnotation?.scctLabel ? ` · ${effectiveAnnotation.scctLabel}` : ''}
+                {cardiacCase.provenance?.repositoryLabel
+                  ? ` · ${cardiacCase.provenance.repositoryLabel}`
+                  : ''}
+              </>
+            ) : (
+              <>
+                {cardiacCase.shortTitle} · {cardiacCase.patientAge}
+                {cardiacCase.patientSex} · {cardiacCase.recommendedGuide}
+              </>
+            )}
+          </div>
+        )}
       </div>
 
-      {/* Top-Right C-Arm Angulation & FOV Readout (scrimmed for bright lung fields) */}
-      <div className="pointer-events-none absolute top-2 right-2.5 text-right z-10 font-mono bg-[#090c10]/80 border border-[#252f3f]/80 px-2 py-1 rounded">
-        <div className="text-[11px] font-semibold text-[#eef3f9] tabular-nums tracking-tight leading-tight">
-          {orient.angleTag}
+      {/* Top-Right C-Arm Angulation & Beam Status Readout */}
+      <div
+        className={`pointer-events-none absolute top-2.5 right-3 text-right z-10 ${hudPillBackdrop} px-2.5 py-1 rounded-[var(--radius-control)]`}
+      >
+        <div className="cv-hud text-white tabular-nums leading-tight">
+          {formattedAngleTag}
         </div>
-        <div className="text-[9.5px] text-[#c5d2e3] tracking-wide leading-tight mt-0.5">
-          {orient.shortViewName}
-        </div>
-        <div className="text-[9.5px] text-[#9fb0c4] tabular-nums leading-tight mt-0.5">
-          FOV {simState.cArm.fovCm.toFixed(0)} cm
-          {Math.abs(simState.cArm.panX) > 1 || Math.abs(simState.cArm.panY) > 1 ? ' · PAN' : ''}
-        </div>
+        {detailedHud ? (
+          <>
+            <div className="cv-hud text-[#d2dae4] text-[10px] leading-tight mt-0.5">
+              {orient.shortViewName}
+            </div>
+            <div className="cv-hud text-[#cbd5e1] text-[10px] tabular-nums leading-tight mt-0.5">
+              FOV {simState.cArm.fovCm.toFixed(0)} cm
+              {Math.abs(simState.cArm.panX) > 1 || Math.abs(simState.cArm.panY) > 1 ? ' · PAN' : ''}
+            </div>
+          </>
+        ) : (
+          <div className="cv-hud text-[10px] leading-tight mt-0.5 flex items-center justify-end gap-1.5">
+            {liveXray ? (
+              <span className="inline-flex items-center gap-1 text-warn">
+                <span className="w-1.5 h-1.5 rounded-full bg-warn" />
+                X-RAY ON
+              </span>
+            ) : (
+              <span className="text-[#d2dae4]">PAUSED (LIH)</span>
+            )}
+            {simState.kinematics.breathHoldActive && !replayFrameUrl && (
+              <span className="text-info">· BREATH-HOLD</span>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Return to Live CTA during Cine Replay */}
       {replayFrameUrl && onExitReplay && (
-        <div className="absolute top-2 left-1/2 -translate-x-1/2 z-20">
+        <div className="absolute top-2.5 left-1/2 -translate-x-1/2 z-20">
           <button
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={onExitReplay}
-            className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded border border-[#468ad4] bg-[#11161f]/95 hover:bg-[#1a2433] text-[#e6f2ff] font-mono text-[10px] font-semibold shadow-md"
+            className="cv-btn cv-btn-sm cv-btn-on shadow-md"
           >
             <RotateCcw className="w-3 h-3" />
-            Exit Cine Loop (Live)
+            Return to live X-ray
           </button>
         </div>
       )}
@@ -567,10 +622,10 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
       {activeAlert && !replayFrameUrl && (
         <div className="pointer-events-none absolute top-14 left-1/2 -translate-x-1/2 z-20 max-w-[92%]">
           <div
-            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded border font-mono text-[10.5px] font-semibold leading-snug text-center shadow-lg ${
+            className={`inline-flex items-center gap-1.5 px-3 py-1 rounded-[var(--radius-control)] border font-mono text-[11px] font-semibold leading-snug text-center shadow-lg ${
               activeAlert.level === 'critical'
-                ? 'bg-[#331418]/95 border-[#cf4a4a] text-[#fca5a5] animate-alert-blink'
-                : 'bg-[#2b210e]/95 border-[#d99b26] text-[#f5ce7a]'
+                ? 'bg-[#331418]/95 border-danger text-[#fecaca] cv-alarm'
+                : 'bg-[#2b210e]/95 border-warn text-[#fde68a]'
             }`}
           >
             <AlertTriangle className="w-3.5 h-3.5 shrink-0" />
@@ -580,50 +635,100 @@ export const CardiacFluoroViewport: React.FC<CardiacFluoroViewportProps> = ({
       )}
 
       {/* Subtle Anatomical Edge Orientation Letters */}
-      <div className="pointer-events-none absolute left-1.5 top-1/2 -translate-y-1/2 font-mono text-[9.5px] font-semibold text-[#cbd5e1]/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+      <div className="pointer-events-none absolute left-2 top-1/2 -translate-y-1/2 cv-hud text-[10px] opacity-70">
         {orient.left}
       </div>
-      <div className="pointer-events-none absolute right-1.5 top-1/2 -translate-y-1/2 font-mono text-[9.5px] font-semibold text-[#cbd5e1]/80 drop-shadow-[0_1px_2px_rgba(0,0,0,0.9)]">
+      <div className="pointer-events-none absolute right-2 top-1/2 -translate-y-1/2 cv-hud text-[10px] opacity-70">
         {orient.right}
       </div>
 
-      {/* Unified Responsive Bottom HUD Bar (Exposure kV/mA + 10 mm Scale Bar + Cumulative Dose — zero overlap!) */}
-      <div className="pointer-events-none absolute bottom-2 inset-x-2.5 flex items-end justify-between gap-2 z-10">
-        <div className="flex items-end gap-2.5 min-w-0 shrink font-mono text-[9.5px] text-[#d7e0ec] bg-[#090c10]/80 border border-[#252f3f]/80 px-2 py-0.5 rounded">
-          <div className="tabular-nums whitespace-nowrap">
-            <span>{tubeTelemetry.kVp} kV</span>
-            <span className="mx-1.5 text-[#64748b]">·</span>
-            <span>{tubeTelemetry.mA} mA</span>
-            {viewportSize.w >= 540 && (
+      {/* Bottom HUD Bar (Calm Default vs Detailed Technical Readout) */}
+      {detailedHud ? (
+        <div className="pointer-events-none absolute bottom-2.5 inset-x-3 flex items-end justify-between gap-2 z-10">
+          <div
+            className={`flex items-end gap-2.5 min-w-0 shrink ${hudPillBackdrop} px-2 py-0.5 rounded-[var(--radius-control)] cv-hud text-[10px] text-white`}
+          >
+            <div className="tabular-nums whitespace-nowrap normal-case">
+              <span>{tubeTelemetry.kVp} kV</span>
+              <span className="mx-1.5 text-[#94a3b8]">·</span>
+              <span>{tubeTelemetry.mA} mA</span>
+              {viewportSize.w >= 540 && (
+                <>
+                  <span className="mx-1.5 text-[#94a3b8]">·</span>
+                  <span>{isCine ? '0.1 Cu' : '0.4 Cu'}</span>
+                  <span className="mx-1.5 text-[#94a3b8]">·</span>
+                  <span>SID 115</span>
+                </>
+              )}
+            </div>
+            {viewportSize.w >= 430 && (
+              <div className="flex flex-col items-center shrink-0">
+                <span className="text-[9px] text-[#d2dae4] normal-case leading-none mb-0.5">10 mm</span>
+                <div
+                  style={{ width: `${scaleBarPx}px` }}
+                  className="h-[3px] border-x border-b border-white/90"
+                />
+              </div>
+            )}
+          </div>
+
+          <div
+            className={`shrink-0 whitespace-nowrap text-right tabular-nums ${hudPillBackdrop} px-2 py-0.5 rounded-[var(--radius-control)] cv-hud text-[10px] normal-case text-[#e2e8f0]`}
+          >
+            <span>PSD {Math.round(simState.skinDose.peakSkinDoseMgy)} mGy</span>
+            {viewportSize.w >= 340 && (
               <>
-                <span className="mx-1.5 text-[#64748b]">·</span>
-                <span>{isCine ? '0.1 Cu' : '0.4 Cu'}</span>
-                <span className="mx-1.5 text-[#64748b]">·</span>
-                <span>SID 115</span>
+                <span className="mx-1.5 text-[#94a3b8]">·</span>
+                <span>DAP {(simState.metrics.dapMgyCm2 / 1000).toFixed(1)} Gy·cm²</span>
               </>
             )}
           </div>
-          {viewportSize.w >= 430 && (
-            <div className="flex flex-col items-center shrink-0">
-              <span className="text-[8.5px] text-[#9fb0c4] leading-none mb-0.5">10 mm</span>
-              <div
-                style={{ width: `${scaleBarPx}px` }}
-                className="h-[3px] border-x border-b border-[#e2e8f0]/90"
-              />
-            </div>
-          )}
         </div>
+      ) : (
+        <div className="pointer-events-none absolute bottom-2.5 inset-x-3 flex items-end justify-between gap-2 z-10">
+          <div className="flex items-center gap-2 min-w-0">
+            {hasPinsAvailable && (
+              <button
+                type="button"
+                onPointerDown={(e) => e.stopPropagation()}
+                onClick={() => setPinsVisible((v) => !v)}
+                title={
+                  pinsVisible
+                    ? 'Hide landing zone markers & anatomical pins'
+                    : 'Show landing zone markers & anatomical pins'
+                }
+                className={`pointer-events-auto cv-btn cv-btn-sm h-[24px] px-2 text-[11px] ${
+                  pinsVisible
+                    ? 'cv-btn-on'
+                    : 'bg-black/80 backdrop-blur-[2px] border border-white/20 text-[#e2e8f0] hover:text-white hover:bg-black/90'
+                }`}
+              >
+                <MapPin className="w-3 h-3" />
+                Pins
+              </button>
+            )}
+            {!liveXray && !replayFrameUrl && viewportSize.w >= 380 && (
+              <span
+                className={`cv-hud text-[#d2dae4] normal-case tracking-normal text-[11px] ${hudPillBackdrop} px-2 py-0.5 rounded-[var(--radius-control)] truncate`}
+              >
+                Drag to angle · Scroll to zoom
+              </span>
+            )}
+          </div>
 
-        <div className="shrink-0 whitespace-nowrap text-right font-mono text-[9.5px] text-[#c5d2e3] tabular-nums bg-[#090c10]/80 border border-[#252f3f]/80 px-2 py-0.5 rounded">
-          <span>PSD {Math.round(simState.skinDose.peakSkinDoseMgy)} mGy</span>
-          {viewportSize.w >= 340 && (
-            <>
-              <span className="mx-1.5 text-[#64748b]">·</span>
-              <span>DAP {(simState.metrics.dapMgyCm2 / 1000).toFixed(1)} Gy·cm²</span>
-            </>
-          )}
+          <div
+            className={`shrink-0 flex flex-col items-center ${hudPillBackdrop} px-2 py-1 rounded-[var(--radius-control)]`}
+          >
+            <span className="cv-hud text-[#d2dae4] normal-case text-[9.5px] leading-none mb-1">
+              10 mm
+            </span>
+            <div
+              style={{ width: `${scaleBarPx}px` }}
+              className="h-[3px] border-x border-b border-white/90"
+            />
+          </div>
         </div>
-      </div>
+      )}
     </div>
   );
 };

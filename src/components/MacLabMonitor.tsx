@@ -18,7 +18,7 @@ const RHYTHM_LABEL: Record<MacLabHemodynamics['rhythm'], string> = {
 export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complications }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const sizeRef = useRef<{ w: number; h: number }>({ w: 680, h: 112 });
+  const sizeRef = useRef<{ w: number; h: number }>({ w: 680, h: 82 });
   const hemoRef = useRef<MacLabHemodynamics>(hemo);
   hemoRef.current = hemo;
 
@@ -27,8 +27,8 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
     if (!el) return;
     const syncSize = () => {
       const rect = el.getBoundingClientRect();
-      const w = Math.max(200, Math.floor(rect.width));
-      const h = Math.max(88, Math.floor(rect.height));
+      const w = Math.max(180, Math.floor(rect.width));
+      const h = Math.max(64, Math.floor(rect.height));
       sizeRef.current = { w, h };
       const canvas = canvasRef.current;
       if (canvas) {
@@ -56,8 +56,8 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
           ctx.save();
           ctx.scale(dpr, dpr);
 
-          // Matte Mac-Lab oscilloscope background
-          ctx.fillStyle = '#070a0f';
+          // Matte Mac-Lab oscilloscope well
+          ctx.fillStyle = '#050608';
           ctx.fillRect(0, 0, w, h);
 
           const hState = hemoRef.current;
@@ -65,11 +65,11 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
           const head = ((hState.stripHead % n) + n) % n;
           const gapSamples = Math.max(4, Math.round(n * 0.032));
 
-          const ecgTop = 4;
+          const ecgTop = 3;
           const ecgH = Math.round(h * 0.36);
-          const pressTop = ecgTop + ecgH + 4;
-          const pressBottom = h - 5;
-          const pressH = Math.max(24, pressBottom - pressTop);
+          const pressTop = ecgTop + ecgH + 3;
+          const pressBottom = h - 4;
+          const pressH = Math.max(20, pressBottom - pressTop);
           const leftAxisPad = 24;
           const plotW = Math.max(40, w - leftAxisPad - 6);
 
@@ -219,7 +219,7 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
   const showFfr = showPhysiology && (hemo.hyperemiaActiveSec > 0 || hemo.ffrValue < 0.99);
 
   return (
-    <div className="h-[112px] shrink-0 bg-[#090d13] border-t border-[#243041] flex items-stretch overflow-hidden select-none">
+    <div className="cv-well h-[82px] shrink-0 border border-line/70 flex items-stretch overflow-hidden select-none">
       {/* Scrolling 60 fps GE Mac-Lab Oscilloscope Strip */}
       <div ref={containerRef} className="relative flex-1 min-w-0 overflow-hidden">
         <canvas ref={canvasRef} className="w-full h-full block" />
@@ -227,31 +227,30 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
         {showPressureWarn && (
           <div
             role="alert"
-            className={`absolute top-1.5 left-1/2 -translate-x-1/2 max-w-[calc(100%-12px)] px-2.5 py-0.5 rounded border text-[10px] xl:text-[10.5px] font-mono font-bold tracking-wide flex items-center gap-1.5 whitespace-nowrap overflow-hidden animate-alert-blink ${
-              isVent
-                ? 'bg-[#331418]/95 border-[#ef4444] text-[#fecaca]'
-                : 'bg-[#2b210e]/95 border-[#d99b26] text-[#fde68a]'
-            }`}
+            className="absolute top-1.5 left-1/2 -translate-x-1/2 max-w-[calc(100%-12px)] px-2.5 py-0.5 rounded-[var(--radius-control)] border border-danger bg-[#3b1116]/95 text-[#fee2e2] text-[10px] xl:text-[10.5px] font-mono font-semibold tracking-wide flex items-center gap-1.5 whitespace-nowrap overflow-hidden cv-alarm shadow-md"
           >
-            <AlertTriangle className="w-3 h-3 shrink-0" />
+            <AlertTriangle className="w-3 h-3 shrink-0 text-danger" />
             <span className="truncate">
               {isVent
                 ? 'VENTRICULARIZED Ao — PULL GUIDE BACK 2–3 mm'
-                : 'DAMPED Ao PRESSURE — CHECK OSTIUM BEFORE INJECTING'}
+                : 'OSTIAL PRESSURE DAMPING — PULL GUIDE SLIGHTLY BACK'}
             </span>
           </div>
         )}
       </div>
 
-      {/* Right Digital Telemetry Column (responsive for narrow split screens) */}
-      <div className="w-[196px] lg:w-[224px] xl:w-[248px] shrink-0 bg-[#0d121a] border-l border-[#243041] px-2 xl:px-2.5 py-1.5 flex flex-col justify-between font-mono tabular-nums overflow-hidden">
+      {/* Right Digital Telemetry Column (sleek, plain-English tooltips for trainees) */}
+      <div className="w-[214px] lg:w-[238px] xl:w-[258px] shrink-0 bg-surface-1 border-l border-line/70 px-2.5 py-1 flex flex-col justify-between font-mono tabular-nums overflow-hidden">
         {/* Row 1: HR + Rhythm + SpO2 */}
         <div className="flex items-center justify-between gap-1.5 leading-none min-w-0">
-          <div className="flex items-baseline gap-1 min-w-0">
-            <span className="text-[9px] text-slate-500 shrink-0">HR</span>
+          <div
+            title="Heart rate (beats per minute) and live Lead II ECG rhythm — watch for slowing during Adenosine or RCA wiring"
+            className="flex items-baseline gap-1.5 min-w-0 cursor-help"
+          >
+            <span className="text-[9.5px] text-ink-3 shrink-0">HR</span>
             <span
-              className={`text-[14px] xl:text-[15px] font-bold shrink-0 ${
-                hrAbnormal ? 'text-[#f5ce7a]' : 'text-[#22c55e]'
+              className={`text-[13.5px] font-bold shrink-0 ${
+                hrAbnormal ? 'text-warn' : 'text-[#4ade80]'
               }`}
             >
               {Math.round(hemo.heartRateBpm)}
@@ -259,86 +258,92 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
             <span
               className={`text-[9px] px-1 py-[1px] rounded truncate ${
                 hemo.rhythm === 'pvcs' || hemo.rhythm === 'av_pause' || complications.ischemia.active
-                  ? 'bg-[#2b210e] text-[#f5ce7a]'
+                  ? 'bg-warn/20 text-warn'
                   : hemo.rhythm === 'stemi_sinus'
-                    ? 'bg-[#2c1216] text-[#fca5a5]'
-                    : 'bg-[#141c28] text-slate-400'
+                    ? 'bg-danger/20 text-danger'
+                    : 'bg-surface-2 text-ink-3'
               }`}
             >
               {RHYTHM_LABEL[hemo.rhythm]}
             </span>
           </div>
-          <div className="flex items-baseline gap-1 shrink-0">
-            <span className="text-[9px] text-slate-500">SpO₂</span>
-            <span className="text-[11.5px] xl:text-[12.5px] font-bold text-[#38bdf8]">
+          <div
+            title="Arterial blood oxygen saturation (SpO₂)"
+            className="flex items-baseline gap-1 shrink-0 cursor-help"
+          >
+            <span className="text-[9px] text-ink-3">SpO₂</span>
+            <span className="text-[11px] font-semibold text-info">
               {Math.round(hemo.spo2)}%
             </span>
           </div>
         </div>
 
-        {/* Row 2: Ao Pressure + Damped/Ventricularized Badge */}
-        <div className="flex items-center justify-between gap-1 text-[11px] xl:text-[11.5px] leading-none min-w-0">
+        {/* Row 2: Aortic Root Pressure (Ao) */}
+        <div
+          title="Aortic root pressure (Ao) — watch closely for pressure damping or ventricularization when seating the guide catheter"
+          className="flex items-center justify-between gap-1 text-[10.5px] xl:text-[11px] leading-none min-w-0 cursor-help"
+        >
           <div className="flex items-center gap-1 min-w-0 truncate">
             <span className="w-1.5 h-1.5 rounded-full bg-[#ef4444] shrink-0" />
-            <span className="text-[#ef4444] font-semibold shrink-0">Ao</span>
-            <span className="text-slate-100 font-semibold whitespace-nowrap">
+            <span className="text-[#f87171] font-semibold shrink-0">Ao</span>
+            <span className="text-ink-1 font-semibold whitespace-nowrap">
               {Math.round(hemo.systolicAo)}/{Math.round(hemo.diastolicAo)}
             </span>
-            <span className="text-slate-400 text-[10px] whitespace-nowrap">
+            <span className="text-ink-3 text-[9.5px] whitespace-nowrap">
               ({Math.round(hemo.meanAo)})
             </span>
           </div>
           {showPressureWarn && (
-            <span
-              className={`px-1 py-[1px] rounded border text-[8.5px] font-bold tracking-wider animate-alert-blink shrink-0 ${
-                isVent
-                  ? 'border-[#ef4444] bg-[#331418] text-[#fecaca]'
-                  : 'border-[#d99b26] bg-[#2b210e] text-[#fde68a]'
-              }`}
-            >
+            <span className="px-1 py-[1px] rounded border border-danger bg-danger/20 text-danger text-[8.5px] font-bold tracking-wider cv-alarm shrink-0">
               {isVent ? 'VENT' : 'DAMP'}
             </span>
           )}
         </div>
 
-        {/* Row 3: Distal Pressure Pd */}
-        <div className="flex items-center justify-between gap-1 text-[10.5px] xl:text-[11px] leading-none min-w-0">
+        {/* Row 3: Distal Wire Pressure (Pd) */}
+        <div
+          title="Distal coronary pressure (Pd) measured by the 0.014″ wire beyond the blockage — press E to equalize"
+          className="flex items-center justify-between gap-1 text-[10px] xl:text-[10.5px] leading-none min-w-0 cursor-help"
+        >
           <div className="flex items-center gap-1 min-w-0 truncate">
             <span className="w-1.5 h-1.5 rounded-full bg-[#facc15] shrink-0" />
             <span className="text-[#facc15] font-semibold shrink-0">Pd</span>
             {hemo.wireEqualized || hemo.pressureWireDistal ? (
               <>
-                <span className="text-slate-200 whitespace-nowrap">
+                <span className="text-ink-1 whitespace-nowrap">
                   {Math.round(hemo.systolicPd)}/{Math.round(hemo.diastolicPd)}
                 </span>
-                <span className="text-slate-400 text-[9.5px] whitespace-nowrap">
+                <span className="text-ink-3 text-[9px] whitespace-nowrap">
                   ({Math.round(hemo.meanPd)})
                 </span>
               </>
             ) : (
-              <span className="text-slate-500 text-[10px] truncate">
-                <span className="hidden lg:inline">Not equalized (E)</span>
-                <span className="lg:hidden">Not eq. (E)</span>
+              <span className="text-ink-3 text-[9.5px] truncate">
+                <span className="hidden lg:inline">Equalize wire (E)</span>
+                <span className="lg:hidden">Eq. (E)</span>
               </span>
             )}
           </div>
           {hemo.wireEqualized && (
-            <span className="text-[9px] text-slate-400 shrink-0 whitespace-nowrap">
+            <span
+              title="Resting distal-to-aortic pressure ratio (Pd/Pa)"
+              className="text-[9px] text-ink-3 shrink-0 whitespace-nowrap"
+            >
               Pd/Pa {hemo.pdPaResting.toFixed(2)}
             </span>
           )}
         </div>
 
-        {/* Row 4: Live iFR & Hyperemic FFR pills */}
-        <div className="grid grid-cols-2 gap-1 pt-0.5 min-w-0">
+        {/* Row 4: Compact Resting iFR & Stress FFR Pills */}
+        <div className="grid grid-cols-2 gap-1 min-w-0">
           <div
-            title="Instantaneous Wave-Free Ratio (<= 0.89 ischemic)"
-            className={`min-w-0 px-1.5 py-0.5 rounded border flex items-center justify-between text-[10px] xl:text-[10.5px] ${
+            title="Instantaneous Wave-Free Ratio (resting pressure drop across narrowing — ≤ 0.89 means significant blockage)"
+            className={`min-w-0 px-1.5 py-[1px] rounded border flex items-center justify-between text-[10px] cursor-help ${
               !showPhysiology
-                ? 'border-[#243041] bg-[#0a0e14] text-slate-500'
+                ? 'border-line/70 bg-surface-2/60 text-ink-3'
                 : ifrIschemic
-                  ? 'border-[#d99b26]/70 bg-[#261d0c] text-[#f5ce7a]'
-                  : 'border-[#2d936c]/70 bg-[#10281f] text-[#8ee5be]'
+                  ? 'border-warn/60 bg-warn/10 text-warn'
+                  : 'border-accent/60 bg-accent/10 text-accent'
             }`}
           >
             <span className="text-[9px] opacity-80">iFR</span>
@@ -346,13 +351,13 @@ export const MacLabMonitor: React.FC<MacLabMonitorProps> = ({ hemo, complication
           </div>
 
           <div
-            title="Hyperemic Fractional Flow Reserve with IC Adenosine (<= 0.80 ischemic)"
-            className={`min-w-0 px-1.5 py-0.5 rounded border flex items-center justify-between text-[10px] xl:text-[10.5px] ${
+            title="Fractional Flow Reserve with Adenosine maximal flow — ≤ 0.80 treat with stent · > 0.80 safe to defer to medication"
+            className={`min-w-0 px-1.5 py-[1px] rounded border flex items-center justify-between text-[10px] cursor-help ${
               !showFfr
-                ? 'border-[#243041] bg-[#0a0e14] text-slate-500'
+                ? 'border-line/70 bg-surface-2/60 text-ink-3'
                 : ffrIschemic
-                  ? 'border-[#cf4a4a]/70 bg-[#2c1216] text-[#fca5a5]'
-                  : 'border-[#2d936c]/70 bg-[#10281f] text-[#8ee5be]'
+                  ? 'border-danger/60 bg-danger/10 text-danger'
+                  : 'border-accent/60 bg-accent/10 text-accent'
             }`}
           >
             <span className="text-[9px] opacity-80">

@@ -27,6 +27,8 @@ export interface BeatingHeart3DProps {
   lesionAnnotation?: LesionClinicalAnnotation;
   showScctLabels?: boolean;
   showCalloutPins?: boolean;
+  showMyocardium?: boolean;
+  showFlow?: boolean;
   examMode?: boolean;
   anatomyMeshUrl?: string;
   inlineAnatomyMeshes?: RealAnatomyMeshes;
@@ -2275,6 +2277,8 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
   lesionAnnotation,
   showScctLabels,
   showCalloutPins,
+  showMyocardium,
+  showFlow: showFlowProp,
   examMode,
   anatomyMeshUrl,
   inlineAnatomyMeshes,
@@ -2284,10 +2288,18 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
 }) => {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const canvasHostRef = useRef<HTMLDivElement | null>(null);
-  const [showMyo, setShowMyo] = useState(true);
-  const [showFlow, setShowFlow] = useState(true);
+  const [showMyo, setShowMyo] = useState(showMyocardium ?? true);
+  const [showFlow, setShowFlow] = useState(showFlowProp ?? true);
   const [hoveredPinId, setHoveredPinId] = useState<string | null>(null);
   const [realCtMeshLoaded, setRealCtMeshLoaded] = useState(false);
+
+  useEffect(() => {
+    if (showMyocardium !== undefined) setShowMyo(showMyocardium);
+  }, [showMyocardium]);
+
+  useEffect(() => {
+    if (showFlowProp !== undefined) setShowFlow(showFlowProp);
+  }, [showFlowProp]);
 
   const resolvedInlineMeshes = inlineAnatomyMeshes ?? cardiacCase.inlineAnatomyMeshes;
   const resolvedMeshUrl = anatomyMeshUrl ?? cardiacCase.ctAnatomyMeshUrl;
@@ -2422,7 +2434,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
     const height = Math.max(160, container.clientHeight);
 
     const scene = new THREE.Scene();
-    scene.background = new THREE.Color(0x090c10);
+    scene.background = new THREE.Color(0x050608);
 
     const camera = new THREE.PerspectiveCamera(38, width / height, 1, 1400);
     const renderer = new THREE.WebGLRenderer({
@@ -3518,7 +3530,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
   return (
     <div
       ref={containerRef}
-      className={`relative w-full h-full min-h-[180px] bg-[#090c10] overflow-hidden rounded-md border border-[#252f3f] select-none ${className}`}
+      className={`cv-well w-full h-full min-h-[180px] border border-line/70 select-none ${className}`}
     >
       {/* Isolated WebGL Canvas Host (never collides with React overlay reconciliation) */}
       <div ref={canvasHostRef} className="absolute inset-0" />
@@ -3528,7 +3540,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
         <div className="pointer-events-none absolute inset-0 overflow-hidden z-[6]">
           <svg className="pointer-events-none absolute inset-0 w-full h-full">
             {scctAnchors.map((anchor, idx) => {
-              const stroke = anchor.isTarget ? '#468ad4' : '#64748b';
+              const stroke = anchor.isTarget ? '#4fd1b5' : '#64748b';
               return (
                 <g key={`svg_${anchor.key}`}>
                   <line
@@ -3546,7 +3558,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
                     }}
                     r={2.4}
                     fill={stroke}
-                    stroke="#090c10"
+                    stroke="#050608"
                     strokeWidth={0.9}
                     style={{ opacity: 0 }}
                   />
@@ -3556,10 +3568,10 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
             {effectivePins.map((pin, idx) => {
               const stroke =
                 pin.severity === 'hazard'
-                  ? '#cf4a4a'
+                  ? '#f06464'
                   : pin.severity === 'caution'
-                  ? '#d99b26'
-                  : '#5299d3';
+                  ? '#f2b84b'
+                  : '#70b8f2';
               return (
                 <g key={`svg_${pin.id}`}>
                   <line
@@ -3576,7 +3588,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
                     }}
                     r={2.6}
                     fill={stroke}
-                    stroke="#090c10"
+                    stroke="#050608"
                     strokeWidth={1}
                     style={{ opacity: 0 }}
                   />
@@ -3592,10 +3604,10 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
                 scctDomRefs.current[idx] = el;
               }}
               style={{ opacity: 0, willChange: 'transform, opacity' }}
-              className={`absolute top-0 left-0 px-1.5 py-0.5 rounded font-mono text-[8.5px] leading-none whitespace-nowrap border transition-opacity duration-150 ${
+              className={`absolute top-0 left-0 px-1.5 py-0.5 rounded-[var(--radius-control)] font-mono text-[9px] leading-none whitespace-nowrap border transition-opacity duration-150 ${
                 anchor.isTarget
-                  ? 'bg-[#163352]/90 border-[#468ad4] text-[#e6f2ff] font-semibold'
-                  : 'bg-[#090c10]/80 border-[#263142] text-[#9fb0c4]'
+                  ? 'bg-well/90 border-accent/80 text-accent font-semibold'
+                  : 'bg-well/80 border-line/80 text-ink-2'
               }`}
             >
               {anchor.label}
@@ -3605,16 +3617,16 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
           {effectivePins.map((pin, idx) => {
             const sevClass =
               pin.severity === 'hazard'
-                ? 'bg-[#331418]/90 border-[#cf4a4a] text-[#fca5a5]'
+                ? 'bg-[#2c1216]/90 border-danger/80 text-danger'
                 : pin.severity === 'caution'
-                ? 'bg-[#2b210e]/90 border-[#d99b26] text-[#f5ce7a]'
-                : 'bg-[#0f1f33]/90 border-[#468ad4] text-[#c8e0f8]';
+                ? 'bg-[#281e0d]/90 border-warn/80 text-warn'
+                : 'bg-well/90 border-info/70 text-info';
             const dotClass =
               pin.severity === 'hazard'
-                ? 'bg-[#cf4a4a]'
+                ? 'bg-danger'
                 : pin.severity === 'caution'
-                ? 'bg-[#d99b26]'
-                : 'bg-[#5299d3]';
+                ? 'bg-warn'
+                : 'bg-info';
 
             return (
               <div
@@ -3626,7 +3638,7 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
                 onPointerDown={(e) => e.stopPropagation()}
                 onMouseEnter={() => setHoveredPinId(pin.id)}
                 onMouseLeave={() => setHoveredPinId((cur) => (cur === pin.id ? null : cur))}
-                className={`absolute top-0 left-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[8.5px] font-semibold leading-none whitespace-nowrap cursor-help shadow-sm transition-opacity duration-150 ${sevClass}`}
+                className={`pointer-events-auto absolute top-0 left-0 inline-flex items-center gap-1 px-1.5 py-0.5 rounded-[var(--radius-control)] border font-mono text-[9px] font-semibold leading-none whitespace-nowrap cursor-help shadow-sm transition-opacity duration-150 ${sevClass}`}
               >
                 <span className={`w-1.5 h-1.5 rounded-full shrink-0 ${dotClass}`} />
                 {pin.shortLabel}
@@ -3638,34 +3650,34 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
 
       {/* Rich Callout Pin Detail Tooltip (bottom-left above legend on hover) */}
       {!effectiveExam && hoveredPin && (
-        <div className="pointer-events-none absolute bottom-8 left-2 right-2 z-20 flex justify-start">
+        <div className="pointer-events-none absolute bottom-9 left-2.5 right-2.5 z-20 flex justify-start">
           <div
-            className={`max-w-[320px] px-2.5 py-1.5 rounded border bg-[#11161f]/95 shadow-lg text-[10.5px] leading-snug ${
+            className={`max-w-[320px] px-2.5 py-1.5 rounded-[var(--radius-control)] border bg-surface-1/95 shadow-lg text-[11px] leading-snug ${
               hoveredPin.severity === 'hazard'
-                ? 'border-[#cf4a4a] text-[#fca5a5]'
+                ? 'border-danger/70 text-danger'
                 : hoveredPin.severity === 'caution'
-                ? 'border-[#d99b26] text-[#f5ce7a]'
-                : 'border-[#468ad4] text-[#d7e0ec]'
+                ? 'border-warn/70 text-warn'
+                : 'border-info/70 text-info'
             }`}
           >
-            <div className="font-mono text-[9.5px] font-semibold uppercase tracking-wide mb-0.5">
+            <div className="font-mono text-[10px] font-semibold uppercase tracking-wide mb-0.5">
               {hoveredPin.shortLabel}
             </div>
-            <div className="text-[#d7e0ec]">{hoveredPin.detail}</div>
+            <div className="text-ink-1">{hoveredPin.detail}</div>
           </div>
         </div>
       )}
 
-      {/* Top-Left 3D Heart Badge + CT MESH Provenance + Clickable MYO & FLOW Pills */}
-      <div className="pointer-events-none absolute top-2 left-2 flex flex-wrap items-center gap-1 z-10 max-w-[calc(100%-178px)]">
-        <span className="inline-flex items-center gap-1.5 px-1.5 py-0.5 rounded border bg-[#11161f]/90 border-[#263142] text-[#d8e0ea] font-mono text-[9.5px] font-semibold tracking-wider whitespace-nowrap">
-          <span className="w-1.5 h-1.5 rounded-full bg-[#2d936c]" />
-          {compact ? '3D' : '4D HEART'}
+      {/* Top-Left 3D Heart Badge + CT MESH Provenance + Quiet Myo & Flow Toggles */}
+      <div className="pointer-events-none absolute top-2 left-2.5 flex flex-wrap items-center gap-1.5 z-10 max-w-[calc(100%-178px)]">
+        <span className="inline-flex items-center gap-1.5 px-2 py-0.5 rounded-[var(--radius-control)] border bg-well/80 border-line/70 cv-hud text-ink-1 whitespace-nowrap">
+          <span className="w-1.5 h-1.5 rounded-full bg-accent shrink-0" />
+          {compact ? '3D' : '3D HEART'}
         </span>
         {realCtMeshLoaded && !effectiveExam && (
           <span
             title="Real CT-extracted 3D cardiac & great-vessel surface meshes (TotalSegmentator + nnU-Net)"
-            className="inline-flex items-center px-1.5 py-0.5 rounded border bg-[#0e1b29]/90 border-[#2c4f6b] text-[#8bc5f0] font-mono text-[9px] font-semibold tracking-wider whitespace-nowrap"
+            className="inline-flex items-center px-1.5 py-0.5 rounded-[var(--radius-control)] border bg-well/90 border-info/50 text-info font-mono text-[10px] font-medium tracking-wider whitespace-nowrap"
           >
             CT MESH
           </span>
@@ -3674,41 +3686,37 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setShowMyo((v) => !v)}
-          title={showMyo ? 'Hide myocardium shell' : 'Show myocardium shell'}
-          className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] whitespace-nowrap transition-colors ${
-            showMyo
-              ? 'bg-[#11161f]/90 border-[#468ad4]/80 text-[#d8e0ea] hover:bg-[#1b2230]'
-              : 'bg-[#090c10]/80 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
+          title={showMyo ? 'Hide heart muscle shell' : 'Show heart muscle shell'}
+          className={`pointer-events-auto cv-btn cv-btn-sm h-[22px] px-2 text-[11px] whitespace-nowrap ${
+            showMyo ? 'cv-btn-on' : 'bg-well/80 text-ink-3 hover:text-ink-1'
           }`}
         >
-          <span className={`w-1.5 h-1.5 rounded-full ${showMyo ? 'bg-[#cf4a4a]' : 'bg-[#475569]'}`} />
-          MYO
+          <span className={`w-1.5 h-1.5 rounded-full ${showMyo ? 'bg-[#e05263]' : 'bg-ink-3/60'}`} />
+          Myo
         </button>
         <button
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => setShowFlow((v) => !v)}
-          title={showFlow ? 'Hide coronary flow streamlines' : 'Show coronary flow streamlines'}
-          className={`pointer-events-auto inline-flex items-center gap-1 px-1.5 py-0.5 rounded border font-mono text-[9.5px] whitespace-nowrap transition-colors ${
-            showFlow
-              ? 'bg-[#11161f]/90 border-[#468ad4]/80 text-[#d8e0ea] hover:bg-[#1b2230]'
-              : 'bg-[#090c10]/80 border-[#263142] text-[#64748b] hover:text-[#94a3b8]'
+          title={showFlow ? 'Hide blood flow streamlines' : 'Show blood flow streamlines'}
+          className={`pointer-events-auto cv-btn cv-btn-sm h-[22px] px-2 text-[11px] whitespace-nowrap ${
+            showFlow ? 'cv-btn-on' : 'bg-well/80 text-ink-3 hover:text-ink-1'
           }`}
         >
-          <span className={`w-1.5 h-1.5 rounded-full ${showFlow ? 'bg-[#5299d3]' : 'bg-[#475569]'}`} />
-          FLOW
+          <span className={`w-1.5 h-1.5 rounded-full ${showFlow ? 'bg-info' : 'bg-ink-3/60'}`} />
+          Flow
         </button>
       </div>
 
-      {/* Top-Right Cardiology Camera Views: AP | LAO | Spider | Reset */}
-      <div className="absolute top-2 right-2 z-10 flex items-center gap-1">
-        <div className="flex items-center rounded border border-[#263142] bg-[#11161f]/90 overflow-hidden font-mono text-[9.5px]">
+      {/* Top-Right Cardiology Camera Views: AP · LAO · Spider · Reset */}
+      <div className="absolute top-2 right-2.5 z-10 flex items-center gap-1">
+        <div className="flex items-center rounded-[var(--radius-control)] border border-line/70 bg-well/80 overflow-hidden">
           <button
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => handleQuickView('ap')}
-            title="Anterior-Posterior (AP)"
-            className="px-1.5 py-0.5 text-[#94a3b8] hover:text-[#e2e8f0] hover:bg-[#1b2230] border-r border-[#263142]"
+            title="Front view (AP)"
+            className="h-[22px] px-2 text-[11px] font-mono text-ink-2 hover:text-ink-1 hover:bg-surface-2 border-r border-line/60 transition-colors"
           >
             AP
           </button>
@@ -3716,8 +3724,8 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => handleQuickView('lao')}
-            title="LAO 45° View"
-            className="px-1.5 py-0.5 text-[#94a3b8] hover:text-[#e2e8f0] hover:bg-[#1b2230] border-r border-[#263142]"
+            title="Left anterior oblique (LAO 45°)"
+            className="h-[22px] px-2 text-[11px] font-mono text-ink-2 hover:text-ink-1 hover:bg-surface-2 border-r border-line/60 transition-colors"
           >
             LAO
           </button>
@@ -3725,8 +3733,8 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
             type="button"
             onPointerDown={(e) => e.stopPropagation()}
             onClick={() => handleQuickView('spider')}
-            title="Spider (LAO 45° CAUD 30°)"
-            className="px-1.5 py-0.5 text-[#94a3b8] hover:text-[#e2e8f0] hover:bg-[#1b2230]"
+            title="Spider view (LAO 45° · CAUD 30°)"
+            className="h-[22px] px-2 text-[11px] font-mono text-ink-2 hover:text-ink-1 hover:bg-surface-2 transition-colors"
           >
             Spider
           </button>
@@ -3735,39 +3743,38 @@ export const BeatingHeart3D: React.FC<BeatingHeart3DProps> = ({
           type="button"
           onPointerDown={(e) => e.stopPropagation()}
           onClick={() => handleQuickView('reset')}
-          title="Reset 3D Camera"
-          className="inline-flex items-center gap-1 px-1.5 py-0.5 rounded border bg-[#11161f]/90 hover:bg-[#1b2230] border-[#263142] text-[#94a3b8] hover:text-[#e2e8f0] font-mono text-[9.5px]"
+          title="Reset 3D camera"
+          className="cv-btn cv-btn-sm h-[22px] px-1.5 bg-well/80 text-ink-2 hover:text-ink-1"
         >
-          <RotateCcw className="w-2.5 h-2.5" />
-          {!compact && 'Reset'}
+          <RotateCcw className="w-3 h-3" />
         </button>
       </div>
 
-      {/* Bottom Compact Legend */}
-      <div className="pointer-events-none absolute bottom-2 left-2 right-2 flex items-center justify-between gap-1 font-mono text-[9px] text-[#94a3b8] z-10">
-        <div className="flex flex-wrap items-center gap-x-2 gap-y-0.5 bg-[#090c10]/80 border border-[#263142] rounded px-2 py-0.5">
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+      {/* Bottom Calm Plain-English Legend */}
+      <div className="pointer-events-none absolute bottom-2 left-2.5 right-2.5 flex items-center justify-between gap-2 text-[11px] text-ink-2 z-10">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 bg-well/80 border border-line/70 rounded-[var(--radius-control)] px-2.5 py-0.5">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#f43f5e]" />
-            Perfused
+            Flowing
           </span>
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
             <span className="w-1.5 h-1.5 rounded-full bg-[#4e8bc4]" />
-            Ischemic
+            Blocked
           </span>
-          <span className="inline-flex items-center gap-1 whitespace-nowrap">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#d99b26]" />
-            Wall Bulge
+          <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+            <span className="w-1.5 h-1.5 rounded-full bg-[#e2e8f0]" />
+            Stent
           </span>
           {!effectiveExam && effectivePinsOn && effectiveAnnotation?.qca && (
-            <span className="inline-flex items-center gap-1 whitespace-nowrap">
-              <span className="w-1.5 h-1.5 rounded-full bg-[#34d399]" />
-              LZ Rings
+            <span className="inline-flex items-center gap-1.5 whitespace-nowrap">
+              <span className="w-1.5 h-1.5 rounded-full bg-accent" />
+              Landing zones
             </span>
           )}
         </div>
         {!compact && (
-          <div className="hidden xl:block bg-[#090c10]/80 border border-[#263142] rounded px-1.5 py-0.5 whitespace-nowrap">
-            {cardiacCase.graph.targetSystem} · Drag Orbit · Wheel Zoom
+          <div className="hidden xl:block bg-well/70 border border-line/60 rounded-[var(--radius-control)] px-2 py-0.5 cv-hud cv-hud-dim normal-case tracking-normal text-[10.5px] whitespace-nowrap">
+            Drag to rotate · Scroll to zoom
           </div>
         )}
       </div>

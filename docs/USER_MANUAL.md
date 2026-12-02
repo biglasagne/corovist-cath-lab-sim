@@ -1,10 +1,14 @@
-# CoroVIST v4.0 — Complete Illustrated Cardiac Cath Lab User Manual
+# CoroVIST v5.0 — Cardiology-First Cath Lab User Manual
 
 > **Live Simulator App:** [https://biglasagne.github.io/corovist-cath-lab-sim/](https://biglasagne.github.io/corovist-cath-lab-sim/)  
-> **Interactive Web Manual (22 screenshots, search, light/dark toggle & click-to-zoom):** [https://biglasagne.github.io/corovist-cath-lab-sim/docs/](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)  
+> **Interactive Web Manual (28 screenshots, search, light/dark toggle & click-to-zoom):** [https://biglasagne.github.io/corovist-cath-lab-sim/docs/](https://biglasagne.github.io/corovist-cath-lab-sim/docs/)  
 > **Live Serverless GPU CT Auto-Segmentation API (`loztop`, NVIDIA L4, scale-to-zero):** [`https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health`](https://corovist-ct-segmenter-525803378391.europe-west4.run.app/health)
 
-Welcome to **CoroVIST v4.0**, a hospital-grade browser simulator for **coronary angiography, AI cardiac CT segmentation audit, coronary physiology (`iFR`/`FFR`), intravascular imaging (`HD-IVUS` & `FD-OCT`), *StentBoost Live*, and percutaneous coronary intervention (PCI)** — powered by **voxel-exact TotalSegmentator v2 + MIT ImageCAS nnU-Net CT segmentation overlays**, **genuine CT-extracted 5-part 3D heart & great-vessel meshes (`CT MESH`)**, a **live GCP Cloud Run NVIDIA L4 auto-segmentation pipeline** (plus `<150 ms` 100% browser-local offline auto-segmentation), a **WebGL2 `TEXTURE_3D` Real Human CT DRR engine**, and **13 audited real human patient CT coronary anatomies**.
+Welcome to **CoroVIST v5.0**, a calm, cardiology-first browser simulator built specifically for **interventional cardiology trainees, fellows, and first-time newcomers** — featuring a **live step-by-step Cardiology Coach Bar**, **simplified 3-group Control Dock**, **slide-over `More` drawer**, **3 switchable clinical themes** (*Cath Lab Dark*, *Bright Clinic*, *Precision Console*), a **searchable 22-term Cardiology Glossary (`?`)**, **voxel-exact AI CT segmentation audit**, **genuine CT-extracted 5-part 3D heart meshes**, a **live GCP Cloud Run NVIDIA L4 auto-segmentation pipeline**, **WebGL2 Real Human CT DRR**, and **13 audited real human coronary cases**.
+
+![CoroVIST v5.0 Cardiology-First Case Briefing showing grouped Start here case list, Welcome banner, real CT 3D heart, plain-English Patient and Cath-Lab Plan cards, Live ECG, and Start case button](../public/docs/screenshots/27-v5-cases-briefing-dark.png)
+
+![CoroVIST v5.0 Cath Lab featuring numbered 5-step Cardiology Stepper, quiet X-ray HUD, sleek Mac-Lab strip, live Step 1 of 5 Cardiology Coach Bar, machined J-tip wire dial, and simplified 3-group Control Dock](../public/docs/screenshots/29-v5-cath-lab-coach-dock.png)
 
 ---
 

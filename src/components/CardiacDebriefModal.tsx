@@ -3,13 +3,12 @@ import {
   AlertTriangle,
   ArrowRight,
   Check,
-  CheckCircle2,
   Copy,
   FileDown,
   FileJson,
+  RotateCcw,
   ShieldCheck,
   X,
-  XCircle,
 } from 'lucide-react';
 import type {
   CardiacCase,
@@ -18,38 +17,36 @@ import type {
 } from '../types/coronary';
 import {
   computeCardiacScore,
-  createEmptyCardiacReport,
   downloadCardiacDicomSrJson,
   exportCardiacReportHtml,
 } from '../engine/cardiacMetrics';
+import { getCardiacCasePlainCopy } from '../data/cardiacGlossary';
+import { Button, Chip, Dialog, Segmented, cx, type SegmentedOption } from './coroUi';
 
 export interface CardiacDebriefModalProps {
   open: boolean;
   cardiacCase: CardiacCase;
   simState: CardiacSimulationState;
-  reportData?: CardiacProcedureReport;
-  hasNextCase: boolean;
-  onContinue: () => void;
+  report: CardiacProcedureReport;
+  onClose: () => void;
   onRetry: () => void;
-  onNextCase: () => void;
-  onBackToPrep: () => void;
+  onNextCase?: () => void;
+  onBackToCases: () => void;
 }
+
+type DebriefTab = 'summary' | 'timeline' | 'skinDose';
+
+const DEBRIEF_TABS: ReadonlyArray<SegmentedOption<DebriefTab>> = [
+  { value: 'summary', label: 'Summary & Benchmarks' },
+  { value: 'timeline', label: 'Timeline' },
+  { value: 'skinDose', label: 'Skin-Dose Map' },
+];
 
 function formatTime(sec: number): string {
   const safe = Math.max(0, Math.floor(sec));
   const m = Math.floor(safe / 60);
   const s = safe % 60;
   return `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}`;
-}
-
-function skinDoseFill(mgy: number): string {
-  if (mgy <= 1) return '#0c121b';
-  if (mgy < 120) return '#15304d';
-  if (mgy < 360) return '#225282';
-  if (mgy < 750) return '#2e72b3';
-  if (mgy < 1300) return '#a67b1e';
-  if (mgy < 2000) return '#d99b26';
-  return '#cf4a4a';
 }
 
 function formatAngle(laoRao: number, cranCaud: number): string {
@@ -60,50 +57,147 @@ function formatAngle(laoRao: number, cranCaud: number): string {
   return `${lrStr} · ${ccStr}`;
 }
 
+function skinDoseFill(mgy: number): string {
+  if (mgy <= 1) return '#0b1017';
+  if (mgy < 120) return '#15304d';
+  if (mgy < 360) return '#225282';
+  if (mgy < 750) return '#2e72b3';
+  if (mgy < 1300) return '#a67b1e';
+  if (mgy < 2000) return '#d99b26';
+  return '#cf4a4a';
+}
+
+function plainOutcomeHeadline(
+  simState: CardiacSimulationState,
+  cardiacCase: CardiacCase,
+  outcomePassed: boolean
+): string {
+  if (simState.metrics.deferredPciAppropriately) {
+    return 'Safe deferral to medical therapy';
+  }
+  if (cardiacCase.shouldDeferPci && simState.lesion.stented) {
+    return 'Unnecessary stent on non-ischemic artery';
+  }
+  if (simState.lesion.stented && simState.hemo.timiGrade === 3 && outcomePassed) {
+    return 'Blood flow restored — TIMI 3';
+  }
+  if (simState.lesion.stented && simState.hemo.timiGrade < 3) {
+    return `Stent placed — flow still reduced (TIMI ${simState.hemo.timiGrade})`;
+  }
+  if (simState.lesion.stented) {
+    return 'Stent placed — expansion needs review';
+  }
+  return 'Case ended before completion';
+}
+
+function plainGradeLabel(grade: string): string {
+  const letter = grade.split(' ')[0] ?? grade;
+  if (letter === 'A+' || letter === 'A') return 'Attending proficiency';
+  if (letter === 'B+' || letter === 'B') return 'Solid cath-lab technique';
+  if (letter === 'C+' || letter === 'C') return 'Developing technique';
+  return 'Review & retry';
+}
+
+const EVENT_CODE_LABELS: Record<string, string> = {
+  IC_NTG: 'IC Nitroglycerin given',
+  IC_ADENOSINE: 'IC Adenosine given',
+  WIRE_EQUALIZED: 'Pressure wire equalized',
+  PCI_DEFERRED_OMT: 'Deferred to medical therapy',
+  DEFER_NOT_INDICATED: 'Deferral not recommended',
+  OSTIAL_DAMPING: 'Ostial pressure damping',
+  OSTIAL_VENTRICULARIZATION: 'Ostial ventricularization',
+  OSTIAL_INJECTION_TRAP: 'Injected while pressure damped',
+  GUIDE_COAXIAL_RESTORED: 'Guide seating restored',
+  GUIDE_KICK_OUT: 'Guide backed out',
+  WIRE_RAIL_LIMIT: 'Wire rail limit',
+  BALLOON_INFLATED_LOCK: 'Deflate balloon before moving',
+  STENT_OFF_LESION: 'Stent off lesion',
+  CALCIUM_FRACTURED: 'Calcium ring fractured',
+  CALCIFIC_DOG_BONING: 'Calcific stent pinching',
+  DES_DEPLOYED: 'Drug-eluting stent deployed',
+  CORONARY_VASOSPASM: 'Coronary spasm',
+  VASOSPASM: 'Coronary spasm',
+  VASOSPASM_RESOLVED: 'Coronary spasm resolved',
+  STEMI_NO_REFLOW: 'Slow / no-reflow',
+  NO_REFLOW: 'Slow / no-reflow',
+  NO_REFLOW_RESOLVED: 'Microvascular flow restored',
+  ELLIS_III_PERFORATION: 'Vessel perforation',
+  PERFORATION: 'Vessel perforation',
+  PERFORATION_SEALED: 'Vessel leak sealed',
+  PROLONGED_ISCHEMIA: 'Prolonged balloon inflation',
+  CONTRAST_2X_EGFR: 'High contrast volume (2× eGFR)',
+  CONTRAST_LIMIT_EXCEEDED: 'Kidney contrast ceiling exceeded',
+};
+
+function formatEventCode(code: string): string {
+  const known = EVENT_CODE_LABELS[code];
+  if (known) return known;
+  const words = code.replace(/_/g, ' ').toLowerCase();
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+function benchmarkPlainHint(label: string): string {
+  const lower = label.toLowerCase();
+  if (lower.includes('timi') || lower.includes('reperf') || lower.includes('defer')) {
+    return 'Restoring brisk TIMI 3 blood flow (or deferring when FFR > 0.80) is the primary clinical goal.';
+  }
+  if (lower.includes('expansion') || lower.includes('stent') || lower.includes('calcium')) {
+    return 'Full stent expansion (≥ 85–90%) prevents future stent clotting and re-narrowing.';
+  }
+  if (lower.includes('physio') || lower.includes('ffr') || lower.includes('ifr')) {
+    return 'Checking resting iFR and Adenosine stress FFR confirms whether a narrowing truly starves heart muscle.';
+  }
+  if (lower.includes('contrast') || lower.includes('renal')) {
+    return 'Keeping iodine contrast dye under 3× eGFR protects the patient’s kidneys from contrast injury.';
+  }
+  if (lower.includes('radiation') || lower.includes('dose') || lower.includes('fluoro') || lower.includes('alara')) {
+    return 'Short fluoro bursts, Roadmap navigation, and rotating C-arm angles keep patient skin dose safe (ALARA).';
+  }
+  if (lower.includes('cine') || lower.includes('confirm')) {
+    return 'Always shoot a final confirmation angiogram to document open branches and clean stent edges.';
+  }
+  return 'Safety and vessel-handling benchmark defined by ACC/SCAI cath-lab standards.';
+}
+
 export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
   open,
   cardiacCase,
   simState,
-  reportData,
-  hasNextCase,
-  onContinue,
+  report,
+  onClose,
   onRetry,
   onNextCase,
-  onBackToPrep,
+  onBackToCases,
 }) => {
   const [copied, setCopied] = useState(false);
-  const [rightTab, setRightTab] = useState<'events' | 'hemo' | 'skinDose'>('events');
-
-  const safeReport = useMemo<CardiacProcedureReport>(
-    () => reportData ?? createEmptyCardiacReport(),
-    [reportData]
-  );
+  const [tab, setTab] = useState<DebriefTab>('summary');
 
   const scoreCard = useMemo(
     () => computeCardiacScore(simState, cardiacCase),
     [simState, cardiacCase]
   );
 
+  const copy = useMemo(() => getCardiacCasePlainCopy(cardiacCase), [cardiacCase]);
   const { metrics, hemo, lesion, skinDose } = simState;
-  const prov = cardiacCase.provenance;
   const prof = cardiacCase.patientProfile;
+  const prov = cardiacCase.provenance;
   const ann = cardiacCase.lesionAnnotation;
   const contrastCeilingMl = prof?.contrastBudgetMl ?? 180;
   const contrastOverBudget = metrics.contrastUsedMl > contrastCeilingMl;
 
   const hemoChart = useMemo(() => {
-    const tl = safeReport.timeline;
+    const tl = report.timeline;
     const maxT = Math.max(
       20,
       metrics.procedureElapsedSec,
       tl.length > 0 ? tl[tl.length - 1].tSec : 0
     );
-    const W = 380;
-    const H = 166;
-    const padL = 28;
-    const padR = 28;
-    const padT = 12;
-    const padB = 20;
+    const W = 680;
+    const H = 220;
+    const padL = 38;
+    const padR = 38;
+    const padT = 16;
+    const padB = 26;
     const plotW = W - padL - padR;
     const plotH = H - padT - padB;
 
@@ -124,32 +218,36 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
       .map((p) => ({ x: xOf(p.tSec), code: p.eventCode! }));
 
     return { W, H, padL, padR, padT, padB, maxT, yAo, yAtm, aoLine, atmLine, forceLine, ticks };
-  }, [safeReport.timeline, metrics.procedureElapsedSec]);
-
-  if (!open) return null;
+  }, [report.timeline, metrics.procedureElapsedSec]);
 
   const score = Math.round(Math.max(0, Math.min(100, scoreCard.overallScore)));
   const radius = 34;
   const circumference = 2 * Math.PI * radius;
   const dashOffset = circumference * (1 - score / 100);
-  const scoreColor =
-    score >= 85 ? '#2d936c' : score >= 70 ? '#468ad4' : score >= 50 ? '#d99b26' : '#cf4a4a';
+  const scoreStroke =
+    score >= 85
+      ? 'rgb(var(--c-accent))'
+      : score >= 70
+        ? 'rgb(var(--c-info))'
+        : score >= 50
+          ? 'rgb(var(--c-warn))'
+          : 'rgb(var(--c-danger))';
   const passedCount = scoreCard.categories.filter((c) => c.passed).length;
+  const headline = plainOutcomeHeadline(simState, cardiacCase, scoreCard.outcomePassed);
 
   const handleCopySummary = async () => {
     const lines = [
-      'CoroVIST Cardiac Catheterization & PCI Procedure Note',
-      `Case: ${cardiacCase.title} (${cardiacCase.patientAge}${cardiacCase.patientSex}, LVEF ${cardiacCase.lvefPct}%)${safeReport.examModeUsed ? ' [BLIND EXAM]' : ''}`,
-      `Outcome: ${scoreCard.outcomeLabel} — ${scoreCard.summary}`,
+      'CoroVIST Cardiac Catheterization & PCI Procedure Summary',
+      `Case: ${copy.plainTitle} — ${cardiacCase.title} (${cardiacCase.patientAge}${cardiacCase.patientSex}, LVEF ${cardiacCase.lvefPct}%)${report.examModeUsed ? ' [EXAM]' : ''}`,
+      `Outcome: ${headline} (${scoreCard.outcomeLabel}) — ${scoreCard.summary}`,
       `TIMI ${hemo.timiGrade} / MBG ${hemo.mbgGrade} | Final Stenosis: ${Math.round(metrics.finalStenosisPct)}% | Stent Expansion: ${Math.round(metrics.finalStentExpansionPct)}%`,
       `Physiology: iFR ${hemo.ifrValue.toFixed(2)} | FFR ${hemo.ffrValue.toFixed(2)} | OMT Deferral: ${metrics.deferredPciAppropriately ? 'Yes' : 'No'}`,
-      `Fluoro+Cine: ${formatTime(metrics.fluoroTimeSec + metrics.cineTimeSec)} (${metrics.cineRunsCount} cine) | DAP: ${Math.round(metrics.dapMgyCm2)} mGy·cm² | PSD: ${Math.round(skinDose.peakSkinDoseMgy)} mGy | Contrast: ${Math.round(metrics.contrastUsedMl)} mL`,
+      `X-Ray Time: ${formatTime(metrics.fluoroTimeSec + metrics.cineTimeSec)} (${metrics.cineRunsCount} cine) | DAP: ${Math.round(metrics.dapMgyCm2)} mGy·cm² | PSD: ${Math.round(skinDose.peakSkinDoseMgy)} mGy | Contrast: ${Math.round(metrics.contrastUsedMl)}/${contrastCeilingMl} mL`,
       `Proficiency Score: ${score}/100 (Grade ${scoreCard.grade})`,
     ];
-    const text = lines.join('\n');
     try {
       if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(text);
+        await navigator.clipboard.writeText(lines.join('\n'));
       }
       setCopied(true);
       window.setTimeout(() => setCopied(false), 2000);
@@ -158,572 +256,617 @@ export const CardiacDebriefModal: React.FC<CardiacDebriefModalProps> = ({
     }
   };
 
-  const kpis: Array<{ label: string; value: string; sub: string; warn?: boolean }> = [
-    { label: 'TIMI / MBG', value: `${hemo.timiGrade} / ${hemo.mbgGrade}`, sub: 'Epicardial / Blush' },
+  const kpis: Array<{ label: string; value: string; sub: string; tone?: 'warn' | 'danger' | 'accent' }> = [
     {
-      label: lesion.stented ? 'Stent MSA' : 'Physiology',
+      label: 'Blood flow',
+      value: `TIMI ${hemo.timiGrade}`,
+      sub: `Blush grade ${hemo.mbgGrade}`,
+      tone: hemo.timiGrade === 3 ? 'accent' : 'warn',
+    },
+    {
+      label: lesion.stented ? 'Stent expansion' : 'Stress FFR',
       value: lesion.stented
         ? `${Math.round(metrics.finalStentExpansionPct)}%`
-        : `FFR ${hemo.ffrValue.toFixed(2)}`,
-      sub: lesion.stented ? 'Goal ≥ 85%' : `iFR ${hemo.ifrValue.toFixed(2)}`,
-      warn: lesion.stented && metrics.finalStentExpansionPct < 80,
+        : hemo.ffrValue.toFixed(2),
+      sub: lesion.stented ? 'Goal ≥ 85%' : `Resting iFR ${hemo.ifrValue.toFixed(2)}`,
+      tone: lesion.stented && metrics.finalStentExpansionPct < 80 ? 'warn' : undefined,
     },
     {
-      label: 'Fluoro + Cine',
+      label: 'X-ray time',
       value: formatTime(metrics.fluoroTimeSec + metrics.cineTimeSec),
-      sub: `${metrics.cineRunsCount} cine runs`,
-    },
-    { label: 'DAP', value: String(Math.round(metrics.dapMgyCm2)), sub: 'mGy·cm²' },
-    {
-      label: 'Contrast',
-      value: `${Math.round(metrics.contrastUsedMl)}/${contrastCeilingMl}`,
-      sub: prof ? `mL (3×eGFR ${prof.egfrMlMin})` : 'mL ceiling',
-      warn: contrastOverBudget,
+      sub: `${metrics.cineRunsCount} cine ${metrics.cineRunsCount === 1 ? 'run' : 'runs'}`,
     },
     {
-      label: 'Complications',
+      label: 'Peak skin dose',
+      value: `${Math.round(skinDose.peakSkinDoseMgy)} mGy`,
+      sub: `DAP ${Math.round(metrics.dapMgyCm2)} mGy·cm²`,
+      tone: skinDose.peakSkinDoseMgy >= 2000 ? 'danger' : skinDose.peakSkinDoseMgy >= 1000 ? 'warn' : undefined,
+    },
+    {
+      label: 'Contrast dye',
+      value: `${Math.round(metrics.contrastUsedMl)} / ${contrastCeilingMl} mL`,
+      sub: prof ? `3× eGFR ${prof.egfrMlMin}` : 'Renal ceiling',
+      tone: contrastOverBudget ? 'danger' : undefined,
+    },
+    {
+      label: 'Safety events',
       value: String(metrics.complicationEvents),
-      sub: 'Safe goal: 0',
-      warn: metrics.complicationEvents > 0,
+      sub: 'Goal: 0 complications',
+      tone: metrics.complicationEvents > 0 ? 'danger' : 'accent',
     },
   ];
 
+  const subtitleParts = [
+    `${cardiacCase.patientAge}${cardiacCase.patientSex}`,
+    ann?.scctLabel ?? cardiacCase.targetVesselLabel,
+    cardiacCase.recommendedGuide,
+    ann ? `SYNTAX ${ann.syntax.totalScore}` : null,
+  ].filter(Boolean);
+
   return (
-    <div className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-2.5 select-none">
-      <div className="w-full max-w-4xl max-h-[94vh] flex flex-col rounded-lg bg-[#11161f] border border-[#324156] shadow-[0_20px_60px_rgba(0,0,0,0.75)] overflow-hidden">
-        {/* Header */}
-        <div className="px-4 py-2 border-b border-[#252f3f] flex items-center justify-between gap-4 shrink-0">
-          <div className="min-w-0">
-            <div className="flex items-center gap-2 flex-wrap">
-              <h2 className="text-[14px] font-semibold text-slate-50 leading-tight">
-                ACC / SCAI Cardiac Cath Debrief
-              </h2>
-              {prov && (
-                <span className="px-1.5 py-[1px] rounded border border-[#2f6ea8]/60 text-[#93c5fd] bg-[#122437] font-mono text-[9.5px] font-semibold">
-                  {prov.repositoryLabel} · {prov.licenseLabel}
-                </span>
-              )}
-              {safeReport.examModeUsed && (
-                <span className="px-1.5 py-[1px] rounded border border-[#d99b26]/70 text-[#f5ce7a] bg-[#261d0c] font-mono text-[9.5px] font-semibold">
-                  BLIND EXAM
-                </span>
-              )}
-            </div>
-            <p className="text-[11px] text-slate-400 truncate">
-              {prof?.caseCode ? `${prof.caseCode} · ` : ''}
-              {cardiacCase.title} · {cardiacCase.patientAge}
-              {cardiacCase.patientSex} · LVEF {cardiacCase.lvefPct}% · {cardiacCase.recommendedGuide}
-              {ann
-                ? ` · ${ann.scctLabel} · SYNTAX ${ann.syntax.totalScore} · Fujino ${ann.fujinoCalciumScore}/4${
-                    ann.jCto ? ` · J-CTO ${ann.jCto.totalScore}/5` : ''
-                  }`
-                : ''}
-            </p>
+    <Dialog
+      open={open}
+      onClose={onClose}
+      title={copy.plainTitle}
+      subtitle={subtitleParts.join(' · ')}
+      widthClass="max-w-4xl"
+      headerRight={
+        <div className="flex items-center gap-1.5">
+          {report.examModeUsed ? <Chip tone="warn">Exam mode</Chip> : null}
+          {prov ? <Chip tone="info">{prov.repositoryLabel}</Chip> : null}
+        </div>
+      }
+      footer={
+        <div className="flex w-full flex-nowrap items-center justify-between gap-2">
+          <div className="flex shrink-0 items-center gap-1">
+            <Button variant="ghost" size="sm" onClick={onBackToCases}>
+              Back to cases
+            </Button>
+            <Button
+              variant="secondary"
+              size="sm"
+              icon={<RotateCcw className="h-3.5 w-3.5" />}
+              onClick={onRetry}
+            >
+              Try again
+            </Button>
+            <Button
+              variant={copied ? 'on' : 'ghost'}
+              size="sm"
+              title="Copy concise procedure summary note"
+              icon={copied ? <Check className="h-3.5 w-3.5 text-accent" /> : <Copy className="h-3.5 w-3.5" />}
+              onClick={() => void handleCopySummary()}
+            >
+              {copied ? 'Copied' : 'Copy'}
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Export printable hospital PDF debrief"
+              icon={<FileDown className="h-3.5 w-3.5" />}
+              onClick={() => exportCardiacReportHtml(report, simState, cardiacCase)}
+            >
+              PDF
+            </Button>
+            <Button
+              variant="ghost"
+              size="sm"
+              title="Download structured DICOM-SR JSON report"
+              icon={<FileJson className="h-3.5 w-3.5" />}
+              onClick={() => downloadCardiacDicomSrJson(report, simState, cardiacCase)}
+            >
+              JSON
+            </Button>
           </div>
-          <button
-            type="button"
-            onClick={onContinue}
-            className="w-7 h-7 rounded-md flex items-center justify-center text-slate-400 hover:text-slate-100 hover:bg-[#1b2230]"
-            title="Close"
+          <div className="flex shrink-0 items-center gap-2">
+            <Button variant="secondary" size="sm" onClick={onClose}>
+              Keep practicing
+            </Button>
+            {onNextCase ? (
+              <Button variant="primary" size="sm" onClick={onNextCase}>
+                <span>Next case</span>
+                <ArrowRight className="h-3.5 w-3.5" aria-hidden="true" />
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      }
+    >
+      <div className="space-y-4">
+        {/* Outcome hero + Proficiency Score */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-[1.6fr_1fr]">
+          <div
+            className={cx(
+              'cv-card flex flex-col justify-between p-4',
+              scoreCard.outcomePassed
+                ? 'ring-1 ring-inset ring-accent/40'
+                : 'ring-1 ring-inset ring-warn/40'
+            )}
           >
-            <X className="w-4 h-4" />
-          </button>
+            <div className="flex items-center justify-between gap-2">
+              <span className="cv-label">Case outcome</span>
+              <Chip tone={scoreCard.outcomePassed ? 'accent' : 'warn'}>
+                {scoreCard.outcomePassed ? 'Goal met' : 'Needs review'}
+              </Chip>
+            </div>
+            <div className="mt-2">
+              <div
+                className={cx(
+                  'text-20 font-semibold tracking-tight',
+                  scoreCard.outcomePassed ? 'text-accent' : 'text-warn'
+                )}
+              >
+                {headline}
+              </div>
+              <p className="mt-1 text-13 leading-relaxed text-ink-2">{scoreCard.summary}</p>
+            </div>
+          </div>
+
+          <div className="cv-card flex items-center gap-4 p-4">
+            <div className="relative flex h-[78px] w-[78px] shrink-0 items-center justify-center">
+              <svg className="h-[78px] w-[78px] -rotate-90" viewBox="0 0 84 84" aria-hidden="true">
+                <circle
+                  cx="42"
+                  cy="42"
+                  r={radius}
+                  fill="none"
+                  stroke="rgb(var(--c-surface-3))"
+                  strokeWidth="6.5"
+                />
+                <circle
+                  cx="42"
+                  cy="42"
+                  r={radius}
+                  fill="none"
+                  stroke={scoreStroke}
+                  strokeWidth="6.5"
+                  strokeLinecap="round"
+                  strokeDasharray={circumference}
+                  strokeDashoffset={dashOffset}
+                />
+              </svg>
+              <div className="absolute inset-0 flex flex-col items-center justify-center">
+                <span className="font-mono text-20 font-semibold leading-none text-ink-1">
+                  {score}
+                </span>
+                <span className="mt-0.5 font-mono text-11 text-ink-3">/ 100</span>
+              </div>
+            </div>
+            <div className="min-w-0 space-y-1">
+              <div className="cv-label">ACC / SCAI grade</div>
+              <div className="text-16 font-semibold text-ink-1">Grade {scoreCard.grade}</div>
+              <div className="text-12 text-ink-2">{plainGradeLabel(scoreCard.grade)}</div>
+              <div className="font-mono text-11 text-ink-3">
+                Duration {formatTime(metrics.procedureElapsedSec)} · Final cine{' '}
+                {metrics.finalCinePerformed ? 'recorded' : 'missing'}
+              </div>
+            </div>
+          </div>
         </div>
 
-        {/* Body */}
-        <div className="flex-1 overflow-y-auto px-3.5 py-2.5 space-y-2.5">
-          {/* Top Outcome + Proficiency Row */}
-          <div className="grid grid-cols-1 md:grid-cols-[1.55fr_1fr] gap-2.5">
-            <div
-              className={`rounded-md p-2.5 bg-[#0c1118] border ${
-                scoreCard.outcomePassed ? 'border-[#2d936c]/65' : 'border-[#d99b26]/60'
-              }`}
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  Final Angiographic &amp; Clinical Outcome
-                </span>
-                <span
-                  className={`px-1.5 py-[1px] rounded font-mono text-[10px] font-semibold ${
-                    scoreCard.outcomePassed
-                      ? 'bg-[#10281f] text-[#8ee5be]'
-                      : 'bg-[#261d0c] text-[#f5ce7a]'
-                  }`}
-                >
-                  {scoreCard.outcomePassed ? 'GOAL MET' : 'NEEDS REVIEW'}
-                </span>
-              </div>
+        {/* 6 KPI tiles */}
+        <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 lg:grid-cols-6">
+          {kpis.map((k) => (
+            <div key={k.label} className="cv-inset px-3 py-2">
+              <div className="text-11 text-ink-3">{k.label}</div>
               <div
-                className={`mt-0.5 text-[22px] leading-tight font-bold font-mono ${
-                  scoreCard.outcomePassed ? 'text-[#8ee5be]' : 'text-[#f5ce7a]'
-                }`}
+                className={cx(
+                  'mt-0.5 font-mono text-14 font-semibold',
+                  k.tone === 'danger'
+                    ? 'text-danger'
+                    : k.tone === 'warn'
+                      ? 'text-warn'
+                      : k.tone === 'accent'
+                        ? 'text-accent'
+                        : 'text-ink-1'
+                )}
               >
-                {scoreCard.outcomeLabel}
+                {k.value}
               </div>
-              <p className="mt-0.5 text-[11.5px] text-slate-400 leading-snug">{scoreCard.summary}</p>
+              <div className="truncate text-11 text-ink-3">{k.sub}</div>
             </div>
+          ))}
+        </div>
 
-            <div className="rounded-md p-2.5 bg-[#0c1118] border border-[#252f3f] flex items-center gap-3">
-              <div className="relative w-[74px] h-[74px] shrink-0 flex items-center justify-center">
-                <svg className="w-[74px] h-[74px] -rotate-90" viewBox="0 0 84 84">
-                  <circle cx="42" cy="42" r={radius} fill="none" stroke="#1e2838" strokeWidth="6.5" />
-                  <circle
-                    cx="42"
-                    cy="42"
-                    r={radius}
-                    fill="none"
-                    stroke={scoreColor}
-                    strokeWidth="6.5"
-                    strokeLinecap="round"
-                    strokeDasharray={circumference}
-                    strokeDashoffset={dashOffset}
-                  />
-                </svg>
-                <div className="absolute inset-0 flex flex-col items-center justify-center">
-                  <span className="text-[20px] font-bold font-mono text-slate-50 tabular-nums leading-none">
-                    {score}
-                  </span>
-                  <span className="text-[9px] font-mono text-slate-500">/ 100</span>
-                </div>
-              </div>
-              <div className="min-w-0 space-y-0.5">
-                <div className="text-[10px] font-semibold uppercase tracking-wider text-slate-500">
-                  Proficiency Grade
-                </div>
-                <div className="text-[15px] font-bold font-mono text-slate-50 leading-tight">
-                  Grade {scoreCard.grade}
-                </div>
-                <div className="text-[11px] text-slate-400">
-                  Final Cine:{' '}
-                  <span className={metrics.finalCinePerformed ? 'text-[#8ee5be]' : 'text-[#f5ce7a]'}>
-                    {metrics.finalCinePerformed ? 'Recorded' : 'Missing'}
-                  </span>
-                </div>
-                <div className="text-[11px] text-slate-400 font-mono tabular-nums">
-                  Case Time {formatTime(metrics.procedureElapsedSec)}
-                </div>
-              </div>
-            </div>
-          </div>
+        {/* Tab strip */}
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <Segmented
+            ariaLabel="Case results sections"
+            size="sm"
+            value={tab}
+            options={DEBRIEF_TABS}
+            onChange={setTab}
+          />
+          <span className="font-mono text-12 text-ink-3">
+            {tab === 'summary'
+              ? `${passedCount} of ${scoreCard.categories.length} benchmarks met`
+              : tab === 'timeline'
+                ? `${report.timeline.length} recorded telemetry samples`
+                : `Peak skin dose ${Math.round(skinDose.peakSkinDoseMgy)} mGy`}
+          </span>
+        </div>
 
-          {/* 6 KPI Tiles */}
-          <div className="grid grid-cols-3 lg:grid-cols-6 gap-1.5">
-            {kpis.map((k) => (
-              <div key={k.label} className="rounded-md px-2.5 py-1.5 bg-[#0c1118] border border-[#252f3f]">
-                <div className="text-[10px] text-slate-500">{k.label}</div>
-                <div
-                  className={`text-[15px] leading-tight font-semibold font-mono tabular-nums ${
-                    k.warn ? 'text-[#fca5a5]' : 'text-slate-50'
-                  }`}
-                >
-                  {k.value}
-                </div>
-                <div className="text-[10px] text-slate-500 truncate">{k.sub}</div>
+        {/* Tab bodies */}
+        {tab === 'summary' ? (
+          <div className="grid grid-cols-1 gap-3 lg:grid-cols-[1.25fr_1fr]">
+            <section className="cv-card p-3.5">
+              <div className="mb-2 flex items-center justify-between">
+                <h3 className="text-13 font-semibold text-ink-1">ACC / SCAI Benchmarks</h3>
+                <span className="text-12 text-ink-3">Hover any row for rationale</span>
               </div>
-            ))}
-          </div>
-
-          {/* 7 Benchmarks + 3-Tab Right Telemetry Card */}
-          <div className="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-            <div className="rounded-md bg-[#0c1118] border border-[#252f3f] p-2.5">
-              <div className="flex items-center justify-between mb-1.5">
-                <h3 className="text-[11.5px] font-semibold text-slate-200">ACC / SCAI Benchmarks</h3>
-                <span className="text-[10.5px] font-mono text-slate-400">
-                  {passedCount}/{scoreCard.categories.length} passed
-                </span>
-              </div>
-              <div className="space-y-1">
-                {scoreCard.categories.map((cat) => (
-                  <div
+              <ul className="m-0 list-none p-0">
+                {scoreCard.categories.map((cat, idx) => (
+                  <li
                     key={cat.label}
-                    className="flex items-center justify-between gap-2 px-2 py-1 rounded bg-[#11161f] border border-[#232d3d]"
+                    title={benchmarkPlainHint(cat.label)}
+                    className={cx(
+                      'flex items-center justify-between gap-3 py-2',
+                      idx > 0 && 'border-t border-line'
+                    )}
                   >
-                    <div className="flex items-center gap-2 min-w-0">
-                      {cat.passed ? (
-                        <CheckCircle2 className="w-3.5 h-3.5 text-[#2d936c] shrink-0" />
-                      ) : (
-                        <XCircle className="w-3.5 h-3.5 text-[#cf4a4a] shrink-0" />
-                      )}
-                      <div className="min-w-0 leading-tight">
-                        <div className="text-[11.5px] font-medium text-slate-100 truncate">
-                          {cat.label}
-                        </div>
-                        <div className="text-[10px] text-slate-500 truncate">Target: {cat.benchmark}</div>
+                    <div className="min-w-0 flex-1">
+                      <div className="truncate text-13 font-medium text-ink-1">{cat.label}</div>
+                      <div className="truncate text-12 text-ink-3">Target: {cat.benchmark}</div>
+                    </div>
+                    <div className="shrink-0 text-right">
+                      <div className="font-mono text-12 font-semibold text-ink-1">{cat.value}</div>
+                      <div
+                        className={cx(
+                          'inline-flex items-center gap-1 text-11 font-medium',
+                          cat.passed ? 'text-accent' : 'text-danger'
+                        )}
+                      >
+                        {cat.passed ? <Check className="h-3 w-3" /> : <X className="h-3 w-3" />}
+                        {cat.passed ? 'Met' : 'Missed'}
                       </div>
                     </div>
-                    <div
-                      className={`text-[11px] font-mono font-semibold shrink-0 tabular-nums ${
-                        cat.passed ? 'text-[#8ee5be]' : 'text-[#fca5a5]'
-                      }`}
-                    >
-                      {cat.value}
+                  </li>
+                ))}
+              </ul>
+            </section>
+
+            <section className="cv-card flex max-h-[340px] flex-col p-3.5">
+              <div className="mb-2 flex items-center justify-between shrink-0">
+                <h3 className="text-13 font-semibold text-ink-1">Cath-Lab Event Log</h3>
+                <span className="font-mono text-11 text-ink-3">
+                  {metrics.warnings.length} {metrics.warnings.length === 1 ? 'event' : 'events'}
+                </span>
+              </div>
+
+              {cardiacCase.referenceAngioImageUrl ? (
+                <div className="cv-inset mb-2 flex shrink-0 items-center gap-2.5 p-2">
+                  <img
+                    src={cardiacCase.referenceAngioImageUrl}
+                    alt="Reference diagnostic angiogram"
+                    className="h-11 w-11 shrink-0 rounded-control border border-line object-cover"
+                  />
+                  <div className="min-w-0 text-12">
+                    <div className="truncate font-medium text-ink-1">
+                      Reference diagnostic angiogram
+                    </div>
+                    <div className="truncate text-11 text-ink-3">
+                      {prov?.repositoryLabel ?? 'Imported 2D frame'} ·{' '}
+                      {ann?.scctLabel ?? cardiacCase.targetVesselLabel}
                     </div>
                   </div>
-                ))}
-              </div>
-            </div>
+                </div>
+              ) : null}
 
-            <div className="rounded-md bg-[#0c1118] border border-[#252f3f] p-2.5 flex flex-col max-h-[305px]">
-              <div className="flex items-center justify-between gap-2 mb-1.5 shrink-0">
-                <div className="flex items-center bg-[#080c12] border border-[#243041] rounded p-0.5">
-                  {(
-                    [
-                      ['events', 'Event Log'],
-                      ['hemo', 'Hemo & Force'],
-                      ['skinDose', 'ALARA Skin Dose'],
-                    ] as const
-                  ).map(([id, label]) => (
-                    <button
-                      key={id}
-                      type="button"
-                      onClick={() => setRightTab(id)}
-                      className={`px-2 py-0.5 rounded-[3px] text-[10.5px] font-semibold transition-colors whitespace-nowrap ${
-                        rightTab === id
-                          ? 'bg-[#2166b8] text-white'
-                          : 'text-slate-400 hover:text-slate-100'
-                      }`}
+              {metrics.warnings.length === 0 ? (
+                <div className="cv-inset flex flex-1 flex-col items-center justify-center p-5 text-center">
+                  <ShieldCheck className="h-7 w-7 text-accent" />
+                  <div className="mt-2 text-14 font-semibold text-ink-1">Clean safety record</div>
+                  <p className="mt-1 max-w-xs text-12 text-ink-2">
+                    No ostial damping injections, vessel leak, burst pressure exceed, or uncontrolled
+                    ischemia occurred.
+                  </p>
+                </div>
+              ) : (
+                <div className="flex-1 space-y-1.5 overflow-y-auto pr-1">
+                  {metrics.warnings.map((w) => (
+                    <div
+                      key={w.id}
+                      className={cx(
+                        'rounded-control border px-2.5 py-2 text-12',
+                        w.severity === 'critical'
+                          ? 'border-danger/50 bg-danger/10 text-danger'
+                          : w.severity === 'warning'
+                            ? 'border-warn/50 bg-warn/10 text-warn'
+                            : 'border-line bg-surface-2 text-ink-2'
+                      )}
                     >
-                      {label}
-                    </button>
+                      <div className="flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center gap-1.5 text-12 font-semibold"
+                          title={w.code}
+                        >
+                          <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
+                          {formatEventCode(w.code)}
+                        </span>
+                        <span className="font-mono text-11 opacity-80">
+                          T+{formatTime(w.timestampSec)}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-12 text-ink-1">{w.message}</div>
+                    </div>
                   ))}
                 </div>
-                <span className="text-[10.5px] font-mono text-slate-400 tabular-nums shrink-0">
-                  {rightTab === 'events'
-                    ? `${metrics.warnings.length} events`
-                    : rightTab === 'hemo'
-                      ? `${safeReport.timeline.length} pts`
-                      : `PSD ${Math.round(skinDose.peakSkinDoseMgy)} mGy`}
-                </span>
-              </div>
-
-              {rightTab === 'events' ? (
-                <div className="flex-1 min-h-0 flex flex-col gap-1.5 overflow-hidden">
-                  {cardiacCase.referenceAngioImageUrl && (
-                    <div className="shrink-0 flex items-center gap-2 p-1.5 rounded bg-[#080c12] border border-[#243041]">
-                      <img
-                        src={cardiacCase.referenceAngioImageUrl}
-                        alt="Reference diagnostic angiogram"
-                        className="w-12 h-12 rounded object-cover border border-[#324156] shrink-0"
-                      />
-                      <div className="min-w-0 text-[10.5px] leading-snug">
-                        <div className="font-semibold text-slate-200 truncate">
-                          Reference Diagnostic Angiogram
-                        </div>
-                        <div className="text-slate-400 truncate">
-                          {prov?.repositoryLabel ?? 'Local imported 2D cine frame'} · {ann?.scctLabel ?? cardiacCase.targetVesselLabel}
-                        </div>
-                      </div>
-                    </div>
-                  )}
-                  {metrics.warnings.length === 0 ? (
-                    <div className="flex-1 flex flex-col items-center justify-center text-center py-4 px-4 rounded bg-[#10281f]/60 border border-[#2d936c]/30">
-                      <ShieldCheck className="w-7 h-7 text-[#2d936c] mb-1.5" />
-                      <div className="text-[12.5px] font-semibold text-[#8ee5be]">
-                        Clean Cath-Lab Safety Record
-                      </div>
-                      <p className="text-[11px] text-slate-400 mt-1 max-w-xs">
-                        No ostial damping injections, perforation, RBP exceed, or uncontrolled ischemia recorded.
-                      </p>
-                    </div>
-                  ) : (
-                    <div className="flex-1 overflow-y-auto space-y-1 pr-1">
-                      {metrics.warnings.map((w) => {
-                        const tone =
-                          w.severity === 'critical'
-                            ? 'border-[#cf4a4a]/50 bg-[#2a1517] text-[#fca5a5]'
-                            : w.severity === 'warning'
-                              ? 'border-[#d99b26]/50 bg-[#2a2010] text-[#f5ce7a]'
-                              : 'border-[#324156] bg-[#151c27] text-slate-300';
-                        return (
-                          <div
-                            key={w.id}
-                            className={`px-2 py-1.5 rounded border text-[11px] flex items-start gap-2 ${tone}`}
-                          >
-                            <AlertTriangle className="w-3.5 h-3.5 shrink-0 mt-0.5" />
-                            <div className="min-w-0 flex-1">
-                              <div className="flex items-center justify-between gap-2">
-                                <span className="font-mono text-[10px] font-semibold">{w.code}</span>
-                                <span className="font-mono text-[10px] opacity-75 tabular-nums">
-                                  T+{formatTime(w.timestampSec)}
-                                </span>
-                              </div>
-                              <div className="mt-0.5 leading-snug">{w.message}</div>
-                            </div>
-                          </div>
-                        );
-                      })}
-                    </div>
-                  )}
-                </div>
-              ) : rightTab === 'hemo' ? (
-                <div className="flex-1 flex flex-col justify-between gap-1.5">
-                  <svg
-                    viewBox={`0 0 ${hemoChart.W} ${hemoChart.H}`}
-                    className="w-full h-[176px] rounded bg-[#080c12] border border-[#243041]"
+              )}
+            </section>
+          </div>
+        ) : tab === 'timeline' ? (
+          <section className="cv-card p-4">
+            <div className="cv-well p-2">
+              <svg
+                viewBox={`0 0 ${hemoChart.W} ${hemoChart.H}`}
+                className="block h-[220px] w-full"
+              >
+                {[60, 100, 140].map((v) => (
+                  <line
+                    key={v}
+                    x1={hemoChart.padL}
+                    y1={hemoChart.yAo(v)}
+                    x2={hemoChart.W - hemoChart.padR}
+                    y2={hemoChart.yAo(v)}
+                    stroke="rgb(var(--c-line))"
+                    strokeOpacity="0.45"
+                    strokeWidth="1"
+                  />
+                ))}
+                {hemoChart.ticks.map((tk, idx) => (
+                  <line
+                    key={`${tk.code}-${idx}`}
+                    x1={tk.x}
+                    y1={hemoChart.H - hemoChart.padB - 8}
+                    x2={tk.x}
+                    y2={hemoChart.H - hemoChart.padB}
+                    stroke="rgb(var(--c-warn))"
+                    strokeWidth="1.6"
+                  />
+                ))}
+                {report.timeline.length >= 2 ? (
+                  <>
+                    <polyline
+                      points={hemoChart.aoLine}
+                      fill="none"
+                      stroke="rgb(var(--c-danger))"
+                      strokeWidth="2"
+                      strokeLinejoin="round"
+                    />
+                    <polyline
+                      points={hemoChart.atmLine}
+                      fill="none"
+                      stroke="rgb(var(--c-warn))"
+                      strokeWidth="1.8"
+                      strokeDasharray="5,3"
+                    />
+                    <polyline
+                      points={hemoChart.forceLine}
+                      fill="none"
+                      stroke="rgb(var(--c-info))"
+                      strokeWidth="1.8"
+                      strokeLinejoin="round"
+                    />
+                  </>
+                ) : (
+                  <text
+                    x={hemoChart.W / 2}
+                    y={hemoChart.H / 2}
+                    textAnchor="middle"
+                    fontSize="12"
+                    fill="rgb(var(--c-ink-3))"
                   >
-                    {[60, 100, 140].map((v) => (
-                      <line
-                        key={v}
-                        x1={hemoChart.padL}
-                        y1={hemoChart.yAo(v)}
-                        x2={hemoChart.W - hemoChart.padR}
-                        y2={hemoChart.yAo(v)}
-                        stroke="#192231"
-                        strokeWidth="1"
-                      />
-                    ))}
-                    {hemoChart.ticks.map((tk, idx) => (
-                      <line
-                        key={`${tk.code}-${idx}`}
-                        x1={tk.x}
-                        y1={hemoChart.H - hemoChart.padB - 6}
-                        x2={tk.x}
-                        y2={hemoChart.H - hemoChart.padB}
-                        stroke="#d99b26"
-                        strokeWidth="1.4"
-                      />
-                    ))}
-                    {safeReport.timeline.length >= 2 ? (
-                      <>
-                        <polyline
-                          points={hemoChart.aoLine}
-                          fill="none"
-                          stroke="#ef4444"
-                          strokeWidth="1.7"
-                          strokeLinejoin="round"
-                        />
-                        <polyline
-                          points={hemoChart.atmLine}
-                          fill="none"
-                          stroke="#f5ce7a"
-                          strokeWidth="1.5"
-                          strokeDasharray="4,2"
-                        />
-                        <polyline
-                          points={hemoChart.forceLine}
-                          fill="none"
-                          stroke="#5299d3"
-                          strokeWidth="1.6"
-                          strokeLinejoin="round"
-                        />
-                      </>
-                    ) : (
-                      <text
-                        x={hemoChart.W / 2}
-                        y={hemoChart.H / 2}
-                        textAnchor="middle"
-                        fontSize="10"
-                        fill="#64748b"
-                      >
-                        Run cath-lab procedure to record hemodynamic &amp; force timeline
-                      </text>
+                    Run the procedure in the Cath Lab to record hemodynamic &amp; force telemetry.
+                  </text>
+                )}
+                <text
+                  x="6"
+                  y={hemoChart.yAo(140) + 3}
+                  fontSize="10"
+                  fill="rgb(var(--c-danger))"
+                  fontFamily="var(--font-mono)"
+                >
+                  140
+                </text>
+                <text
+                  x="6"
+                  y={hemoChart.yAo(60) + 3}
+                  fontSize="10"
+                  fill="rgb(var(--c-danger))"
+                  fontFamily="var(--font-mono)"
+                >
+                  60
+                </text>
+                <text
+                  x={hemoChart.W - hemoChart.padR + 4}
+                  y={hemoChart.yAtm(18) + 3}
+                  fontSize="10"
+                  fill="rgb(var(--c-warn))"
+                  fontFamily="var(--font-mono)"
+                >
+                  18A
+                </text>
+                <text
+                  x={hemoChart.padL}
+                  y={hemoChart.H - 6}
+                  fontSize="10"
+                  fill="rgb(var(--c-ink-3))"
+                  fontFamily="var(--font-mono)"
+                >
+                  0 s
+                </text>
+                <text
+                  x={hemoChart.W - hemoChart.padR}
+                  y={hemoChart.H - 6}
+                  textAnchor="end"
+                  fontSize="10"
+                  fill="rgb(var(--c-ink-3))"
+                  fontFamily="var(--font-mono)"
+                >
+                  {Math.round(hemoChart.maxT)} s
+                </text>
+              </svg>
+            </div>
+            <div className="mt-3 flex flex-wrap items-center gap-5 text-12 text-ink-2">
+              <span className="inline-flex items-center gap-2">
+                <span className="h-0.5 w-4 rounded-full bg-danger" />
+                Mean aortic pressure (mmHg)
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-0.5 w-4 border-t-2 border-dashed border-warn" />
+                Balloon indeflator pressure (ATM)
+              </span>
+              <span className="inline-flex items-center gap-2">
+                <span className="h-0.5 w-4 rounded-full bg-info" />
+                Catheter / wire tip force (N)
+              </span>
+            </div>
+          </section>
+        ) : (
+          (() => {
+            const cols = Math.max(1, skinDose.cols);
+            const rows = Math.max(1, skinDose.rows);
+            const padL = 42;
+            const padR = 14;
+            const padT = 14;
+            const padB = 26;
+            const W = 680;
+            const H = 220;
+            const plotW = W - padL - padR;
+            const plotH = H - padT - padB;
+            const cellW = plotW / cols;
+            const cellH = plotH / rows;
+            const psd = Math.round(skinDose.peakSkinDoseMgy);
+            let hotIdx = -1;
+            let hotVal = 1;
+            for (let i = 0; i < skinDose.gridMgy.length; i++) {
+              if (skinDose.gridMgy[i] > hotVal) {
+                hotVal = skinDose.gridMgy[i];
+                hotIdx = i;
+              }
+            }
+            const hotCol = hotIdx >= 0 ? hotIdx % cols : -1;
+            const hotRow = hotIdx >= 0 ? Math.floor(hotIdx / cols) : -1;
+
+            return (
+              <section className="cv-card p-4">
+                <div className="cv-well p-2">
+                  <svg viewBox={`0 0 ${W} ${H}`} className="block h-[220px] w-full">
+                    {Array.from({ length: rows }).map((_, r) =>
+                      Array.from({ length: cols }).map((__, c) => {
+                        const val = skinDose.gridMgy[r * cols + c] ?? 0;
+                        return (
+                          <rect
+                            key={`${r}-${c}`}
+                            x={padL + c * cellW + 0.8}
+                            y={padT + r * cellH + 0.8}
+                            width={Math.max(1, cellW - 1.6)}
+                            height={Math.max(1, cellH - 1.6)}
+                            rx="2"
+                            fill={skinDoseFill(val)}
+                            stroke="#16202e"
+                            strokeWidth="0.6"
+                          />
+                        );
+                      })
                     )}
-                    <text x="4" y={hemoChart.yAo(140) + 3} fontSize="8" fill="#ef4444" fontFamily="monospace">
-                      140
-                    </text>
-                    <text x="4" y={hemoChart.yAo(60) + 3} fontSize="8" fill="#ef4444" fontFamily="monospace">
-                      60
+                    {hotIdx >= 0 ? (
+                      <circle
+                        cx={padL + (hotCol + 0.5) * cellW}
+                        cy={padT + (hotRow + 0.5) * cellH}
+                        r={Math.min(cellW, cellH) * 0.42}
+                        fill="none"
+                        stroke="#f8fafc"
+                        strokeWidth="1.8"
+                      />
+                    ) : null}
+                    <text
+                      x={padL - 6}
+                      y={padT + 10}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill="rgb(var(--c-ink-3))"
+                      fontFamily="var(--font-mono)"
+                    >
+                      +45°
                     </text>
                     <text
-                      x={hemoChart.W - hemoChart.padR + 3}
-                      y={hemoChart.yAtm(18) + 3}
-                      fontSize="8"
-                      fill="#f5ce7a"
-                      fontFamily="monospace"
+                      x={padL - 6}
+                      y={padT + plotH * 0.5 + 3}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill="rgb(var(--c-ink-3))"
+                      fontFamily="var(--font-mono)"
                     >
-                      18A
-                    </text>
-                    <text x={hemoChart.padL} y={hemoChart.H - 5} fontSize="8" fill="#64748b" fontFamily="monospace">
-                      0s
+                      0°
                     </text>
                     <text
-                      x={hemoChart.W - hemoChart.padR - 20}
-                      y={hemoChart.H - 5}
-                      fontSize="8"
-                      fill="#64748b"
-                      fontFamily="monospace"
+                      x={padL - 6}
+                      y={padT + plotH}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill="rgb(var(--c-ink-3))"
+                      fontFamily="var(--font-mono)"
                     >
-                      {Math.round(hemoChart.maxT)}s
+                      −45°
+                    </text>
+                    <text
+                      x={padL}
+                      y={H - 6}
+                      textAnchor="start"
+                      fontSize="10"
+                      fill="rgb(var(--c-ink-3))"
+                      fontFamily="var(--font-mono)"
+                    >
+                      RAO 60°
+                    </text>
+                    <text
+                      x={padL + plotW * 0.5}
+                      y={H - 6}
+                      textAnchor="middle"
+                      fontSize="10"
+                      fill="rgb(var(--c-ink-2))"
+                      fontFamily="var(--font-mono)"
+                    >
+                      AP 0°
+                    </text>
+                    <text
+                      x={padL + plotW}
+                      y={H - 6}
+                      textAnchor="end"
+                      fontSize="10"
+                      fill="rgb(var(--c-ink-3))"
+                      fontFamily="var(--font-mono)"
+                    >
+                      LAO 60°
                     </text>
                   </svg>
-                  <div className="flex flex-wrap items-center justify-between gap-2 px-0.5 text-[10px] text-slate-400">
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#ef4444]" />
-                      Mean Ao (mmHg)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 border-t border-dashed border-[#f5ce7a]" />
-                      Indeflator (ATM)
-                    </span>
-                    <span className="inline-flex items-center gap-1.5">
-                      <span className="w-3 h-0.5 bg-[#5299d3]" />
-                      Tip Force (N)
-                    </span>
-                  </div>
                 </div>
-              ) : (() => {
-                const cols = Math.max(1, skinDose.cols);
-                const rows = Math.max(1, skinDose.rows);
-                const padL = 32;
-                const padR = 10;
-                const padT = 10;
-                const padB = 20;
-                const W = 380;
-                const H = 166;
-                const plotW = W - padL - padR;
-                const plotH = H - padT - padB;
-                const cellW = plotW / cols;
-                const cellH = plotH / rows;
-                const psd = Math.round(skinDose.peakSkinDoseMgy);
-                let hotIdx = -1;
-                let hotVal = 1;
-                for (let i = 0; i < skinDose.gridMgy.length; i++) {
-                  if (skinDose.gridMgy[i] > hotVal) {
-                    hotVal = skinDose.gridMgy[i];
-                    hotIdx = i;
-                  }
-                }
-                const hotCol = hotIdx >= 0 ? hotIdx % cols : -1;
-                const hotRow = hotIdx >= 0 ? Math.floor(hotIdx / cols) : -1;
-
-                return (
-                  <div className="flex-1 flex flex-col justify-between gap-1.5">
-                    <svg
-                      viewBox={`0 0 ${W} ${H}`}
-                      className="w-full h-[176px] rounded bg-[#080c12] border border-[#243041]"
-                    >
-                      {Array.from({ length: rows }).map((_, r) =>
-                        Array.from({ length: cols }).map((__, c) => {
-                          const val = skinDose.gridMgy[r * cols + c] ?? 0;
-                          return (
-                            <rect
-                              key={`${r}-${c}`}
-                              x={padL + c * cellW + 0.6}
-                              y={padT + r * cellH + 0.6}
-                              width={Math.max(1, cellW - 1.2)}
-                              height={Math.max(1, cellH - 1.2)}
-                              rx="1.5"
-                              fill={skinDoseFill(val)}
-                              stroke="#16202e"
-                              strokeWidth="0.6"
-                            />
-                          );
-                        })
-                      )}
-                      {hotIdx >= 0 && (
-                        <circle
-                          cx={padL + (hotCol + 0.5) * cellW}
-                          cy={padT + (hotRow + 0.5) * cellH}
-                          r={Math.min(cellW, cellH) * 0.44}
-                          fill="none"
-                          stroke="#f8fafc"
-                          strokeWidth="1.5"
-                        />
-                      )}
-                      <text x={padL - 4} y={padT + 8} textAnchor="end" fontSize="8" fill="#64748b" fontFamily="monospace">
-                        +45°
-                      </text>
-                      <text x={padL - 4} y={padT + plotH * 0.5 + 3} textAnchor="end" fontSize="8" fill="#64748b" fontFamily="monospace">
-                        0°
-                      </text>
-                      <text x={padL - 4} y={padT + plotH} textAnchor="end" fontSize="8" fill="#64748b" fontFamily="monospace">
-                        −45°
-                      </text>
-                      <text x={padL} y={H - 5} textAnchor="start" fontSize="8" fill="#64748b" fontFamily="monospace">
-                        RAO 60°
-                      </text>
-                      <text x={padL + plotW * 0.5} y={H - 5} textAnchor="middle" fontSize="8" fill="#94a3b8" fontFamily="monospace">
-                        AP 0°
-                      </text>
-                      <text x={padL + plotW} y={H - 5} textAnchor="end" fontSize="8" fill="#64748b" fontFamily="monospace">
-                        LAO 60°
-                      </text>
-                    </svg>
-                    <div className="space-y-0.5 text-[10.5px]">
-                      <div className="flex items-center justify-between gap-2 font-mono tabular-nums">
-                        <span
-                          className={
-                            psd >= 2000
-                              ? 'text-[#fca5a5] font-semibold'
-                              : psd >= 1000
-                                ? 'text-[#f5ce7a] font-semibold'
-                                : 'text-[#8ee5be] font-semibold'
-                          }
-                        >
-                          Thoracic PSD {psd} mGy / 2000 mGy
-                        </span>
-                        <span className="text-slate-400">
-                          Hotspot:{' '}
-                          <span className="text-slate-200">
-                            {psd > 0
-                              ? formatAngle(skinDose.hotspotLaoRaoDeg, skinDose.hotspotCranCaudDeg)
-                              : 'None'}
-                          </span>
-                        </span>
-                      </div>
-                      <div className="text-slate-400 truncate">
-                        {skinDose.alaraAdvice ??
-                          'ALARA skin dose well within deterministic threshold — limit steep Spider dwell time.'}
-                      </div>
-                    </div>
-                  </div>
-                );
-              })()}
-            </div>
-          </div>
-        </div>
-
-        {/* Footer */}
-        <div className="px-4 py-2 border-t border-[#252f3f] flex flex-wrap items-center justify-between gap-2 shrink-0">
-          <div className="flex items-center gap-1.5 flex-wrap">
-            <button type="button" onClick={onBackToPrep} className="hosp-btn h-8 px-2.5 text-[11.5px]">
-              Back to Pre-Op
-            </button>
-            <button
-              type="button"
-              onClick={() => void handleCopySummary()}
-              className={`hosp-btn h-8 px-2.5 text-[11.5px] ${copied ? 'hosp-btn-ok' : ''}`}
-            >
-              {copied ? <Check className="w-3.5 h-3.5" /> : <Copy className="w-3.5 h-3.5 text-slate-400" />}
-              <span>{copied ? 'Copied' : 'Copy Summary'}</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => exportCardiacReportHtml(safeReport, simState, cardiacCase)}
-              className="hosp-btn h-8 px-2.5 text-[11.5px]"
-            >
-              <FileDown className="w-3.5 h-3.5 text-slate-400" />
-              <span>Export PDF</span>
-            </button>
-            <button
-              type="button"
-              onClick={() => downloadCardiacDicomSrJson(safeReport, simState, cardiacCase)}
-              className="hosp-btn h-8 px-2.5 text-[11.5px]"
-            >
-              <FileJson className="w-3.5 h-3.5 text-slate-400" />
-              <span>DICOM-SR JSON</span>
-            </button>
-          </div>
-          <div className="flex items-center gap-1.5">
-            <button type="button" onClick={onContinue} className="hosp-btn h-8 px-2.5 text-[11.5px]">
-              Continue
-            </button>
-            <button type="button" onClick={onRetry} className="hosp-btn h-8 px-2.5 text-[11.5px]">
-              Retry Case
-            </button>
-            {hasNextCase && (
-              <button
-                type="button"
-                onClick={onNextCase}
-                className="hosp-btn hosp-btn-primary h-8 px-3 text-[11.5px]"
-              >
-                <span>Next Case</span>
-                <ArrowRight className="w-3.5 h-3.5" />
-              </button>
-            )}
-          </div>
-        </div>
+                <div className="mt-3 flex flex-wrap items-center justify-between gap-2 text-13">
+                  <span
+                    className={cx(
+                      'font-mono font-semibold',
+                      psd >= 2000 ? 'text-danger' : psd >= 1000 ? 'text-warn' : 'text-accent'
+                    )}
+                  >
+                    Peak thoracic skin dose: {psd} mGy / 2,000 mGy ALARA limit
+                  </span>
+                  <span className="font-mono text-12 text-ink-2">
+                    Hotspot:{' '}
+                    {psd > 0
+                      ? formatAngle(skinDose.hotspotLaoRaoDeg, skinDose.hotspotCranCaudDeg)
+                      : 'None recorded'}
+                  </span>
+                </div>
+                <p className="mt-1 text-12 text-ink-2">
+                  {skinDose.alaraAdvice ??
+                    'Thoracic skin dose stayed well inside safe ALARA limits. Rotate off steep LAO/Spider angles during long procedures to spread X-ray entrance dose.'}
+                </p>
+              </section>
+            );
+          })()
+        )}
       </div>
-    </div>
+    </Dialog>
   );
 };

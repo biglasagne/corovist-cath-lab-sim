@@ -57,6 +57,15 @@ import {
   RealCtMprViewer,
   type CtWindowPreset,
 } from './RealCtMprViewer';
+import {
+  Button,
+  Chip,
+  IconButton,
+  SectionLabel,
+  Segmented,
+  cx,
+  type SegmentedOption,
+} from './coroUi';
 
 export interface UpcomingCaseModalProps {
   open: boolean;
@@ -68,6 +77,11 @@ export interface UpcomingCaseModalProps {
 
 type ImportMode = 'idle' | 'mesh' | 'cta' | 'angio' | 'package';
 type AngioTool = 'caliper' | 'vessel' | 'branch';
+
+const MODAL_TABS: ReadonlyArray<SegmentedOption<'import' | 'builder'>> = [
+  { value: 'import', label: 'Import patient files' },
+  { value: 'builder', label: '60-second case builder' },
+];
 
 function createDefaultDraft(): UpcomingCaseDraft {
   return {
@@ -103,11 +117,7 @@ function createDefaultDraft(): UpcomingCaseDraft {
 
 /**
  * Auto-extracts a smooth superior-to-inferior epicardial coronary artery centerline
- * from a Cardiac CTA slab using connected-component coronary vesselness filtering:
- *   - Strict iodinated coronary contrast window [260, 560] HU (excludes myocardium <200 & spine bone >600 HU)
- *   - Pericardial cardiac ROI (excludes anterior sternum & posterior vertebral body)
- *   - Compact tubular cross-section filter (1..24 voxels, rejects ascending aorta & LV/LA chambers)
- *   - Slice-to-slice continuous 3D chain linking selecting the longest smooth coronary trunk
+ * from a Cardiac CTA slab using connected-component coronary vesselness filtering.
  */
 function autoSeedHighHuWaypoints(
   volume: CardiacCtaVolume,
@@ -116,8 +126,8 @@ function autoSeedHighHuWaypoints(
   const [nx, ny, nz] = volume.dims;
   const [sx, sy, sz] = volume.spacingMm;
   const [ox, oy, oz] = volume.originMm;
-  const cx = ox + (nx - 1) * 0.5 * sx;
-  const cy = oy + (ny - 1) * 0.5 * sy;
+  const cxPos = ox + (nx - 1) * 0.5 * sx;
+  const cyPos = oy + (ny - 1) * 0.5 * sy;
 
   const jMin = Math.max(2, Math.floor(ny * 0.09));
   const jMax = Math.min(ny - 3, Math.floor(ny * 0.64));
@@ -146,7 +156,6 @@ function autoSeedHighHuWaypoints(
           const hu = volume.data[sliceBase + idx2d];
           if (hu < 260 || hu > 560) continue;
 
-          // 8-connected BFS within pericardial ROI & coronary contrast HU band
           let head = 0;
           let tail = 0;
           visited[idx2d] = 1;
@@ -185,7 +194,6 @@ function autoSeedHighHuWaypoints(
             }
           }
 
-          // Reject broad contrast pools (ascending aorta / chambers > 24 voxels)
           if (count >= 1 && count <= 24) {
             const mi = sumI / count;
             const mj = sumJ / count;
@@ -214,11 +222,8 @@ function autoSeedHighHuWaypoints(
           }
         }
       }
-      if (bestTrack) {
-        bestTrack.push(blob);
-      } else {
-        tracks.push([blob]);
-      }
+      if (bestTrack) bestTrack.push(blob);
+      else tracks.push([blob]);
     }
     tracks.sort((a, b) => b.length - a.length);
     return tracks;
@@ -248,11 +253,10 @@ function autoSeedHighHuWaypoints(
     if (sampled.length >= 3) return sampled;
   }
 
-  // Fallback anatomical epicardial trajectory inside volume bounds
   const sideSign = targetSystem === 'RCA' ? -1 : 1;
   return [0.78, 0.7, 0.62, 0.54, 0.45, 0.36, 0.28].map((zf, idx) => ({
-    x: cx + sideSign * (12 + idx * 2.8),
-    y: cy - 12 - idx * 2.2,
+    x: cxPos + sideSign * (12 + idx * 2.8),
+    y: cyPos - 12 - idx * 2.2,
     z: oz + zf * (nz - 1) * sz,
   }));
 }
@@ -336,7 +340,6 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
   const angioCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const angioImgRef = useRef<HTMLImageElement | null>(null);
 
-  // Sync modal state whenever opened
   useEffect(() => {
     if (!open) return;
     setTab(initialTab);
@@ -347,7 +350,6 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
     }
   }, [open, initialTab, initialDraft]);
 
-  // Esc closes modal
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => {
@@ -361,7 +363,6 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
     return () => window.removeEventListener('keydown', onKey, true);
   }, [open, onClose]);
 
-  // Draw Mode A3 2D Angiogram canvas with caliper + traced centerline + side branch
   useEffect(() => {
     if (importMode !== 'angio' || !angioDataUrl) return;
     const canvas = angioCanvasRef.current;
@@ -374,17 +375,14 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
       const ch = canvas.height;
       ctx.fillStyle = '#070a0f';
       ctx.fillRect(0, 0, cw, ch);
-      if (img) {
-        ctx.drawImage(img, 0, 0, cw, ch);
-      }
+      if (img) ctx.drawImage(img, 0, 0, cw, ch);
 
       const sx = cw / Math.max(1, angioDims.w);
       const sy = ch / Math.max(1, angioDims.h);
 
-      // Caliper line (amber)
       if (angioCaliper.length > 0) {
-        ctx.strokeStyle = '#f5ce7a';
-        ctx.fillStyle = '#f5ce7a';
+        ctx.strokeStyle = '#f2b84b';
+        ctx.fillStyle = '#f2b84b';
         ctx.lineWidth = 2;
         if (angioCaliper.length === 2) {
           ctx.beginPath();
@@ -399,7 +397,6 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         });
       }
 
-      // Main traced vessel (cyan) + lesion midpoint highlight (red)
       if (angioVesselPts.length > 0) {
         ctx.strokeStyle = '#38bdf8';
         ctx.lineWidth = 2.2;
@@ -414,17 +411,16 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
             angioVesselPts.length >= 4 &&
             idx >= Math.floor(angioVesselPts.length * 0.35) &&
             idx <= Math.ceil(angioVesselPts.length * 0.65);
-          ctx.fillStyle = isMid ? '#ef4444' : '#38bdf8';
+          ctx.fillStyle = isMid ? '#f06464' : '#38bdf8';
           ctx.beginPath();
           ctx.arc(p.x * sx, p.y * sy, isMid ? 3.8 : 2.8, 0, Math.PI * 2);
           ctx.fill();
         });
       }
 
-      // Optional side branch (emerald)
       if (angioBranchPts.length > 0) {
-        ctx.strokeStyle = '#4ade80';
-        ctx.fillStyle = '#4ade80';
+        ctx.strokeStyle = '#4fd1b5';
+        ctx.fillStyle = '#4fd1b5';
         ctx.lineWidth = 1.8;
         ctx.beginPath();
         angioBranchPts.forEach((p, idx) => {
@@ -454,13 +450,15 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
     img.src = angioDataUrl;
   }, [importMode, angioDataUrl, angioDims, angioCaliper, angioVesselPts, angioBranchPts]);
 
-  // Build live preview CardiacCase for Mode B (60-Second Builder) OR active Mode A import!
   const angioTraceResult = useMemo(() => {
     if (importMode !== 'angio' || angioCaliper.length < 2 || angioVesselPts.length < 3) return null;
     const view =
       CARDIAC_WORKING_VIEWS.find((v) => v.id === angioViewId) ?? CARDIAC_WORKING_VIEWS[1];
     const startIdx = Math.max(1, Math.floor(angioVesselPts.length * 0.35));
-    const endIdx = Math.min(angioVesselPts.length - 1, Math.max(startIdx + 1, Math.ceil(angioVesselPts.length * 0.65)));
+    const endIdx = Math.min(
+      angioVesselPts.length - 1,
+      Math.max(startIdx + 1, Math.ceil(angioVesselPts.length * 0.65))
+    );
     return buildCoronaryGraphFromAngioTrace({
       imageWidth: angioDims.w,
       imageHeight: angioDims.h,
@@ -590,10 +588,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
     angioDataUrl,
   ]);
 
-  const applyLocalBrowserAutoSeg = (
-    vol: CardiacCtaVolume,
-    sys: 'LCA' | 'RCA'
-  ) => {
+  const applyLocalBrowserAutoSeg = (vol: CardiacCtaVolume, sys: 'LCA' | 'RCA') => {
     setCtaSegBusy('local');
     setCtaSegNotice(null);
     setCtaCloudResult(null);
@@ -603,7 +598,6 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
       setCtaSegMask(res.segMask);
       setCtaLocalStats(res.stats);
       setCtaShowSegOverlay(true);
-      // Use tubular connected-component tracker on compact slabs, local auto-seg waypoints on full-thorax volumes
       const nextWaypoints =
         vol.dims[0] >= 80 && res.waypointsMm.length >= 4
           ? res.waypointsMm
@@ -620,7 +614,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
       (ctaRawBytes ? new Blob([new Uint8Array(ctaRawBytes)], { type: 'application/gzip' }) : null);
     if (!fileBlob) {
       setCtaSegNotice(
-        'Cloud AI Auto-Segment requires a NIfTI (.nii/.nii.gz) or NRRD (.nrrd) file. Use Local Offline Auto-Segment for multi-file DICOM.'
+        'Cloud AI Auto-Segment (GPU) requires a NIfTI (.nii/.nii.gz) or NRRD (.nrrd) file. Use Local Offline Auto-Segment for multi-file DICOM.'
       );
       return;
     }
@@ -663,7 +657,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
     } catch (err) {
       const msg = err instanceof Error ? err.message : 'Cloud Run GPU segmenter unreachable';
       setCtaSegNotice(
-        `Cloud Run unavailable or cold-starting (${msg}). You can continue immediately with 100% Local Offline Auto-Segment.`
+        `Cloud AI GPU unavailable or cold-starting (${msg}). Continue immediately with Local Offline Auto-Segment.`
       );
     } finally {
       window.clearInterval(ticker);
@@ -693,7 +687,12 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         return;
       }
 
-      if (lower.endsWith('.vtp') || lower.endsWith('.vtk') || lower.endsWith('.obj') || lower.endsWith('.stl')) {
+      if (
+        lower.endsWith('.vtp') ||
+        lower.endsWith('.vtk') ||
+        lower.endsWith('.obj') ||
+        lower.endsWith('.stl')
+      ) {
         let parsed: ParsedCenterlineData;
         if (lower.endsWith('.vtp')) parsed = parseVtpPolyData(await first.text());
         else if (lower.endsWith('.vtk')) parsed = parseLegacyVtk(await first.text());
@@ -723,7 +722,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         setDraft((prev) => ({ ...prev, caseCode: 'NRRD-CT-01' }));
         setImportMode('cta');
         setCtaSegNotice(
-          'NRRD volume staged. Click "Cloud AI Auto-Segment" to segment on loztop Cloud Run (NVIDIA L4) and build 3D meshes + MPR.'
+          'NRRD scan staged. Click "Cloud AI Auto-Segment (GPU)" to segment on loztop Cloud Run and build 3D meshes + MPR.'
         );
         return;
       }
@@ -758,7 +757,12 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         return;
       }
 
-      if (lower.endsWith('.png') || lower.endsWith('.jpg') || lower.endsWith('.jpeg') || lower.endsWith('.webp')) {
+      if (
+        lower.endsWith('.png') ||
+        lower.endsWith('.jpg') ||
+        lower.endsWith('.jpeg') ||
+        lower.endsWith('.webp')
+      ) {
         const dataUrl = await new Promise<string>((resolve, reject) => {
           const reader = new FileReader();
           reader.onload = () => resolve(String(reader.result));
@@ -776,35 +780,13 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
       }
 
       throw new Error(
-        `Unsupported format "${first.name}". Supported: .vtp, .vtk, .stl, .obj, .nii.gz, .dcm, .png, .jpg, .corovist.json.`
+        `Unsupported format "${first.name}". Supported: .vtp, .vtk, .stl, .obj, .nii.gz, .nrrd, .dcm, .png, .jpg, .corovist.json.`
       );
     } catch (err) {
       setImportError(err instanceof Error ? err.message : 'Unable to parse selected file.');
     } finally {
       setImportBusy(false);
       if (fileInputRef.current) fileInputRef.current.value = '';
-    }
-  };
-
-  const handleLoadSample = async (
-    sampleFile: string,
-    autoQuickTrace = false,
-    baseDir: 'sample-imports' | 'ct-volumes' = 'sample-imports'
-  ) => {
-    setImportBusy(true);
-    setImportError(null);
-    try {
-      const resp = await fetch(`./${baseDir}/${sampleFile}`);
-      if (!resp.ok) throw new Error(`Sample file ${sampleFile} not found (${resp.status}).`);
-      const blob = await resp.blob();
-      const file = new File([blob], sampleFile, { type: blob.type || 'application/octet-stream' });
-      await processImportedFiles([file]);
-      if (autoQuickTrace) {
-        applyQuickDemoAngioTrace();
-      }
-    } catch (err) {
-      setImportError(err instanceof Error ? err.message : 'Failed to load sample.');
-      setImportBusy(false);
     }
   };
 
@@ -830,6 +812,26 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
       { x: w * 0.75, y: h * 0.56 },
     ]);
     setAngioTool('vessel');
+  };
+
+  const handleLoadSample = async (
+    sampleFile: string,
+    autoQuickTrace = false,
+    baseDir: 'sample-imports' | 'ct-volumes' = 'sample-imports'
+  ) => {
+    setImportBusy(true);
+    setImportError(null);
+    try {
+      const resp = await fetch(`./${baseDir}/${sampleFile}`);
+      if (!resp.ok) throw new Error(`Sample file ${sampleFile} not found (${resp.status}).`);
+      const blob = await resp.blob();
+      const file = new File([blob], sampleFile, { type: blob.type || 'application/octet-stream' });
+      await processImportedFiles([file]);
+      if (autoQuickTrace) applyQuickDemoAngioTrace();
+    } catch (err) {
+      setImportError(err instanceof Error ? err.message : 'Failed to load sample.');
+      setImportBusy(false);
+    }
   };
 
   const handleAngioCanvasClick = (e: React.MouseEvent<HTMLCanvasElement>) => {
@@ -870,84 +872,55 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
 
   const ann = activeBuiltCase?.lesionAnnotation;
   const maxContrastMl = computeContrastBudgetMl(draft.egfrMlMin);
+  const fieldCls = 'cv-input !h-8 w-full !px-2.5 !text-12';
 
   return (
     <div
-      className="fixed inset-0 z-50 bg-black/75 flex items-center justify-center p-2.5 select-none"
+      className="cv-scrim cv-fade fixed inset-0 z-50 flex items-center justify-center p-3 select-none"
       onClick={onClose}
     >
       <div
         role="dialog"
         aria-modal="true"
-        aria-label="Practice Your Upcoming Case"
-        className="w-[1020px] max-w-[94vw] h-[660px] max-h-[88vh] flex flex-col rounded-lg bg-[#11161f] border border-[#324156] shadow-[0_24px_64px_rgba(0,0,0,0.8)] overflow-hidden"
+        aria-label="Import a scan or build a case"
+        className="cv-popover cv-rise flex h-[690px] max-h-[90vh] w-[1060px] max-w-[95vw] flex-col overflow-hidden"
         onClick={(e) => e.stopPropagation()}
       >
         {/* Modal Header */}
-        <div className="px-4 py-2 border-b border-[#243041] flex items-center justify-between gap-3 shrink-0 bg-[#0d121a]">
-          <div className="flex items-center gap-3 min-w-0">
-            <h2 className="text-[14px] font-semibold text-slate-50 truncate">
-              Practice Your Upcoming Case
-            </h2>
-            <span
-              className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full border text-[10px] font-mono font-semibold shrink-0 ${
-                ctaCloudResult || ctaSegBusy === 'cloud'
-                  ? 'border-[#38bdf8]/60 bg-[#0e2638] text-[#bae6fd]'
-                  : 'border-[#2d936c]/60 bg-[#0f2920] text-[#8ee5be]'
-              }`}
-            >
-              {ctaCloudResult || ctaSegBusy === 'cloud' ? (
-                <>
-                  <Cloud className="w-2.5 h-2.5" />
-                  Cloud AI (De-identified · Zero Retention)
-                </>
-              ) : (
-                <>
-                  <Lock className="w-2.5 h-2.5" />
-                  Local Only · Zero PHI Upload
-                </>
-              )}
-            </span>
+        <div className="flex shrink-0 items-center justify-between gap-3 border-b border-line px-5 py-3">
+          <div className="flex min-w-0 items-center gap-3">
+            <h2 className="cv-title truncate text-16">Import a scan or build a case</h2>
+            {ctaCloudResult || ctaSegBusy === 'cloud' ? (
+              <Chip tone="info" icon={<Cloud className="h-3 w-3" />}>
+                Cloud AI (De-identified · Zero retention)
+              </Chip>
+            ) : (
+              <Chip tone="accent" icon={<Lock className="h-3 w-3" />}>
+                100% Local · No PHI upload
+              </Chip>
+            )}
           </div>
 
-          <div className="flex items-center gap-2 shrink-0">
-            <div className="flex items-center bg-[#080c12] border border-[#243041] rounded-md p-0.5">
-              <button
-                type="button"
-                onClick={() => setTab('import')}
-                className={`px-2.5 h-7 rounded-[4px] text-[11.5px] font-semibold transition-colors ${
-                  tab === 'import' ? 'bg-[#2166b8] text-white' : 'text-slate-400 hover:text-slate-100'
-                }`}
-              >
-                Import Patient Files
-              </button>
-              <button
-                type="button"
-                onClick={() => setTab('builder')}
-                className={`px-2.5 h-7 rounded-[4px] text-[11.5px] font-semibold transition-colors ${
-                  tab === 'builder' ? 'bg-[#2166b8] text-white' : 'text-slate-400 hover:text-slate-100'
-                }`}
-              >
-                60-Second Case Builder
-              </button>
-            </div>
-            <button
-              type="button"
-              onClick={onClose}
-              className="w-7 h-7 rounded flex items-center justify-center text-slate-400 hover:text-slate-100 hover:bg-[#1b2230]"
-              title="Close (Esc)"
-            >
-              <X className="w-4 h-4" />
-            </button>
+          <div className="flex shrink-0 items-center gap-2">
+            <Segmented
+              ariaLabel="Import or build mode"
+              size="sm"
+              value={tab}
+              options={MODAL_TABS}
+              onChange={setTab}
+            />
+            <IconButton label="Close (Esc)" onClick={onClose}>
+              <X className="h-4 w-4" />
+            </IconButton>
           </div>
         </div>
 
         {/* Modal Body */}
-        <div className="flex-1 min-h-0 flex overflow-hidden">
+        <div className="flex min-h-0 flex-1 overflow-hidden">
           {tab === 'import' ? (
-            <div className="flex-1 min-h-0 flex flex-col p-3 gap-2.5 overflow-hidden">
-              {/* Top Dropzone + 4 One-Click Real Samples Strip */}
-              <div className="flex items-center justify-between gap-2.5 shrink-0">
+            <div className="flex min-h-0 flex-1 flex-col gap-3 overflow-hidden p-4">
+              {/* Dropzone + 5 One-Click Real Clinical Samples */}
+              <div className="flex shrink-0 flex-wrap items-center justify-between gap-2.5">
                 <div
                   onDragOver={(e) => {
                     e.preventDefault();
@@ -960,11 +933,12 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                     void processImportedFiles(e.dataTransfer.files);
                   }}
                   onClick={() => fileInputRef.current?.click()}
-                  className={`flex-1 rounded-md border border-dashed px-3 py-2 cursor-pointer flex items-center gap-2.5 transition-colors ${
+                  className={cx(
+                    'flex min-w-[260px] flex-1 cursor-pointer items-center gap-3 rounded-control border border-dashed px-3.5 py-2 transition-colors',
                     dragging
-                      ? 'border-[#468ad4] bg-[#163352]/60'
-                      : 'border-[#324156] bg-[#0b1017] hover:border-[#468ad4]'
-                  }`}
+                      ? 'border-accent bg-accent/10'
+                      : 'border-line-strong bg-surface-2 hover:border-accent/80'
+                  )}
                 >
                   <input
                     ref={fileInputRef}
@@ -975,92 +949,92 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                     className="hidden"
                   />
                   {importBusy ? (
-                    <Loader2 className="w-4 h-4 animate-spin text-[#93c5fd] shrink-0" />
+                    <Loader2 className="h-4 w-4 shrink-0 animate-spin text-accent" />
                   ) : (
-                    <FileUp className="w-4 h-4 text-[#93c5fd] shrink-0" />
+                    <FileUp className="h-4 w-4 shrink-0 text-accent" />
                   )}
                   <div className="min-w-0 leading-tight">
-                    <div className="text-[11.5px] font-semibold text-slate-100 truncate">
-                      {importFileName ? `Loaded: ${importFileName}` : 'Drop or select local patient files'}
+                    <div className="truncate text-13 font-medium text-ink-1">
+                      {importFileName
+                        ? `Loaded: ${importFileName}`
+                        : 'Drop or choose local patient scans'}
                     </div>
-                    <div className="text-[10px] text-slate-400 truncate">
-                      .nii.gz · .nrrd · .dcm · .vtp/.vtk/.stl/.obj · 2D angio .png/.jpg · .corovist.json
+                    <div className="truncate text-11 text-ink-3">
+                      .nii.gz · .nrrd · .dcm · .vtp / .vtk / .stl / .obj · 2D angio .png/.jpg · .corovist.json
                     </div>
                   </div>
                 </div>
 
-                {/* 5 One-Click Real Sample Buttons */}
-                <div className="flex items-center gap-1 shrink-0">
-                  <span className="hidden xl:inline text-[9.5px] font-mono uppercase text-slate-500 mr-0.5">
-                    Try:
+                <div className="flex flex-wrap items-center gap-1.5">
+                  <span className="hidden font-mono text-11 uppercase text-ink-3 xl:inline">
+                    Samples:
                   </span>
-                  <button
-                    type="button"
+                  <Button
+                    size="sm"
+                    variant="on"
                     disabled={importBusy}
-                    onClick={() => void handleLoadSample('cta_cardio_real.nii.gz', false, 'ct-volumes')}
-                    title="Load genuine real human full-thorax 3D Cardiac CTA (3D Slicer BSD) with instant auto-segmentation"
-                    className="hosp-btn hosp-btn-active h-7 px-2 text-[10.5px]"
+                    onClick={() =>
+                      void handleLoadSample('cta_cardio_real.nii.gz', false, 'ct-volumes')
+                    }
+                    title="Load genuine full-thorax 3D Cardiac CTA (3D Slicer BSD) with instant segmentation"
                   >
                     Real CT (CTA)
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    size="sm"
                     disabled={importBusy}
                     onClick={() => void handleLoadSample('asoca_0249_coronary_centerline.vtp')}
-                    className="hosp-btn h-7 px-2 text-[10.5px]"
                   >
                     ASOCA .vtp
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    size="sm"
                     disabled={importBusy}
                     onClick={() => void handleLoadSample('sample_cardiac_cta_slab.nii.gz')}
-                    className="hosp-btn h-7 px-2 text-[10.5px]"
                   >
                     CTA .nii.gz
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    size="sm"
                     disabled={importBusy}
                     onClick={() => void handleLoadSample('arcade_real_angio_frame.png', true)}
-                    className="hosp-btn h-7 px-2 text-[10.5px]"
                   >
                     ARCADE .png
-                  </button>
-                  <button
-                    type="button"
+                  </Button>
+                  <Button
+                    size="sm"
                     disabled={importBusy}
                     onClick={() => void handleLoadSample('tomorrow_lad_bifurcation.corovist.json')}
-                    className="hosp-btn h-7 px-2 text-[10.5px]"
                   >
                     .corovist.json
-                  </button>
+                  </Button>
                 </div>
               </div>
 
-              {importError && (
-                <div className="px-3 py-1.5 rounded bg-[#2c1216] border border-[#cf4a4a]/60 text-[11px] text-[#fca5a5] shrink-0">
+              {importError ? (
+                <div className="shrink-0 rounded-control border border-danger/50 bg-danger/10 px-3 py-2 text-12 text-danger">
                   {importError}
                 </div>
-              )}
+              ) : null}
 
-              {/* Active Import Workspace (A1 / A2 / A3 / Package / Idle) */}
-              <div className="flex-1 min-h-0 flex gap-2.5 overflow-hidden">
+              {/* Active Import Workspace */}
+              <div className="flex min-h-0 flex-1 gap-3 overflow-hidden">
                 {importMode === 'idle' ? (
-                  <div className="flex-1 rounded-md bg-[#0b1017] border border-[#243041] p-5 flex flex-col items-center justify-center text-center gap-3">
-                    <Layers className="w-8 h-8 text-[#468ad4]" />
-                    <div className="max-w-lg space-y-1">
-                      <div className="text-[13.5px] font-semibold text-slate-100">
-                        Import Real Coronary Geometry, Cardiac CTA, or Diagnostic Angiogram
+                  <div className="cv-inset flex flex-1 flex-col items-center justify-center gap-3 p-6 text-center">
+                    <Layers className="h-8 w-8 text-accent" />
+                    <div className="max-w-lg space-y-1.5">
+                      <div className="text-16 font-semibold text-ink-1">
+                        Import a Cardiac CT, 3D Vessel Mesh, or 2D Angiogram
                       </div>
-                      <p className="text-[11.5px] text-slate-400 leading-relaxed">
-                        All file parsing runs 100% inside your browser memory (zero network upload). Pick any local file above, click one of the 4 bundled real clinical samples, or switch to the{' '}
+                      <p className="m-0 text-13 leading-relaxed text-ink-2">
+                        File parsing runs directly in your browser with zero PHI upload. Drop a
+                        patient file above, try one of the 5 clinical samples, or open the{' '}
                         <button
                           type="button"
                           onClick={() => setTab('builder')}
-                          className="text-[#93c5fd] underline underline-offset-2 font-semibold"
+                          className="cv-link cursor-pointer border-0 bg-transparent p-0"
                         >
-                          60-Second Case Builder
+                          60-second case builder
                         </button>
                         .
                       </p>
@@ -1068,30 +1042,33 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                   </div>
                 ) : importMode === 'mesh' && parsedMesh ? (
                   <>
-                    <div className="w-[330px] shrink-0 rounded-md bg-[#0b1017] border border-[#243041] p-2.5 overflow-y-auto space-y-2.5 text-[11px]">
-                      <div className="flex items-center justify-between">
-                        <span className="hosp-zone-label">A1 · 3D Mesh / Centerline</span>
-                        <span className="font-mono text-[10px] text-[#8ee5be]">
-                          {parsedMesh.sourceFormat} · {parsedMesh.vertexCount} pts
-                        </span>
-                      </div>
+                    <div className="cv-inset w-[332px] shrink-0 space-y-3 overflow-y-auto p-3.5 text-12">
+                      <SectionLabel
+                        right={
+                          <span className="font-mono text-11 text-accent">
+                            {parsedMesh.sourceFormat} · {parsedMesh.vertexCount} pts
+                          </span>
+                        }
+                      >
+                        3D Mesh / Centerline
+                      </SectionLabel>
 
                       <div className="grid grid-cols-2 gap-2">
-                        <label className="space-y-0.5">
-                          <span className="text-[10px] text-slate-400">Case Code</span>
+                        <label className="space-y-1">
+                          <span className="text-11 text-ink-3">Case code</span>
                           <input
                             type="text"
                             value={draft.caseCode}
                             onChange={(e) => setDraft((p) => ({ ...p, caseCode: e.target.value }))}
-                            className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[11px]"
+                            className={cx(fieldCls, 'font-mono')}
                           />
                         </label>
-                        <label className="space-y-0.5">
-                          <span className="text-[10px] text-slate-400">Coronary Tree</span>
+                        <label className="space-y-1">
+                          <span className="text-11 text-ink-3">Coronary tree</span>
                           <select
                             value={meshTargetSys}
                             onChange={(e) => setMeshTargetSys(e.target.value as 'LCA' | 'RCA')}
-                            className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[11px]"
+                            className={fieldCls}
                           >
                             <option value="LCA">Left System (LM/LAD/LCx)</option>
                             <option value="RCA">Right System (RCA)</option>
@@ -1101,53 +1078,54 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
 
                       <div className="grid grid-cols-2 gap-2">
                         <div>
-                          <div className="text-[10px] text-slate-400 mb-1">
+                          <div className="mb-1 text-11 text-ink-3">
                             Units (auto: {parsedMesh.detectedUnit})
                           </div>
                           <div className="grid grid-cols-3 gap-1">
                             {(['auto', 'mm', 'cm'] as const).map((u) => (
-                              <button
+                              <Button
                                 key={u}
-                                type="button"
+                                size="sm"
+                                variant={meshUnit === u ? 'on' : 'secondary'}
                                 onClick={() => setMeshUnit(u)}
-                                className={`hosp-btn h-6 text-[10px] uppercase ${
-                                  meshUnit === u ? 'hosp-btn-active' : ''
-                                }`}
+                                className="!px-1 uppercase"
                               >
                                 {u}
-                              </button>
+                              </Button>
                             ))}
                           </div>
                         </div>
                         <div>
-                          <div className="text-[10px] text-slate-400 mb-1">
+                          <div className="mb-1 text-11 text-ink-3">
                             Axes (auto: {parsedMesh.detectedOrientation.toUpperCase()})
                           </div>
                           <div className="grid grid-cols-3 gap-1">
                             {(['auto', 'lps', 'ras'] as const).map((o) => (
-                              <button
+                              <Button
                                 key={o}
-                                type="button"
+                                size="sm"
+                                variant={meshOrient === o ? 'on' : 'secondary'}
                                 onClick={() => setMeshOrient(o)}
-                                className={`hosp-btn h-6 text-[10px] uppercase ${
-                                  meshOrient === o ? 'hosp-btn-active' : ''
-                                }`}
+                                className="!px-1 uppercase"
                               >
                                 {o}
-                              </button>
+                              </Button>
                             ))}
                           </div>
                         </div>
                       </div>
 
-                      <label className="block space-y-0.5">
-                        <span className="text-[10px] text-slate-400">Target SCCT Segment</span>
+                      <label className="block space-y-1">
+                        <span className="text-11 text-ink-3">Target SCCT segment</span>
                         <select
                           value={draft.scctSegment}
                           onChange={(e) =>
-                            setDraft((p) => ({ ...p, scctSegment: Number(e.target.value) as ScctSegmentNumber }))
+                            setDraft((p) => ({
+                              ...p,
+                              scctSegment: Number(e.target.value) as ScctSegmentNumber,
+                            }))
                           }
-                          className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[11px]"
+                          className={fieldCls}
                         >
                           {SCCT_SEGMENTS_LIST.map((s) => (
                             <option key={s.segment} value={s.segment}>
@@ -1157,25 +1135,31 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         </select>
                       </label>
 
-                      <div>
-                        <div className="flex justify-between text-[10.5px]">
-                          <span className="text-slate-400">Lesion Stenosis (%DS)</span>
-                          <span className="font-mono text-slate-100">{draft.stenosisPct}%</span>
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between text-12">
+                          <span className="text-ink-2">Lesion narrowing</span>
+                          <span className="font-mono font-medium text-ink-1">
+                            {draft.stenosisPct}%
+                          </span>
                         </div>
                         <input
                           type="range"
                           min={40}
                           max={100}
                           value={draft.stenosisPct}
-                          onChange={(e) => setDraft((p) => ({ ...p, stenosisPct: Number(e.target.value) }))}
-                          className="w-full h-1.5 accent-[#3882d6]"
+                          onChange={(e) =>
+                            setDraft((p) => ({ ...p, stenosisPct: Number(e.target.value) }))
+                          }
+                          className="cv-slider"
                         />
                       </div>
 
-                      <div>
-                        <div className="flex justify-between text-[10.5px]">
-                          <span className="text-slate-400">Calcium Arc</span>
-                          <span className="font-mono text-slate-100">{draft.calcificationArcDeg}°</span>
+                      <div className="space-y-1.5">
+                        <div className="flex justify-between text-12">
+                          <span className="text-ink-2">Calcium arc</span>
+                          <span className="font-mono font-medium text-ink-1">
+                            {draft.calcificationArcDeg}°
+                          </span>
                         </div>
                         <input
                           type="range"
@@ -1184,24 +1168,25 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                           step={15}
                           value={draft.calcificationArcDeg}
                           onChange={(e) =>
-                            setDraft((p) => ({ ...p, calcificationArcDeg: Number(e.target.value) }))
+                            setDraft((p) => ({
+                              ...p,
+                              calcificationArcDeg: Number(e.target.value),
+                            }))
                           }
-                          className="w-full h-1.5 accent-[#d99b26]"
+                          className="cv-slider"
                         />
                       </div>
                     </div>
 
-                    <div className="flex-1 min-w-0 rounded-md bg-[#070a0f] border border-[#243041] flex flex-col overflow-hidden">
-                      <div className="h-7 px-2.5 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between text-[10.5px] font-mono">
-                        <span className="text-slate-200 font-sans font-semibold">
-                          Imported 3D Coronary Preview
-                        </span>
-                        <span className="text-[#8ee5be]">
-                          {activeBuiltCase?.graph.orderedNodeIds.length ?? 0} nodes · Ready for 4D PCI
+                    <div className="cv-well flex min-w-0 flex-1 flex-col">
+                      <div className="flex h-8 shrink-0 items-center justify-between border-b border-line/60 bg-surface-1 px-3 text-12">
+                        <span className="font-medium text-ink-1">Imported 3D Coronary Preview</span>
+                        <span className="font-mono text-11 text-accent">
+                          {activeBuiltCase?.graph.orderedNodeIds.length ?? 0} nodes · Ready
                         </span>
                       </div>
-                      <div className="flex-1 min-h-0 relative">
-                        {activeBuiltCase && (
+                      <div className="relative min-h-0 flex-1">
+                        {activeBuiltCase ? (
                           <BeatingHeart3D
                             cardiacCase={activeBuiltCase}
                             calloutPins={activeBuiltCase.calloutPins}
@@ -1209,90 +1194,87 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             showScctLabels
                             showCalloutPins
                             compact
-                            className="w-full h-full"
+                            className="h-full w-full"
                           />
-                        )}
+                        ) : null}
                       </div>
                     </div>
                   </>
                 ) : importMode === 'cta' ? (
                   <>
-                    <div className="flex-1 min-w-0 rounded-md bg-[#0b1017] border border-[#243041] p-2 flex flex-col gap-1.5 overflow-hidden">
-                      {/* Dual Auto-Segmentation Engine Bar */}
-                      <div className="flex items-center justify-between gap-2 shrink-0">
-                        <div className="flex items-center gap-1.5 min-w-0">
-                          <span className="hosp-zone-label shrink-0">A2 · Cardiac CT Auto-Seg</span>
+                    <div className="cv-card flex min-w-0 flex-1 flex-col gap-2 overflow-hidden p-2.5">
+                      {/* Dual Auto-Segmentation Bar */}
+                      <div className="flex shrink-0 flex-wrap items-center justify-between gap-2">
+                        <div className="flex min-w-0 items-center gap-2">
+                          <SectionLabel>Cardiac CT Segmentation</SectionLabel>
                           {ctaCloudResult ? (
-                            <span className="px-1.5 py-[1px] rounded border border-[#2d936c]/70 bg-[#0f2920] text-[#8ee5be] font-mono text-[9.5px] truncate">
-                              AI {ctaCloudResult.stats.device} · {ctaCloudResult.stats.elapsedSec.toFixed(1)}s · Heart{' '}
-                              {Math.round(ctaCloudResult.stats.heartVolumeMl)}mL · Aorta{' '}
-                              {Math.round(ctaCloudResult.stats.aortaVolumeMl)}mL ·{' '}
+                            <Chip tone="accent" className="truncate font-mono !text-11">
+                              AI {ctaCloudResult.stats.device} ·{' '}
+                              {ctaCloudResult.stats.elapsedSec.toFixed(1)}s ·{' '}
                               {ctaCloudResult.stats.lcaNodes + ctaCloudResult.stats.rcaNodes} nodes
-                            </span>
+                            </Chip>
                           ) : ctaLocalStats ? (
-                            <span className="px-1.5 py-[1px] rounded border border-[#324156] bg-[#111722] text-slate-300 font-mono text-[9.5px] truncate">
-                              Local Seg · Heart {ctaLocalStats.heartVoxels} · Ao {ctaLocalStats.aortaVoxels} · Coro{' '}
+                            <Chip className="truncate font-mono !text-11">
+                              Local · Heart {ctaLocalStats.heartVoxels} · Coro{' '}
                               {ctaLocalStats.coronaryVoxels} · Ca²⁺ {ctaLocalStats.calciumVoxels}
-                            </span>
+                            </Chip>
                           ) : null}
                         </div>
 
-                        <div className="flex items-center gap-1 shrink-0">
-                          <button
-                            type="button"
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          <Button
+                            size="sm"
+                            variant={ctaCloudResult ? 'on' : 'primary'}
                             disabled={ctaSegBusy !== 'idle'}
                             onClick={() => void handleRunCloudAutoSeg()}
-                            title="Ephemeral de-identified inference on loztop Cloud Run (TotalSegmentator + nnU-Net, NVIDIA L4 GPU) · Zero retention"
-                            className={`hosp-btn h-6 px-2 text-[10px] ${
-                              ctaCloudResult ? 'hosp-btn-ok' : 'hosp-btn-active'
-                            }`}
+                            icon={
+                              ctaSegBusy === 'cloud' ? (
+                                <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                              ) : (
+                                <Cloud className="h-3.5 w-3.5" />
+                              )
+                            }
+                            title="Run ephemeral de-identified TotalSegmentator + nnU-Net on loztop Cloud Run NVIDIA L4 GPU (zero retention)"
                           >
-                            {ctaSegBusy === 'cloud' ? (
-                              <Loader2 className="w-3 h-3 animate-spin" />
-                            ) : (
-                              <Cloud className="w-3 h-3" />
-                            )}
-                            <span>Cloud AI Auto-Segment</span>
-                          </button>
-                          <button
-                            type="button"
+                            Cloud AI Auto-Segment (GPU)
+                          </Button>
+                          <Button
+                            size="sm"
+                            variant={!ctaCloudResult && ctaSegMask ? 'on' : 'secondary'}
                             disabled={!ctaVolume || ctaSegBusy !== 'idle'}
-                            onClick={() => ctaVolume && applyLocalBrowserAutoSeg(ctaVolume, ctaTargetSys)}
-                            title="Run fast (<150 ms) 100% browser-local multi-class cardiac CT auto-segmentation (zero upload)"
-                            className={`hosp-btn h-6 px-2 text-[10px] ${
-                              !ctaCloudResult && ctaSegMask ? 'hosp-btn-ok' : ''
-                            }`}
+                            onClick={() =>
+                              ctaVolume && applyLocalBrowserAutoSeg(ctaVolume, ctaTargetSys)
+                            }
+                            icon={<Cpu className="h-3.5 w-3.5" />}
+                            title="Run fast 100% browser-local cardiac CT auto-segmentation (zero upload)"
                           >
-                            <Cpu className="w-3 h-3" />
-                            <span>Local Auto-Segment</span>
-                          </button>
+                            Local Offline Auto-Segment
+                          </Button>
                         </div>
                       </div>
 
-                      {ctaSegBusy === 'cloud' && ctaSegStage && (
-                        <div className="px-2.5 py-1 rounded bg-[#0e2638] border border-[#38bdf8]/60 text-[10.5px] font-mono text-[#bae6fd] flex items-center gap-2 shrink-0">
-                          <Loader2 className="w-3.5 h-3.5 animate-spin shrink-0" />
+                      {ctaSegBusy === 'cloud' && ctaSegStage ? (
+                        <div className="flex shrink-0 items-center gap-2 rounded-control border border-info/50 bg-info/10 px-3 py-1.5 font-mono text-11 text-info">
+                          <Loader2 className="h-3.5 w-3.5 shrink-0 animate-spin" />
                           <span className="truncate">{ctaSegStage}</span>
                         </div>
-                      )}
+                      ) : null}
 
-                      {ctaSegNotice && ctaSegBusy === 'idle' && (
-                        <div className="px-2.5 py-1 rounded bg-[#261d0c] border border-[#d99b26]/60 text-[10.5px] text-[#fde68a] flex items-center justify-between gap-2 shrink-0">
+                      {ctaSegNotice && ctaSegBusy === 'idle' ? (
+                        <div className="flex shrink-0 items-center justify-between gap-2 rounded-control border border-warn/50 bg-warn/10 px-3 py-1.5 text-12 text-warn">
                           <span className="truncate">{ctaSegNotice}</span>
-                          {ctaVolume && (
-                            <button
-                              type="button"
+                          {ctaVolume ? (
+                            <Button
+                              size="sm"
                               onClick={() => applyLocalBrowserAutoSeg(ctaVolume, ctaTargetSys)}
-                              className="hosp-btn h-5 px-2 text-[9.5px] shrink-0"
                             >
                               Run Local Offline
-                            </button>
-                          )}
+                            </Button>
+                          ) : null}
                         </div>
-                      )}
+                      ) : null}
 
-                      {/* Live 3-Plane Cardiac CT MPR + Voxel-Exact Segmentation Overlay */}
-                      <div className="flex-1 min-h-0 rounded bg-[#06090e] border border-[#1f2937] overflow-hidden">
+                      <div className="cv-well min-h-0 flex-1">
                         {ctaVolume ? (
                           <RealCtMprViewer
                             cardiacCase={activeBuiltCase}
@@ -1319,49 +1301,48 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             onSliceMmChange={setCtaSlicePlanesMm}
                           />
                         ) : (
-                          <div className="h-full flex flex-col items-center justify-center p-4 text-center gap-2 text-slate-400">
-                            <Cloud className="w-6 h-6 text-[#38bdf8]" />
-                            <div className="text-[11.5px] text-slate-200 font-semibold">
-                              {importFileName} ready for Cloud AI Auto-Segmentation
+                          <div className="flex h-full flex-col items-center justify-center gap-2 p-5 text-center text-ink-2">
+                            <Cloud className="h-6 w-6 text-info" />
+                            <div className="text-13 font-semibold text-ink-1">
+                              {importFileName} ready for Cloud AI Auto-Segment (GPU)
                             </div>
-                            <div className="text-[10.5px] max-w-md">
-                              Click <strong>Cloud AI Auto-Segment</strong> above to run TotalSegmentator + coronary centerline extraction on loztop Cloud Run (de-identified, zero retention).
-                            </div>
+                            <p className="m-0 max-w-md text-12 text-ink-3">
+                              Click <strong>Cloud AI Auto-Segment (GPU)</strong> above to segment
+                              heart chambers, aorta, coronaries, and calcium on NVIDIA L4.
+                            </p>
                           </div>
                         )}
                       </div>
 
-                      {/* Bottom Manual Refinement & Target System Strip */}
-                      <div className="flex items-center justify-between gap-2 text-[10px] text-slate-400 shrink-0">
+                      <div className="flex shrink-0 items-center justify-between gap-2 text-11 text-ink-3">
                         <span className="truncate">
                           {ctaCloudResult
-                            ? `Verify AI segmentation overlay & 3D meshes, then click Save & Launch Rehearsal.`
-                            : `Click MPR to refine centerline (${ctaWaypoints.length} pts · min 3) or switch target vessel:`}
+                            ? 'Inspect the AI segmentation mask and 3D heart, then save or launch.'
+                            : `Click MPR slices to refine centerline (${ctaWaypoints.length} pts · min 3) or pick target tree:`}
                         </span>
-                        <div className="flex items-center gap-1 shrink-0">
-                          {ctaVolume && !ctaCloudResult && (
+                        <div className="flex shrink-0 items-center gap-1.5">
+                          {ctaVolume && !ctaCloudResult ? (
                             <>
-                              <button
-                                type="button"
+                              <Button
+                                size="sm"
+                                icon={<Wand2 className="h-3 w-3" />}
                                 onClick={() =>
                                   setCtaWaypoints(autoSeedHighHuWaypoints(ctaVolume, ctaTargetSys))
                                 }
-                                className="hosp-btn h-5 px-1.5 text-[9.5px]"
                                 title="Re-seed curved coronary waypoints from high-HU tubular voxels"
                               >
-                                <Wand2 className="w-2.5 h-2.5" />
-                                <span>Auto-Seed High-HU</span>
-                              </button>
-                              <button
-                                type="button"
+                                Auto-Seed
+                              </Button>
+                              <IconButton
+                                label="Clear manual waypoints"
+                                size="sm"
+                                variant="secondary"
                                 onClick={() => setCtaWaypoints([])}
-                                className="hosp-btn h-5 px-1 text-[9.5px]"
-                                title="Clear manual waypoints"
                               >
-                                <RotateCcw className="w-2.5 h-2.5" />
-                              </button>
+                                <RotateCcw className="h-3 w-3" />
+                              </IconButton>
                             </>
-                          )}
+                          ) : null}
                           <select
                             value={ctaTargetSys}
                             onChange={(e) => {
@@ -1371,7 +1352,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                                 applyLocalBrowserAutoSeg(ctaVolume, nextSys);
                               }
                             }}
-                            className="h-5 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[10px]"
+                            className="cv-input !h-7 !px-2 !text-11"
                           >
                             <option value="LCA">LCA Target</option>
                             <option value="RCA">RCA Target</option>
@@ -1380,16 +1361,18 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="w-[300px] shrink-0 rounded-md bg-[#070a0f] border border-[#243041] flex flex-col overflow-hidden">
-                      <div className="h-7 px-2.5 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between text-[10.5px]">
-                        <span className="font-semibold text-slate-200">
-                          {ctaCloudResult ? 'Cloud AI 3D Model' : 'Extracted 3D Model'}
+                    <div className="cv-well flex w-[308px] shrink-0 flex-col">
+                      <div className="flex h-8 shrink-0 items-center justify-between border-b border-line/60 bg-surface-1 px-3 text-12">
+                        <span className="font-medium text-ink-1">
+                          {ctaCloudResult ? 'Cloud AI 3D Heart' : 'Extracted 3D Heart'}
                         </span>
-                        <span className="font-mono text-[#8ee5be]">
-                          {activeBuiltCase ? `${activeBuiltCase.initialLesion.referenceDiameterMm} mm RVD` : 'Need ≥ 3 pts'}
+                        <span className="font-mono text-11 text-accent">
+                          {activeBuiltCase
+                            ? `${activeBuiltCase.initialLesion.referenceDiameterMm} mm RVD`
+                            : 'Need ≥ 3 pts'}
                         </span>
                       </div>
-                      <div className="flex-1 min-h-0 relative">
+                      <div className="relative min-h-0 flex-1">
                         {activeBuiltCase ? (
                           <BeatingHeart3D
                             cardiacCase={activeBuiltCase}
@@ -1402,11 +1385,12 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             showScctLabels
                             showCalloutPins
                             compact
-                            className="w-full h-full"
+                            className="h-full w-full"
                           />
                         ) : (
-                          <div className="h-full flex items-center justify-center p-4 text-center text-[11px] text-slate-500">
-                            Run Cloud AI or Local Auto-Segment, or click ≥ 3 points on MPR slices to extract the 3D coronary model.
+                          <div className="flex h-full items-center justify-center p-4 text-center text-12 text-ink-3">
+                            Run Cloud AI or Local Offline Auto-Segment, or place ≥ 3 centerline
+                            points on the CT slices.
                           </div>
                         )}
                       </div>
@@ -1414,69 +1398,70 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                   </>
                 ) : importMode === 'angio' && angioDataUrl ? (
                   <>
-                    <div className="w-[380px] shrink-0 rounded-md bg-[#0b1017] border border-[#243041] p-2 flex flex-col gap-1.5 overflow-hidden">
-                      <div className="flex items-center justify-between gap-1 shrink-0">
-                        <span className="hosp-zone-label">A3 · 2D QCA Caliper &amp; Trace</span>
+                    <div className="cv-card flex w-[384px] shrink-0 flex-col gap-2 overflow-hidden p-3">
+                      <div className="flex shrink-0 items-center justify-between gap-2">
+                        <SectionLabel>2D QCA Caliper &amp; Trace</SectionLabel>
                         <div className="flex items-center gap-1">
-                          <button
-                            type="button"
+                          <Button
+                            size="sm"
+                            variant="on"
+                            icon={<Sparkles className="h-3 w-3" />}
                             onClick={applyQuickDemoAngioTrace}
-                            className="hosp-btn hosp-btn-ok h-6 px-2 text-[10px]"
                           >
-                            <Sparkles className="w-3 h-3" />
-                            <span>Quick Demo Trace</span>
-                          </button>
-                          <button
-                            type="button"
+                            Quick Demo Trace
+                          </Button>
+                          <IconButton
+                            label="Reset trace"
+                            size="sm"
+                            variant="secondary"
                             onClick={() => {
                               setAngioCaliper([]);
                               setAngioVesselPts([]);
                               setAngioBranchPts([]);
                               setAngioTool('caliper');
                             }}
-                            className="hosp-btn h-6 px-1.5 text-[10px]"
-                            title="Reset trace"
                           >
-                            <RotateCcw className="w-3 h-3" />
-                          </button>
+                            <RotateCcw className="h-3 w-3" />
+                          </IconButton>
                         </div>
                       </div>
 
-                      <div className="grid grid-cols-3 gap-1 shrink-0">
+                      <div className="grid shrink-0 grid-cols-3 gap-1.5">
                         {(
                           [
                             ['caliper', `1. Caliper (${angioCaliper.length}/2)`],
                             ['vessel', `2. Vessel (${angioVesselPts.length})`],
                             ['branch', `3. Branch (${angioBranchPts.length})`],
                           ] as const
-                        ).map(([t, lbl]) => (
-                          <button
-                            key={t}
-                            type="button"
-                            onClick={() => setAngioTool(t)}
-                            className={`hosp-btn h-6 px-1 text-[10px] ${
-                              angioTool === t ? 'hosp-btn-active' : ''
-                            }`}
+                        ).map(([toolId, lbl]) => (
+                          <Button
+                            key={toolId}
+                            size="sm"
+                            variant={angioTool === toolId ? 'on' : 'secondary'}
+                            icon={<Crosshair className="h-3 w-3" />}
+                            onClick={() => setAngioTool(toolId)}
+                            className="!px-1.5 !text-11"
                           >
-                            <Crosshair className="w-2.5 h-2.5" />
-                            <span>{lbl}</span>
-                          </button>
+                            {lbl}
+                          </Button>
                         ))}
                       </div>
 
-                      <canvas
-                        ref={angioCanvasRef}
-                        width={360}
-                        height={250}
-                        onClick={handleAngioCanvasClick}
-                        className="w-full flex-1 min-h-0 rounded bg-black border border-[#243041] cursor-crosshair object-contain"
-                      />
+                      <div className="cv-well min-h-0 flex-1">
+                        <canvas
+                          ref={angioCanvasRef}
+                          width={360}
+                          height={250}
+                          onClick={handleAngioCanvasClick}
+                          className="h-full w-full cursor-crosshair object-contain"
+                        />
+                      </div>
 
-                      <div className="grid grid-cols-3 gap-1.5 text-[10px] shrink-0">
+                      <div className="grid shrink-0 grid-cols-3 gap-1.5">
                         <select
                           value={angioViewId}
                           onChange={(e) => setAngioViewId(e.target.value)}
-                          className="h-6 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100"
+                          className="cv-input !h-7 !px-2 !text-11"
                         >
                           {CARDIAC_WORKING_VIEWS.map((v) => (
                             <option key={v.id} value={v.id}>
@@ -1487,16 +1472,16 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         <select
                           value={angioFrench}
                           onChange={(e) => setAngioFrench(Number(e.target.value) as 5 | 6 | 7)}
-                          className="h-6 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono"
+                          className="cv-input !h-7 !px-2 font-mono !text-11"
                         >
-                          <option value={5}>5F (1.67mm)</option>
-                          <option value={6}>6F (2.00mm)</option>
-                          <option value={7}>7F (2.33mm)</option>
+                          <option value={5}>5F (1.67 mm)</option>
+                          <option value={6}>6F (2.00 mm)</option>
+                          <option value={7}>7F (2.33 mm)</option>
                         </select>
                         <select
                           value={angioTargetSys}
                           onChange={(e) => setAngioTargetSys(e.target.value as 'LCA' | 'RCA')}
-                          className="h-6 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100"
+                          className="cv-input !h-7 !px-2 !text-11"
                         >
                           <option value="LCA">LCA</option>
                           <option value="RCA">RCA</option>
@@ -1504,18 +1489,16 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                       </div>
                     </div>
 
-                    <div className="flex-1 min-w-0 rounded-md bg-[#070a0f] border border-[#243041] flex flex-col overflow-hidden">
-                      <div className="h-7 px-2.5 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between text-[10.5px] font-mono">
-                        <span className="font-sans font-semibold text-slate-200">
-                          3D Epicardial Unprojection
-                        </span>
-                        <span className="text-[#8ee5be]">
+                    <div className="cv-well flex min-w-0 flex-1 flex-col">
+                      <div className="flex h-8 shrink-0 items-center justify-between border-b border-line/60 bg-surface-1 px-3 text-12">
+                        <span className="font-medium text-ink-1">3D Epicardial Unprojection</span>
+                        <span className="font-mono text-11 text-accent">
                           {angioTraceResult
                             ? `${angioTraceResult.mmPerPx} mm/px · L ${angioTraceResult.lesionLengthMm} mm`
                             : 'Place 2 caliper + ≥3 vessel pts'}
                         </span>
                       </div>
-                      <div className="flex-1 min-h-0 relative">
+                      <div className="relative min-h-0 flex-1">
                         {activeBuiltCase ? (
                           <BeatingHeart3D
                             cardiacCase={activeBuiltCase}
@@ -1524,11 +1507,12 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             showScctLabels
                             showCalloutPins
                             compact
-                            className="w-full h-full"
+                            className="h-full w-full"
                           />
                         ) : (
-                          <div className="h-full flex items-center justify-center p-4 text-center text-[11px] text-slate-500">
-                            Click 2 points across the guide catheter for QCA calibration, then trace the coronary artery (or click Quick Demo Trace).
+                          <div className="flex h-full items-center justify-center p-4 text-center text-12 text-ink-3">
+                            Click 2 points across the guide catheter for QCA calibration, then trace
+                            the coronary artery (or click Quick Demo Trace).
                           </div>
                         )}
                       </div>
@@ -1536,22 +1520,31 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                   </>
                 ) : importMode === 'package' && importedPackageCase ? (
                   <>
-                    <div className="w-[330px] shrink-0 rounded-md bg-[#0b1017] border border-[#243041] p-3 space-y-2 text-[11.5px]">
-                      <div className="flex items-center gap-1.5 text-[#8ee5be] font-semibold">
-                        <CheckCircle2 className="w-4 h-4" />
+                    <div className="cv-inset w-[332px] shrink-0 space-y-2.5 p-4 text-12">
+                      <div className="flex items-center gap-1.5 font-semibold text-accent">
+                        <CheckCircle2 className="h-4 w-4" />
                         <span>CoroVIST Case Package Loaded</span>
                       </div>
-                      <div className="text-slate-100 font-semibold">{importedPackageCase.title}</div>
-                      <p className="text-[11px] text-slate-400 leading-snug">
+                      <div className="text-14 font-semibold text-ink-1">
+                        {importedPackageCase.title}
+                      </div>
+                      <p className="m-0 leading-relaxed text-ink-2">
                         {importedPackageCase.presentation}
                       </p>
-                      <div className="pt-1 border-t border-[#243041] space-y-1 font-mono text-[10.5px] text-slate-300">
-                        <div>Target: {importedPackageCase.lesionAnnotation?.scctLabel ?? importedPackageCase.targetVesselLabel}</div>
-                        <div>Guide: {importedPackageCase.recommendedGuide} · {importedPackageCase.accessRoute}</div>
+                      <div className="space-y-1 border-t border-line pt-2.5 font-mono text-11 text-ink-2">
+                        <div>
+                          Target:{' '}
+                          {importedPackageCase.lesionAnnotation?.scctLabel ??
+                            importedPackageCase.targetVesselLabel}
+                        </div>
+                        <div>
+                          Guide: {importedPackageCase.recommendedGuide} ·{' '}
+                          {importedPackageCase.accessRoute}
+                        </div>
                         <div>Nodes: {importedPackageCase.graph.orderedNodeIds.length}</div>
                       </div>
                     </div>
-                    <div className="flex-1 min-w-0 rounded-md bg-[#070a0f] border border-[#243041] overflow-hidden relative">
+                    <div className="cv-well min-w-0 flex-1">
                       <BeatingHeart3D
                         cardiacCase={importedPackageCase}
                         calloutPins={importedPackageCase.calloutPins}
@@ -1559,7 +1552,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         showScctLabels
                         showCalloutPins
                         compact
-                        className="w-full h-full"
+                        className="h-full w-full"
                       />
                     </div>
                   </>
@@ -1567,21 +1560,22 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
               </div>
             </div>
           ) : (
-            /* TAB 2: 60-SECOND CASE BUILDER (and Clone & Modify) */
-            <div className="flex-1 min-h-0 flex gap-3 p-3 overflow-hidden">
-              {/* Left Scrollable Configuration Form */}
-              <div className="flex-1 min-w-0 overflow-y-auto pr-1 space-y-2.5 text-[11px]">
+            /* TAB 2: 60-SECOND CASE BUILDER */
+            <div className="flex min-h-0 flex-1 gap-3 overflow-hidden p-4">
+              <div className="min-w-0 flex-1 space-y-3 overflow-y-auto pr-1 text-12">
                 {/* Step 1: Real Human Anatomy Template */}
-                <div className="rounded-md bg-[#0b1017] border border-[#243041] p-2.5 space-y-1.5">
-                  <div className="hosp-zone-label">1. Real Human Anatomy Template</div>
-                  <div className="grid grid-cols-4 gap-1">
+                <div className="cv-inset space-y-2 p-3">
+                  <SectionLabel>1. Real human anatomy template</SectionLabel>
+                  <div className="grid grid-cols-4 gap-1.5">
                     {ANATOMY_TEMPLATES.map((tpl) => {
                       const active = draft.templateId === tpl.id && !draft.customGraph;
                       return (
-                        <button
+                        <Button
                           key={tpl.id}
-                          type="button"
+                          size="sm"
+                          variant={active ? 'on' : 'secondary'}
                           title={`${tpl.label} — ${tpl.description}`}
+                          className="!px-2 truncate"
                           onClick={() =>
                             setDraft((p) => {
                               const wasCloned = Boolean(
@@ -1612,37 +1606,37 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                               };
                             })
                           }
-                          className={`hosp-btn h-7 px-1.5 text-[10.5px] truncate ${
-                            active ? 'hosp-btn-active' : ''
-                          }`}
                         >
                           {tpl.shortLabel}
-                        </button>
+                        </Button>
                       );
                     })}
                   </div>
                 </div>
 
-                {/* Step 2: Patient Profile & Renal Contrast Budget */}
-                <div className="rounded-md bg-[#0b1017] border border-[#243041] p-2.5 space-y-2">
-                  <div className="flex items-center justify-between">
-                    <span className="hosp-zone-label">2. Patient Profile &amp; Vitals</span>
-                    <span className="font-mono text-[10px] text-[#8ee5be]">
-                      eGFR {draft.egfrMlMin} → Max Contrast {maxContrastMl} mL
-                    </span>
-                  </div>
+                {/* Step 2: Patient Profile & Kidney Contrast Limit */}
+                <div className="cv-inset space-y-2.5 p-3">
+                  <SectionLabel
+                    right={
+                      <span className="font-mono text-11 text-accent">
+                        eGFR {draft.egfrMlMin} → Max {maxContrastMl} mL dye
+                      </span>
+                    }
+                  >
+                    2. Patient profile &amp; vitals
+                  </SectionLabel>
                   <div className="grid grid-cols-4 gap-2">
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Case Code</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">Case code</span>
                       <input
                         type="text"
                         value={draft.caseCode}
                         onChange={(e) => setDraft((p) => ({ ...p, caseCode: e.target.value }))}
-                        className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[11px]"
+                        className={cx(fieldCls, 'font-mono')}
                       />
                     </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Age / Sex</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">Age / Sex</span>
                       <div className="flex gap-1">
                         <input
                           type="number"
@@ -1652,22 +1646,22 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                           onChange={(e) =>
                             setDraft((p) => ({ ...p, patientAge: Number(e.target.value) || 65 }))
                           }
-                          className="w-12 h-7 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[11px]"
+                          className="cv-input !h-8 w-14 !px-2 font-mono !text-12"
                         />
                         <select
                           value={draft.patientSex}
                           onChange={(e) =>
                             setDraft((p) => ({ ...p, patientSex: e.target.value as 'M' | 'F' }))
                           }
-                          className="flex-1 h-7 px-1 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[11px]"
+                          className="cv-input !h-8 flex-1 !px-1.5 !text-12"
                         >
                           <option value="M">M</option>
                           <option value="F">F</option>
                         </select>
                       </div>
                     </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Access</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">Access</span>
                       <select
                         value={draft.accessRoute}
                         onChange={(e) =>
@@ -1676,14 +1670,14 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             accessRoute: e.target.value as UpcomingCaseDraft['accessRoute'],
                           }))
                         }
-                        className="w-full h-7 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[10.5px]"
+                        className={fieldCls}
                       >
                         <option value="Right Radial (6F)">Right Radial 6F</option>
                         <option value="Right Femoral (6F)">Right Femoral 6F</option>
                       </select>
                     </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Guide Catheter</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">Guide catheter</span>
                       <select
                         value={draft.recommendedGuide ?? '6F EBU 3.5'}
                         onChange={(e) =>
@@ -1692,7 +1686,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             recommendedGuide: e.target.value as CardiacCase['recommendedGuide'],
                           }))
                         }
-                        className="w-full h-7 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[10.5px]"
+                        className={fieldCls}
                       >
                         <option value="6F EBU 3.5">6F EBU 3.5</option>
                         <option value="6F JL4">6F JL4</option>
@@ -1704,8 +1698,8 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                   </div>
 
                   <div className="grid grid-cols-4 gap-2">
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">HR (bpm)</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">HR (bpm)</span>
                       <input
                         type="number"
                         min={45}
@@ -1714,11 +1708,11 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, baselineHrBpm: Number(e.target.value) || 72 }))
                         }
-                        className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[11px]"
+                        className={cx(fieldCls, 'font-mono')}
                       />
                     </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">BP Sys / Dia</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">BP Sys / Dia</span>
                       <div className="flex gap-1">
                         <input
                           type="number"
@@ -1726,9 +1720,12 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                           max={190}
                           value={draft.baselineBpSys}
                           onChange={(e) =>
-                            setDraft((p) => ({ ...p, baselineBpSys: Number(e.target.value) || 126 }))
+                            setDraft((p) => ({
+                              ...p,
+                              baselineBpSys: Number(e.target.value) || 126,
+                            }))
                           }
-                          className="w-1/2 h-7 px-1 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[10.5px]"
+                          className="cv-input !h-8 w-1/2 !px-1.5 font-mono !text-12"
                         />
                         <input
                           type="number"
@@ -1736,14 +1733,17 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                           max={110}
                           value={draft.baselineBpDia}
                           onChange={(e) =>
-                            setDraft((p) => ({ ...p, baselineBpDia: Number(e.target.value) || 76 }))
+                            setDraft((p) => ({
+                              ...p,
+                              baselineBpDia: Number(e.target.value) || 76,
+                            }))
                           }
-                          className="w-1/2 h-7 px-1 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[10.5px]"
+                          className="cv-input !h-8 w-1/2 !px-1.5 font-mono !text-12"
                         />
                       </div>
                     </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">LVEF (%)</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">LVEF (%)</span>
                       <input
                         type="number"
                         min={20}
@@ -1752,11 +1752,11 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, lvefPct: Number(e.target.value) || 55 }))
                         }
-                        className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[11px]"
+                        className={cx(fieldCls, 'font-mono')}
                       />
                     </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">eGFR (mL/min)</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">eGFR (mL/min)</span>
                       <input
                         type="number"
                         min={15}
@@ -1765,18 +1765,18 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, egfrMlMin: Number(e.target.value) || 55 }))
                         }
-                        className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[11px]"
+                        className={cx(fieldCls, 'font-mono')}
                       />
                     </label>
                   </div>
                 </div>
 
-                {/* Step 3: Target SCCT Lesion & Complexity */}
-                <div className="rounded-md bg-[#0b1017] border border-[#243041] p-2.5 space-y-2">
-                  <div className="hosp-zone-label">3. Target Lesion &amp; Complexity</div>
+                {/* Step 3: Target Lesion & Complexity */}
+                <div className="cv-inset space-y-2.5 p-3">
+                  <SectionLabel>3. Target narrowing &amp; complexity</SectionLabel>
                   <div className="grid grid-cols-2 gap-2">
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">SCCT Segment (1–18)</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">SCCT segment (1–18)</span>
                       <select
                         value={draft.scctSegment}
                         onChange={(e) =>
@@ -1785,7 +1785,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             scctSegment: Number(e.target.value) as ScctSegmentNumber,
                           }))
                         }
-                        className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[11px]"
+                        className={fieldCls}
                       >
                         {SCCT_SEGMENTS_LIST.map((s) => (
                           <option key={s.segment} value={s.segment}>
@@ -1794,8 +1794,8 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         ))}
                       </select>
                     </label>
-                    <label className="space-y-0.5">
-                      <span className="text-[10px] text-slate-400">Plaque Morphology</span>
+                    <label className="space-y-1">
+                      <span className="text-11 text-ink-3">Plaque type</span>
                       <select
                         value={draft.morphology}
                         onChange={(e) =>
@@ -1804,7 +1804,7 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             morphology: e.target.value as CoronaryLesionState['morphology'],
                           }))
                         }
-                        className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[11px]"
+                        className={fieldCls}
                       >
                         <option value="calcific_nodule">Calcific Nodule / Ring</option>
                         <option value="thrombotic_soft">Acute Thrombotic (ACS)</option>
@@ -1814,11 +1814,13 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                     </label>
                   </div>
 
-                  <div className="grid grid-cols-3 gap-x-3 gap-y-1.5">
+                  <div className="grid grid-cols-3 gap-x-4 gap-y-2.5">
                     <div>
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-slate-400">Stenosis %DS</span>
-                        <span className="font-mono text-slate-100">{draft.stenosisPct}%</span>
+                      <div className="mb-1 flex justify-between text-11">
+                        <span className="text-ink-3">Narrowing %</span>
+                        <span className="font-mono font-medium text-ink-1">
+                          {draft.stenosisPct}%
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -1828,27 +1830,33 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, stenosisPct: Number(e.target.value) }))
                         }
-                        className="w-full h-1.5 accent-[#3882d6]"
+                        className="cv-slider"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-slate-400">Length</span>
-                        <span className="font-mono text-slate-100">{draft.lengthMm} mm</span>
+                      <div className="mb-1 flex justify-between text-11">
+                        <span className="text-ink-3">Length</span>
+                        <span className="font-mono font-medium text-ink-1">
+                          {draft.lengthMm} mm
+                        </span>
                       </div>
                       <input
                         type="range"
                         min={8}
                         max={36}
                         value={draft.lengthMm}
-                        onChange={(e) => setDraft((p) => ({ ...p, lengthMm: Number(e.target.value) }))}
-                        className="w-full h-1.5 accent-[#3882d6]"
+                        onChange={(e) =>
+                          setDraft((p) => ({ ...p, lengthMm: Number(e.target.value) }))
+                        }
+                        className="cv-slider"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-slate-400">Ref Ø (RVD)</span>
-                        <span className="font-mono text-slate-100">{draft.rvdMm.toFixed(1)} mm</span>
+                      <div className="mb-1 flex justify-between text-11">
+                        <span className="text-ink-3">Ref Ø (RVD)</span>
+                        <span className="font-mono font-medium text-ink-1">
+                          {draft.rvdMm.toFixed(1)} mm
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -1856,14 +1864,18 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         max={4.5}
                         step={0.1}
                         value={draft.rvdMm}
-                        onChange={(e) => setDraft((p) => ({ ...p, rvdMm: Number(e.target.value) }))}
-                        className="w-full h-1.5 accent-[#3882d6]"
+                        onChange={(e) =>
+                          setDraft((p) => ({ ...p, rvdMm: Number(e.target.value) }))
+                        }
+                        className="cv-slider"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-slate-400">Ca²⁺ Arc</span>
-                        <span className="font-mono text-slate-100">{draft.calcificationArcDeg}°</span>
+                      <div className="mb-1 flex justify-between text-11">
+                        <span className="text-ink-3">Ca²⁺ arc</span>
+                        <span className="font-mono font-medium text-ink-1">
+                          {draft.calcificationArcDeg}°
+                        </span>
                       </div>
                       <input
                         type="range"
@@ -1872,15 +1884,18 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         step={15}
                         value={draft.calcificationArcDeg}
                         onChange={(e) =>
-                          setDraft((p) => ({ ...p, calcificationArcDeg: Number(e.target.value) }))
+                          setDraft((p) => ({
+                            ...p,
+                            calcificationArcDeg: Number(e.target.value),
+                          }))
                         }
-                        className="w-full h-1.5 accent-[#d99b26]"
+                        className="cv-slider"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-slate-400">Ca²⁺ Thick</span>
-                        <span className="font-mono text-slate-100">
+                      <div className="mb-1 flex justify-between text-11">
+                        <span className="text-ink-3">Ca²⁺ thickness</span>
+                        <span className="font-mono font-medium text-ink-1">
                           {draft.calcificationThicknessMm.toFixed(1)} mm
                         </span>
                       </div>
@@ -1896,13 +1911,13 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             calcificationThicknessMm: Number(e.target.value),
                           }))
                         }
-                        className="w-full h-1.5 accent-[#d99b26]"
+                        className="cv-slider"
                       />
                     </div>
                     <div>
-                      <div className="flex justify-between text-[10px]">
-                        <span className="text-slate-400">Thrombus</span>
-                        <span className="font-mono text-slate-100">
+                      <div className="mb-1 flex justify-between text-11">
+                        <span className="text-ink-3">Thrombus</span>
+                        <span className="font-mono font-medium text-ink-1">
                           {Math.round(draft.thrombusBurden * 100)}%
                         </span>
                       </div>
@@ -1915,43 +1930,41 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, thrombusBurden: Number(e.target.value) }))
                         }
-                        className="w-full h-1.5 accent-[#ef4444]"
+                        className="cv-slider"
                       />
                     </div>
                   </div>
 
-                  {/* Bifurcation & CTO toggles */}
                   <div className="flex flex-wrap items-center gap-3 pt-1">
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-12 text-ink-1">
                       <input
                         type="checkbox"
                         checked={Boolean(draft.isBifurcation)}
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, isBifurcation: e.target.checked }))
                         }
-                        className="accent-[#3882d6]"
                       />
-                      <span>Bifurcation</span>
+                      <span>Branch fork (Bifurcation)</span>
                     </label>
-                    {draft.isBifurcation && (
+                    {draft.isBifurcation ? (
                       <select
                         value={draft.medinaClass ?? '1,1,0'}
                         onChange={(e) =>
                           setDraft((p) => ({ ...p, medinaClass: e.target.value as MedinaClass }))
                         }
-                        className="h-6 px-1.5 rounded bg-[#111722] border border-[#2c384b] text-slate-100 font-mono text-[10.5px]"
+                        className="cv-input !h-7 !px-2 font-mono !text-11"
                       >
-                        {(['1,1,1', '1,1,0', '1,0,1', '0,1,1', '0,1,0', '0,0,1'] as MedinaClass[]).map(
-                          (m) => (
-                            <option key={m} value={m}>
-                              Medina {m}
-                            </option>
-                          )
-                        )}
+                        {(
+                          ['1,1,1', '1,1,0', '1,0,1', '0,1,1', '0,1,0', '0,0,1'] as MedinaClass[]
+                        ).map((m) => (
+                          <option key={m} value={m}>
+                            Medina {m}
+                          </option>
+                        ))}
                       </select>
-                    )}
+                    ) : null}
 
-                    <label className="inline-flex items-center gap-1.5 text-[11px] text-slate-200 cursor-pointer">
+                    <label className="inline-flex cursor-pointer items-center gap-1.5 text-12 text-ink-1">
                       <input
                         type="checkbox"
                         checked={Boolean(draft.isCto)}
@@ -1962,65 +1975,65 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                             stenosisPct: e.target.checked ? 100 : p.stenosisPct,
                           }))
                         }
-                        className="accent-[#ef4444]"
                       />
-                      <span>CTO (100%)</span>
+                      <span>Chronic 100% occlusion (CTO)</span>
                     </label>
-                    {draft.isCto && (
-                      <label className="inline-flex items-center gap-1.5 text-[10.5px] text-slate-300 cursor-pointer">
+                    {draft.isCto ? (
+                      <label className="inline-flex cursor-pointer items-center gap-1.5 text-12 text-ink-2">
                         <input
                           type="checkbox"
                           checked={Boolean(draft.ctoBluntStump)}
                           onChange={(e) =>
                             setDraft((p) => ({ ...p, ctoBluntStump: e.target.checked }))
                           }
-                          className="accent-[#d99b26]"
                         />
-                        <span>Blunt Stump</span>
+                        <span>Blunt proximal cap</span>
                       </label>
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
-                {/* Step 4: Schedule & Attending Notes */}
-                <div className="rounded-md bg-[#0b1017] border border-[#243041] p-2.5 grid grid-cols-[1fr_1.6fr] gap-2">
-                  <label className="space-y-0.5">
-                    <span className="text-[10px] text-slate-400">Schedule Slot</span>
+                {/* Step 4: Schedule & Notes */}
+                <div className="cv-inset grid grid-cols-[1fr_1.6fr] gap-2 p-3">
+                  <label className="space-y-1">
+                    <span className="text-11 text-ink-3">Schedule slot</span>
                     <input
                       type="text"
                       value={draft.scheduledAtLabel ?? ''}
-                      onChange={(e) => setDraft((p) => ({ ...p, scheduledAtLabel: e.target.value }))}
+                      onChange={(e) =>
+                        setDraft((p) => ({ ...p, scheduledAtLabel: e.target.value }))
+                      }
                       placeholder="Tomorrow 08:30 · Lab 2"
-                      className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[11px]"
+                      className={fieldCls}
                     />
                   </label>
-                  <label className="space-y-0.5">
-                    <span className="text-[10px] text-slate-400">Attending Strategy Notes</span>
+                  <label className="space-y-1">
+                    <span className="text-11 text-ink-3">Strategy notes</span>
                     <input
                       type="text"
                       value={draft.operatorNotes ?? ''}
                       onChange={(e) => setDraft((p) => ({ ...p, operatorNotes: e.target.value }))}
-                      placeholder="Key procedural strategy & hazards..."
-                      className="w-full h-7 px-2 rounded bg-[#111722] border border-[#2c384b] text-slate-100 text-[11px]"
+                      placeholder="Key procedural strategy and hazards…"
+                      className={fieldCls}
                     />
                   </label>
                 </div>
               </div>
 
-              {/* Right Live 3D Preview & Auto-Computed Scores Column */}
-              <div className="w-[370px] shrink-0 flex flex-col gap-2 min-h-0">
-                <div className="flex-1 min-h-0 rounded-md bg-[#070a0f] border border-[#243041] flex flex-col overflow-hidden">
-                  <div className="h-7 px-2.5 bg-[#0d121a] border-b border-[#243041] flex items-center justify-between text-[11px] shrink-0">
-                    <span className="flex items-center gap-1.5 font-semibold text-slate-200">
-                      <HeartPulse className="w-3.5 h-3.5 text-[#5299d3]" />
+              {/* Right Live 3D Preview & Auto-Computed Scores */}
+              <div className="flex min-h-0 w-[372px] shrink-0 flex-col gap-2.5">
+                <div className="cv-well flex min-h-0 flex-1 flex-col">
+                  <div className="flex h-8 shrink-0 items-center justify-between border-b border-line/60 bg-surface-1 px-3 text-12">
+                    <span className="inline-flex items-center gap-1.5 font-medium text-ink-1">
+                      <HeartPulse className="h-3.5 w-3.5 text-accent" />
                       Live 3D Preview
                     </span>
-                    <span className="font-mono text-[10px] text-slate-400">
+                    <span className="font-mono text-11 text-ink-3">
                       {ann?.scctLabel ?? 'Seg 7 mLAD'}
                     </span>
                   </div>
-                  <div className="flex-1 min-h-0 relative">
-                    {activeBuiltCase && (
+                  <div className="relative min-h-0 flex-1">
+                    {activeBuiltCase ? (
                       <BeatingHeart3D
                         cardiacCase={activeBuiltCase}
                         calloutPins={activeBuiltCase.calloutPins}
@@ -2028,49 +2041,48 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
                         showScctLabels
                         showCalloutPins
                         compact
-                        className="w-full h-full"
+                        className="h-full w-full"
                       />
-                    )}
+                    ) : null}
                   </div>
                 </div>
 
-                {/* Auto-Derived Clinical Complexity & Physiology Readout */}
-                <div className="rounded-md bg-[#0b1017] border border-[#243041] p-2.5 space-y-1.5 font-mono tabular-nums text-[10.5px] shrink-0">
+                <div className="cv-inset shrink-0 space-y-1.5 p-3 font-mono text-11">
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">SYNTAX I Score</span>
-                    <span className="font-bold text-slate-100">
+                    <span className="text-ink-3">SYNTAX I</span>
+                    <span className="font-semibold text-ink-1">
                       {ann ? `${ann.syntax.totalScore} · ${ann.syntax.tier}` : '—'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Fujino Ca²⁺ / ACC-AHA</span>
-                    <span className="font-semibold text-[#f5ce7a]">
+                    <span className="text-ink-3">Fujino Ca²⁺ / Class</span>
+                    <span className="font-semibold text-warn">
                       {ann ? `${ann.fujinoCalciumScore}/4 · Type ${ann.accAhaClass}` : '—'}
                     </span>
                   </div>
-                  {ann?.jCto && (
+                  {ann?.jCto ? (
                     <div className="flex items-center justify-between">
-                      <span className="text-slate-400">J-CTO Difficulty</span>
-                      <span className="font-semibold text-[#fca5a5]">
+                      <span className="text-ink-3">J-CTO</span>
+                      <span className="font-semibold text-danger">
                         {ann.jCto.totalScore}/5 ({ann.jCto.difficulty})
                       </span>
                     </div>
-                  )}
+                  ) : null}
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Est. Baseline iFR / FFR</span>
-                    <span className="text-[#93c5fd] font-semibold">
+                    <span className="text-ink-3">Est. iFR / FFR</span>
+                    <span className="font-semibold text-info">
                       {ann?.baselineExpectedIfr?.toFixed(2)} / {ann?.baselineExpectedFfr?.toFixed(2)}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Optimal Working View</span>
-                    <span className="text-slate-200">
+                    <span className="text-ink-3">Optimal view</span>
+                    <span className="text-ink-1">
                       {activeBuiltCase?.defaultView.viewName ?? 'RAO Cran'}
                     </span>
                   </div>
                   <div className="flex items-center justify-between">
-                    <span className="text-slate-400">Recommended Device</span>
-                    <span className="text-[#8ee5be] font-semibold">
+                    <span className="text-ink-3">Recommended device</span>
+                    <span className="font-semibold text-accent">
                       {activeBuiltCase?.recommendedStentLabel ?? '—'}
                     </span>
                   </div>
@@ -2081,36 +2093,34 @@ export const UpcomingCaseModal: React.FC<UpcomingCaseModalProps> = ({
         </div>
 
         {/* Shared Modal Footer */}
-        <div className="px-4 py-2 border-t border-[#243041] bg-[#0d121a] flex items-center justify-between gap-2 shrink-0">
-          <button
-            type="button"
+        <div className="flex shrink-0 items-center justify-between gap-2 border-t border-line px-5 py-3">
+          <Button
+            variant="ghost"
+            size="sm"
             disabled={!activeBuiltCase}
+            icon={<Download className="h-3.5 w-3.5" />}
             onClick={handleDownloadJson}
-            className="hosp-btn h-8 px-3 text-[11.5px]"
           >
-            <Download className="w-3.5 h-3.5 text-slate-400" />
-            <span>Export .corovist.json</span>
-          </button>
+            Export .corovist.json
+          </Button>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
+            <Button
+              variant="secondary"
               disabled={!activeBuiltCase}
+              icon={<Save className="h-4 w-4" />}
               onClick={() => activeBuiltCase && onSaveCase(activeBuiltCase, false)}
-              className="hosp-btn h-8 px-3 text-[11.5px]"
             >
-              <Save className="w-3.5 h-3.5 text-[#93c5fd]" />
-              <span>Save to Upcoming List</span>
-            </button>
-            <button
-              type="button"
+              Save to cases
+            </Button>
+            <Button
+              variant="primary"
               disabled={!activeBuiltCase}
+              icon={<Play className="h-4 w-4" />}
               onClick={() => activeBuiltCase && onSaveCase(activeBuiltCase, true)}
-              className="hosp-btn hosp-btn-primary h-8 px-4 text-[12px] font-semibold"
             >
-              <Play className="w-3.5 h-3.5" />
-              <span>Save &amp; Launch Rehearsal</span>
-            </button>
+              Save &amp; start case
+            </Button>
           </div>
         </div>
       </div>

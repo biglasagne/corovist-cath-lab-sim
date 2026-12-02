@@ -465,7 +465,7 @@
             </svg>
           </span>
           <span>CoroVIST</span>
-          <span class="brand-pill">User Manual · v4.0</span>
+          <span class="brand-pill">User Manual · v5.0</span>
         </a>
       </div>
       <div class="topbar-actions">
@@ -511,32 +511,33 @@
 
       <main class="content">
         <div class="hero" id="overview">
-          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology · v4.0</div>
+          <div class="hero-eyebrow">ACC / SCAI Procedural Training Manual · Interventional Cardiology · v5.0</div>
           <h1>CoroVIST Cardiac Cath Lab User Manual</h1>
           <p>
-            <strong>CoroVIST v4.0</strong> is a medical-grade browser simulator for <strong>coronary angiography, AI cardiac CT segmentation audit,
-            coronary physiology, intravascular imaging, and percutaneous coronary intervention (PCI)</strong> — combining
-            <strong>voxel-exact TotalSegmentator v2 + MIT ImageCAS nnU-Net segmentation overlays</strong> on live Axial / Coronal / Sagittal Cardiac CTA MPR,
-            <strong>genuine CT-extracted 5-part 3D heart &amp; great-vessel meshes (<code>CT MESH</code>)</strong>,
-            a <strong>live serverless GCP Cloud Run NVIDIA L4 GPU auto-segmentation pipeline</strong> (plus instant <code>&lt;150 ms</code> 100% browser-local offline auto-segmentation),
-            a <strong>WebGL2 3D-Texture Real Human CT DRR engine</strong>, <strong>13 audited real human coronary cases</strong>,
-            live <code>ECG / Ao / Pd / iFR / FFR</code>, <code>40 MHz HD-IVUS</code> &amp; <code>1310 nm FD-OCT</code>, and <em>StentBoost Live</em>.
+            <strong>CoroVIST v5.0</strong> is a calm, cardiology-first browser simulator built specifically for
+            <strong>interventional cardiology trainees, fellows, and newcomers</strong> — pairing plain-English clinical coaching
+            (live <strong>Cardiology Coach Bar</strong>, 3-group Control Dock, slide-over <strong>More</strong> drawer, 3 visual themes including
+            <em>Cath Lab Dark</em> &amp; <em>Bright Clinic</em>, and a searchable <strong>22-term Cardiology Glossary</strong>) with
+            <strong>voxel-exact AI CT segmentation audit</strong>, <strong>genuine CT-extracted 5-part 3D heart meshes</strong>,
+            a <strong>live serverless GCP Cloud Run NVIDIA L4 auto-segmentation API</strong>, a <strong>WebGL2 Real Human CT DRR engine</strong>,
+            <strong>13 audited real human coronary cases</strong>, live <code>ECG / Ao / Pd / iFR / FFR</code>, <code>40 MHz HD-IVUS</code> &amp;
+            <code>1310 nm FD-OCT</code>, and <em>StentBoost Live</em>.
           </p>
           <div class="hero-cta-row">
             <a href="../" class="btn btn-primary">Open CoroVIST Cath Lab →</a>
             <a href="#upcoming-rehearsal" class="btn">Auto-Segment Your Own CT Scan</a>
             <a href="#quick-start" class="btn">60-Second Quick Start</a>
-            <a href="#shortcuts" class="btn">Keyboard Shortcuts</a>
+            <a href="#shortcuts" class="btn">Keyboard Shortcuts &amp; Glossary</a>
           </div>
           <div class="pill-row">
+            <span class="chip">Live Cardiology Coach Bar</span>
+            <span class="chip">Calm 3-Group Dock &amp; More Drawer</span>
+            <span class="chip">Cath Lab Dark · Bright Clinic · Precision Slate</span>
+            <span class="chip">22-Term Cardiology Glossary</span>
             <span class="chip">Voxel-Exact CT Seg Audit (Split CT + 3D)</span>
             <span class="chip">Real CT-Extracted 5-Part 3D Heart Mesh</span>
             <span class="chip">Live Cloud Run NVIDIA L4 AI Segmenter</span>
-            <span class="chip">WebGL2 Real Human CT DRR</span>
-            <span class="chip">13 Real Human CT Cases (3 Full MPR)</span>
-            <span class="chip">SCCT 18-Seg · SYNTAX I · Fujino · J-CTO</span>
-            <span class="chip">GE Mac-Lab iFR / FFR</span>
-            <span class="chip">40 MHz IVUS · 1310 nm OCT · StentBoost 3×</span>
+            <span class="chip">GE Mac-Lab iFR / FFR · IVUS / OCT · StentBoost</span>
           </div>
         </div>
 
@@ -589,7 +590,23 @@
             <strong><code>3× eGFR</code> renal contrast ceilings</strong> across all 13 verified real human cases.
           </p>
           <figure class="shot">
-            <img src="./screenshots/22-split-ct-seg-3d-mesh.png" alt="CoroVIST v4.0 Split CT + 3D Segmentation Audit showing Axial, Coronal, and Sagittal Cardiac CTA with TotalSegmentator and nnU-Net multi-class masks synchronized beside the genuine CT-extracted 5-part 3D heart and coronary tree" loading="lazy" />
+            <img src="./screenshots/27-v5-cases-briefing-dark.png" alt="CoroVIST v5.0 Cardiology-First Case Briefing in Cath Lab Dark showing grouped beginner-friendly case list with Start here chip, Welcome banner, real CT 3D heart, plain-English Patient and Cath-Lab Plan cards, Live ECG, Watch demo, and Start case button" loading="lazy" />
+            <figcaption>
+              <span><strong>Cardiology-First Case Briefing (<code>Cath Lab Dark</code>):</strong> Grouped case list with a <code>Start here</code> beginner pathway, first-visit Welcome banner, plain-English <em>The patient</em> &amp; <em>The cath-lab plan</em> cards, live Lead II ECG, <code>Watch demo</code>, and <code>Guided | Exam</code> launch.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/28-v5-ct-seg-bright-clinic.png" alt="CoroVIST v5.0 Bright Clinic light theme showing CT and AI Segmentation audit with dark Axial, Coronal, and Sagittal CT wells, all 8 structure chips, and real CT-extracted 3D heart mesh" loading="lazy" />
+            <figcaption>
+              <span><strong>Bright Clinic Light Theme &amp; CT Segmentation Audit (<code>CTA-001</code>):</strong> Switch seamlessly between <em>Cath Lab Dark</em>, <em>Bright Clinic</em>, and <em>Precision Console</em> — diagnostic CT &amp; 3D wells remain high-contrast dark while all 8 AI segmentation chips stay clearly legible.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/22-split-ct-seg-3d-mesh.png" alt="CoroVIST Split CT + 3D Segmentation Audit showing Axial, Coronal, and Sagittal Cardiac CTA with TotalSegmentator and nnU-Net multi-class masks synchronized beside the genuine CT-extracted 5-part 3D heart and coronary tree" loading="lazy" />
             <figcaption>
               <span><strong>Split CT + 3D Segmentation Audit (<code>CTA-001</code>):</strong> Inspect voxel-exact AI segmentation masks &amp; contours on Axial/Coronal/Sagittal CT slices side-by-side with the genuine CT-extracted 5-part 3D Heart &amp; Aorta mesh (<code>CT MESH</code>), synchronized 3D MPR slice frames, and 8 clickable structure toggles.</span>
               <span class="zoom-hint">Click to zoom</span>
@@ -763,7 +780,23 @@
             (red), and <code>Pd</code> distal wire pressure (amber) at <code>25 mm/s</code>.
           </p>
           <figure class="shot">
-            <img src="./screenshots/25-cath-lab-drr-ct-mesh.png" alt="CoroVIST v4.0 Cath Lab showing WebGL2 Real Human CT 3D-Texture DRR, smooth curved 6F EBU 3.5 arch guide catheter, monochrome 0.014 inch guidewire, liquid-ink cine coronaries, docked GE Mac-Lab strip, and genuine CT-extracted 5-part 3D heart mesh" loading="lazy" />
+            <img src="./screenshots/29-v5-cath-lab-coach-dock.png" alt="CoroVIST v5.0 Cath Lab featuring zero-overlap numbered 5-step Cardiology Stepper, calm minimal X-ray HUD with Real Human CT DRR, sleek 82px Mac-Lab strip, live Step 1 of 5 Cardiology Coach Bar with Shoot cine button, machined J-tip wire torque dial, and 3-group Control Dock" loading="lazy" />
+            <figcaption>
+              <span><strong>Calm Cardiology Cath Lab, Live Coach Bar &amp; 3-Group Dock:</strong> Numbered <code>① Angiogram → ⑤ Final check</code> stepper, quiet X-ray HUD, sleek <code>82px</code> Mac-Lab strip, live <strong>Cardiology Coach Bar</strong> explaining each step &amp; clinical rationale, machined J-tip dial, and clean <code>Equipment · Move &amp; Steer · Cath Lab Actions</code> dock.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/30-v5-more-drawer-views.png" alt="CoroVIST v5.0 380px More slide-over drawer open to the Views tab showing Best view for this case, all 6 standard coronary working views with dose multipliers, angle sliders, zoom, collimation, and Breath-Hold" loading="lazy" />
+            <figcaption>
+              <span><strong>Slide-Over <code>More</code> Drawer (<code>Views · Imaging &amp; Dose · Training · Settings</code>):</strong> Secondary controls — all 6 coronary working views, radiation &amp; <code>3× eGFR</code> kidney safety, Auto Demo, Emergency Crisis Drills, and visual themes — stay neatly out of the way until needed.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
+            <img src="./screenshots/25-cath-lab-drr-ct-mesh.png" alt="CoroVIST Cath Lab showing WebGL2 Real Human CT 3D-Texture DRR, smooth curved 6F EBU 3.5 arch guide catheter, monochrome 0.014 inch guidewire, liquid-ink cine coronaries, docked GE Mac-Lab strip, and genuine CT-extracted 5-part 3D heart mesh" loading="lazy" />
             <figcaption>
               <span><strong>Real Human CT WebGL2 DRR &amp; Genuine CT-Extracted 3D Heart Mesh:</strong> 96-step polychromatic <code>sampler3D</code> ray-marching of genuine human thoracic CT (<code>REAL CT</code>), C2-smooth braided 6F guide sweeping down the real CT ascending aorta, monochrome wire, and live <code>CT MESH</code> 3D Heart.</span>
               <span class="zoom-hint">Click to zoom</span>
@@ -920,6 +953,14 @@
             and export a printable <strong>PDF</strong> report or structured <strong>DICOM-SR JSON</strong> logbook file.
           </p>
           <figure class="shot">
+            <img src="./screenshots/32-v5-case-results.png" alt="CoroVIST v5.0 Case Results modal showing plain-English verdict, ACC/SCAI proficiency ring, 6 KPI tiles, 7 clinical benchmarks, human-readable Cath-Lab Event Log, and clean single-row footer with Next case button" loading="lazy" />
+            <figcaption>
+              <span><strong>Redesigned Case Results Modal:</strong> Plain-English clinical verdict, ACC/SCAI proficiency ring, 7 clear benchmarks, human-readable Cath-Lab Event Log, <code>Timeline</code> &amp; <code>Skin-Dose Map</code> tabs, and one-click <code>Try again</code>, <code>PDF/JSON</code>, and <code>Next case →</code>.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
+
+          <figure class="shot">
             <img src="./screenshots/08-debrief-alara-skin-dose.png" alt="ACC/SCAI Cardiac Cath Debrief showing TIMI 3 Grade A+ 100/100 score, 7 of 7 benchmarks passed, 18x9 ALARA Thoracic Peak Skin Dose heatmap, and Export PDF/JSON tools" loading="lazy" />
             <figcaption>
               <span><strong>ACC/SCAI Case Debrief &amp; ALARA Map:</strong> Graded <code>TIMI 3 · MSA 94% · 100/100 (A+)</code> scorecard, 7 benchmarks, <code>18×9</code> thoracic entrance skin-dose map, and PDF / DICOM-SR JSON export.</span>
@@ -943,8 +984,15 @@
         </section>
 
         <section class="doc-section" id="shortcuts">
-          <h2><span class="sec-num">10</span> Complete Keyboard &amp; Mouse Quick Reference</h2>
-          <p>Press <kbd>?</kbd> or click <strong>Controls</strong> anytime inside the simulator for the compact in-app reference card.</p>
+          <h2><span class="sec-num">10</span> Complete Keyboard Map &amp; In-App Cardiology Glossary</h2>
+          <p>Press <kbd>?</kbd> or click <strong>Help</strong> anytime inside CoroVIST for the 3-tab reference dialog: <strong>Essentials</strong> (5 simple rows for first-time users), <strong>All shortcuts</strong>, and a searchable <strong>22-term Interventional Cardiology Glossary</strong>.</p>
+          <figure class="shot">
+            <img src="./screenshots/31-v5-cardiology-glossary.png" alt="CoroVIST v5.0 Help dialog open to the searchable 22-term Cardiology Glossary tab explaining STEMI, PCI, TIMI Flow, 6F Guide Catheter, iFR/FFR, IVUS/OCT, and cath-lab safety in plain English" loading="lazy" />
+            <figcaption>
+              <span><strong>Built-In Help &amp; Searchable 22-Term Cardiology Glossary (<kbd>?</kbd>):</strong> Instant plain-English definitions for trainees and newcomers covering procedures, imaging, physiology, safety, and CT planning.</span>
+              <span class="zoom-hint">Click to zoom</span>
+            </figcaption>
+          </figure>
           <div class="table-wrap">
             <table>
               <thead><tr><th style="width: 210px;">Input</th><th>Action</th></tr></thead>
@@ -969,7 +1017,7 @@
           </div>
 
           <footer class="doc-footer">
-            <span>CoroVIST v4.0 · Voxel-Exact CT Segmentation Audit, Real CT-Extracted 3D Heart Meshes &amp; Cloud Run L4 Auto-Segmentation</span>
+            <span>CoroVIST v5.0 · Cardiology-First Cath Lab Simulator, Live Coach Bar, CT Segmentation Audit &amp; Cloud Run L4 AI</span>
             <span><a href="../">Launch Cath Lab →</a> · <a href="#overview">Back to top ↑</a></span>
           </footer>
         </section>
